@@ -80,7 +80,11 @@ def _execute(src, t, setup, label):
                 obj = None; ret = []
                 for op in copy.deepcopy(t['ops']):
                     if obj is None: obj = env[op[0]](*op[1:]); ret.append(None)
-                    else: ret.append(getattr(obj, op[0])(*op[1:]))
+                    else:
+                        v = getattr(obj, op[0])(*op[1:])
+                        try: v = copy.deepcopy(v)   # 像力扣一样每步立刻定格返回值（原地打乱后返回同一个列表也不会被后面的操作改掉）
+                        except Exception: pass
+                        ret.append(v)
         env['_ret'] = ret
         val = eval(t['result'], env) if t.get('result') else ret
         return val, out.getvalue(), None, g
@@ -138,6 +142,7 @@ def run_spec(user_src, ref_src, tests, custom_setup=None):
                 inp = _base()
                 if t.get('helpers'): exec(t['helpers'], inp)
                 exec(t.get('setup') or '', inp)    # 重新造一份没被改过的输入
+                inp['_ops'] = copy.deepcopy(t.get('ops'))   # 操作序列（随机题的检查函数要照着它逐步核对）
                 why = ck['check'](inp, got, ev)
             except Exception as e:
                 why = '检查函数出错：%s: %s' % (type(e).__name__, e)
