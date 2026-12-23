@@ -45,7 +45,7 @@ def _canon(x):
 
 def _short(x, n=400):
     s = repr(x)
-    return s if len(s) <= n else s[:n] + ' …（共 %d 字）' % len(s)
+    return s if len(s) <= n else s[:n] + ' … (+%d)' % (len(s) - n)   # 截断：中英文通用，后面还有多少字
 
 
 def _base():
