@@ -33,11 +33,37 @@ def run_raw(src):
   return py;
 })();
 ready.then(() => postMessage({ type: 'ready' }), e => postMessage({ type: 'fail', error: String(e) }));
+// 第三方库「用到才装」：代码里 import 了才下载（第一次约 2–5 秒，之后同一个页面里不用再装）。
+// - Pyodide 自带的（requests、numpy、pandas、pydantic、pytz、dateutil…）：loadPackagesFromImports
+// - 不自带的纯 Python 包（stripe、httpx…）：micropip 从 PyPI 装
+// - 要联网的（requests / stripe / urllib…）：加 pyodide-http 补丁，请求走浏览器（受跨域限制；Stripe API 允许跨域）
+const PIP = { stripe: 'stripe', httpx: 'httpx', yaml: 'pyyaml', dotenv: 'python-dotenv', tabulate: 'tabulate' };
+const NET = /^(requests|stripe|httpx|urllib3?|http)$/;
+const done = new Set(); let netOn = false;
+async function ensurePkgs(py, id, code) {
+  if (!code) return;
+  const mods = [...new Set([...code.matchAll(/^[ \t]*(?:import|from)[ \t]+([A-Za-z_]\w*)/gm)].map(m => m[1]))];
+  const fresh = mods.filter(m => !done.has(m));
+  if (!fresh.length) return;
+  const pip = fresh.filter(m => PIP[m]).map(m => PIP[m]), net = !netOn && mods.some(m => NET.test(m));
+  let bundled = false;
+  try { bundled = py.runPython(`from pyodide.code import find_imports\nimport sys\nany(m not in sys.modules for m in find_imports(${JSON.stringify(code)}))`) } catch (err) { }
+  if (!pip.length && !net && !bundled) { fresh.forEach(m => done.add(m)); return }
+  postMessage({ type: 'installing', id });
+  try {
+    await py.loadPackagesFromImports(code);
+    if (pip.length) { await py.loadPackage(['micropip', 'ssl']); await py.pyimport('micropip').install(pip) }
+    if (net || pip.length) { await py.loadPackage(['ssl', 'pyodide-http', 'requests']); py.runPython('import pyodide_http\npyodide_http.patch_all()'); netOn = true }
+  } catch (err) { /* 装不上（没网 / 包不存在）：照常跑，import 那行会报 ModuleNotFoundError */ }
+  fresh.forEach(m => done.add(m));
+  postMessage({ type: 'installed', id });
+}
 onmessage = async e => {
   const { id, fn, args } = e.data;
   try {
     const py = await ready;
     CUR_ID = id;   // 放在 await 之后：排队的消息不会互相覆盖
+    await ensurePkgs(py, id, fn === 'mock' ? args[2] : args[0]);
     py.globals.set('ARGS_JSON', JSON.stringify(args));
     const call = fn === 'mock' ? 'run_mock' : fn === 'raw' ? 'run_raw' : 'run_spec';
     const out = py.runPython(`import json\njson.dumps(${call}(*json.loads(ARGS_JSON)), ensure_ascii=False)`);

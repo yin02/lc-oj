@@ -324,7 +324,7 @@ $('cont').onclick = () => location.hash = '#/p/' + localStorage.getItem('oj.last
 /* ================= 判题 worker ================= */
 // 判题环境是三个页面共用的 runner.js（同一个 oj-worker.js）
 let wReady = false;
-PyRun.onStatus(st => { wReady = st === 'ready'; $('env').textContent = st === 'ready' ? '判题环境：就绪' : st === 'fail' ? '判题环境加载失败（要联网下 Pyodide）' : '判题环境加载中…（第一次约 10 秒）' });
+PyRun.onStatus(st => { wReady = st === 'ready'; $('env').textContent = st === 'ready' ? '判题环境：就绪' : st === 'installing' ? '正在装依赖（requests / stripe 等，第一次约 2–5 秒）…' : st === 'fail' ? '判题环境加载失败（要联网下 Pyodide）' : '判题环境加载中…（第一次约 10 秒）' });
 const worker = () => PyRun.worker(), judge = (fn, args, ms) => PyRun.judge(fn, args, ms);
 
 /* ================= 做题页 ================= */

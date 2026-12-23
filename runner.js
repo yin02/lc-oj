@@ -17,6 +17,9 @@
       const m = e.data;
       if (m.type === 'ready') { wReady = true; status('ready') }
       else if (m.type === 'fail') { status('fail'); Object.values(waiting).forEach(w => w.resolve({ compile: '判题环境加载失败：' + m.error, error: 'Python environment failed to load: ' + m.error, results: [] })) }
+      // 装第三方库时不算运行时间：先停表，装完再开始计
+      else if (m.type === 'installing' && waiting[m.id]) { clearTimeout(waiting[m.id].t); waiting[m.id].inst = true; status('installing') }
+      else if (m.type === 'installed' && waiting[m.id]) { waiting[m.id].inst = false; status('ready'); waiting[m.id].arm() }
       else if (m.type === 'progress' && waiting[m.id]) { waiting[m.id].last = { i: m.i, input: m.input } }
       else if (m.type === 'result' && waiting[m.id]) { waiting[m.id].resolve(m.result); clearTimeout(waiting[m.id].t); delete waiting[m.id] }
     };
@@ -28,8 +31,8 @@
       const id = ++wSeq;
       // 环境没就绪时不算时间（Pyodide 下载可能比较慢）：就绪后才开始计时
       // 超时：带上 worker 最后报来的那个用例（「最后执行的输入」）
-      const arm = () => { waiting[id].t = setTimeout(() => { const last = waiting[id].last; delete waiting[id]; W.terminate(); W = null; worker(); resolve({ compile: null, timeout: true, results: [], last }) }, ms) };
-      waiting[id] = { resolve };
+      const arm = () => { if (!waiting[id] || waiting[id].inst) return; clearTimeout(waiting[id].t); waiting[id].t = setTimeout(() => { const last = waiting[id].last; delete waiting[id]; W.terminate(); W = null; worker(); resolve({ compile: null, timeout: true, results: [], last }) }, ms) };
+      waiting[id] = { resolve, arm };
       W.postMessage({ id, fn, args });
       if (wReady) arm(); else { const iv = setInterval(() => { if (!waiting[id]) return clearInterval(iv); if (wReady) { clearInterval(iv); arm() } }, 200) }
     });
@@ -163,7 +166,7 @@ li.CodeMirror-hint-active i{color:#dbeafe}
     document.addEventListener('keydown', onDocKey);
     mask.onclick = e => { if (e.target === mask) close() };
     $q('[data-x]').onclick = close;
-    statusCb = s => { stEl.textContent = s === 'ready' ? T('Python：就绪', 'Python: ready') : s === 'fail' ? T('Python 加载失败（要联网）', 'Python failed to load (needs network)') : T('Python 加载中…（第一次约 10 秒）', 'Loading Python… (~10 s the first time)') };
+    statusCb = s => { stEl.textContent = s === 'ready' ? T('Python：就绪', 'Python: ready') : s === 'installing' ? T('正在装依赖（requests / stripe 等）…', 'Installing packages (requests / stripe…)…') : s === 'fail' ? T('Python 加载失败（要联网）', 'Python failed to load (needs network)') : T('Python 加载中…（第一次约 10 秒）', 'Loading Python… (~10 s the first time)') };
     worker(); statusCb(wReady ? 'ready' : 'loading');
     let ed = null;
     try { await loadCM(); ed = CodeMirror.fromTextArea($q('textarea'), editorOpts({ 'Cmd-Enter': () => run(o.ojid ? 'case' : 'raw'), 'Ctrl-Enter': () => run(o.ojid ? 'case' : 'raw') })); attach(ed); ed.setValue(o.code || ''); setTimeout(() => { ed.refresh(); ed.focus() }, 30) }
