@@ -184,6 +184,7 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
 .fu-j:hover { border-color: var(--accent, #2563eb) }
 .fu-k { font-size: 12px; color: var(--faint); white-space: nowrap }
 .fu-go { margin-left: auto; font-size: 12px; color: var(--accent, #2563eb); white-space: nowrap }
+.fu-note { font-size: 12px; color: var(--faint); margin-top: 4px }
 .fu-t { border: 1px dashed var(--line); border-radius: 8px; padding: 6px 12px }
 .fu-t summary { cursor: pointer }
 .fu-t .in { margin-top: 6px; color: var(--sub); white-space: pre-wrap }
@@ -459,7 +460,13 @@ function ltab(t) {
     if (d.fu && (d.fu.judge.length || d.fu.talk.length)) {
       h += `<h3>${L('面试追问', 'Interview follow-ups')}</h3><div class="fu">`;
       d.fu.judge.forEach((x, i) => { const s2 = P[x.id] && P[x.id].s; h += `<a class="fu-j" href="#/p/${esc(x.id)}"><span class="fu-k">${L('追问', 'Follow-up')} ${i + 1}</span>${esc(E ? x.te : x.t)}<span class="fu-go">${s2 === 'ac' ? L('✓ 已通过', '✓ Accepted') : L('去写代码 →', 'Solve it →')}</span></a>` });
+      if (d.fu.talk.length) h += `<div class="fu-note">${L('口头追问（不少是接着上面的追问题问的，题设以追问题为准）', 'Discussion follow-ups (many build on the coding follow-ups above)')}</div>`;
       d.fu.talk.forEach(x => { h += `<details class="fu-t"><summary>💬 ${esc(E ? x.q_en : x.q)}</summary><div class="in">${esc(E ? x.a_en : x.a)}</div></details>` });
+      h += '</div>';
+    }
+    if (d.talk && d.talk.length) {
+      h += `<h3>${L('口头追问', 'Discussion follow-ups')}</h3><div class="fu">`;
+      d.talk.forEach(x => { h += `<details class="fu-t"><summary>💬 ${esc(E ? x.q_en : x.q)}</summary><div class="in">${esc(E ? x.a_en : x.a)}</div></details>` });
       h += '</div>';
     }
     if (d.judge === 'mock') {
