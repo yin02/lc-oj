@@ -488,10 +488,11 @@ const ms = r => r.seconds != null ? Math.round(r.seconds * 1000) : r.results && 
 function resultHTML(R) {
   const r = R.res, [v, cls] = verdictOf(r);
   const pass = r.results.filter(x => x.ok).length, total = R.kind === 'submit' && CUR.judge === 'mock' ? (CUR.mock.n_cases || r.results.length) : r.results.length;
-  let h = `<div class="verdict ${cls}">${R.kind === 'run' && cls === 'ac' ? '✓ 运行通过' : v}</div><div class="vsub">${R.kind === 'submit' ? '提交' : '运行'}${r.timeout ? '' : ` · 通过 ${pass} / ${total} 个用例`}${ms(r) ? ' · 用时 ' + ms(r) + ' ms' : ''}</div>`;
+  let h = `<div class="verdict ${cls}">${R.kind === 'run' && cls === 'ac' ? '✓ 运行通过' : v}</div><div class="vsub">${R.kind === 'submit' ? '提交' : '运行'}${r.timeout || r.compile ? '' : ` · 通过 ${pass} / ${total} 个用例`}${ms(r) ? ' · 用时 ' + ms(r) + ' ms' : ''}</div>`;
   if (r.timeout) return h + '<div class="kv"><div class="v bad">跑了太久被停下了：可能死循环，或者复杂度太高。</div></div>'
     + (r.last && r.last.input ? `<div class="kv"><div class="k">最后执行的输入（第 ${r.last.i + 1} 个用例）</div><div class="v">${esc(r.last.input.replace(/,\s*$/, ''))}</div></div>` : '');
-  if (r.compile) return h + `<div class="kv"><div class="v bad">${esc(r.compile)}</div></div>`;
+  if (r.compile) return h + `<div class="kv"><div class="v bad">${esc(r.compile)}</div></div>`
+    + (r.stdout ? `<div class="kv"><div class="k">标准输出（print）</div><div class="v">${esc(r.stdout)}</div></div>` : '');
   // 默认选第一个错的用例
   if (R.sel == null) { const k = r.results.findIndex(x => !x.ok); R.sel = k < 0 ? 0 : k }
   // 提交时用例多（谷歌题 60 个）：像力扣一样只给第一个没过的；全过就只给总结

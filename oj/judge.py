@@ -62,8 +62,12 @@ def _execute(src, t, setup, label):
         exec(t['helpers'], g)
         _real_sorted(g)
     pre = io.StringIO()   # 最外层的 print（不在函数里）也要收：力扣也会显示
-    with contextlib.redirect_stdout(pre):
-        exec(compile(src, label, 'exec'), g)
+    try:
+        with contextlib.redirect_stdout(pre):
+            exec(compile(src, label, 'exec'), g)
+    except Exception as e:   # 顶层就报错：把报错前已经 print 的东西带出去，页面照样显示
+        e._oj_stdout = pre.getvalue()
+        raise
     env = dict(g)
     out = io.StringIO(); out.write(pre.getvalue())
     old = sys.getrecursionlimit(); sys.setrecursionlimit(4000)
@@ -115,7 +119,10 @@ def run_spec(user_src, ref_src, tests, custom_setup=None):
         try:
             got, stdout, err, _ = _execute(user_src, t, t.get('setup'), '<你的代码>')
         except Exception as e:   # 用户代码顶层就报错（比如 import 不存在的库）
-            res['compile'] = f'{type(e).__name__}: {e}'
+            tb = traceback.extract_tb(e.__traceback__)
+            where = next((f'第 {f.lineno} 行' for f in reversed(tb) if f.filename == '<你的代码>'), '')
+            res['compile'] = f'{type(e).__name__}: {e}' + (f'（你的代码{where}）' if where else '')
+            res['stdout'] = getattr(e, '_oj_stdout', '')[-2000:]
             return res
         r['ms'] = int((time.time() - t0) * 1000)
         r['stdout'] = stdout[-2000:]
@@ -168,4 +175,5 @@ def run_mock(modname, provided_src, user_src, main, is_class, cases_b64, budget=
     with contextlib.redirect_stdout(out):
         r = MOCK_RUN(modname, provided_src, user_src, main, is_class, cases_b64, budget, checker_src)   # noqa: F821
     if r.get('results'): r['results'][0]['stdout'] = out.getvalue()[-2000:]
+    else: r['stdout'] = out.getvalue()[-2000:]   # 函数没写 / 名字不对时也要显示 print（像力扣一样）
     return r

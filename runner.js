@@ -136,7 +136,7 @@ li.CodeMirror-hint-active i{color:#dbeafe}
   }
   function renderCases(r) {
     if (r.timeout) return `<div class="v bad">${T('跑了太久被停下了（死循环或复杂度太高）', 'Stopped: ran too long (infinite loop or too slow)')}</div>`;
-    if (r.compile) return `<div class="v bad">${T('编译 / 运行出错', 'Compile / runtime error')}</div>` + kv('', r.compile, 'bad');
+    if (r.compile) return `<div class="v bad">${T('编译 / 运行出错', 'Compile / runtime error')}</div>` + kv('', r.compile, 'bad') + kv(T('标准输出（print）', 'Stdout (print)'), r.stdout);
     const res = r.results || [], pass = res.filter(x => x.ok).length;
     let h = `<div class="v ${pass === res.length && res.length ? 'ok' : 'bad'}">${pass === res.length && res.length ? T('✓ 示例通过', '✓ Example passed') : T('✗ 示例没过', '✗ Example failed')} · ${pass} / ${res.length}</div>`;
     res.slice(0, 3).forEach((x, i) => {
