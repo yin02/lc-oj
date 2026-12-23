@@ -6,6 +6,26 @@ const ready = (async () => {
   try { await py.loadPackage('sortedcontainers') } catch (e) { /* 没有也能跑大部分题 */ }
   const src = await (await fetch('oj/judge.py', { cache: 'no-cache' })).text();
   py.runPython(src);
+  // 「直接运行」：像脚本一样执行整段代码，收 print 输出和报错（力扣环境同款的预先 import / ListNode / TreeNode）
+  py.runPython(`
+import io, sys, contextlib, traceback
+def run_raw(src):
+    g = _base(); out = io.StringIO(); err = None
+    old = sys.getrecursionlimit(); sys.setrecursionlimit(4000)
+    try:
+        with contextlib.redirect_stdout(out):
+            exec(compile(src, '<code>', 'exec'), g)
+    except SyntaxError as e:
+        err = f'SyntaxError: {e.msg} (line {e.lineno})'
+    except Exception as e:
+        tb = traceback.extract_tb(e.__traceback__)
+        where = next((f' (line {f.lineno})' for f in reversed(tb) if f.filename == '<code>'), '')
+        err = f'{type(e).__name__}: {e}{where}'
+    finally:
+        sys.setrecursionlimit(old)
+    s = out.getvalue()
+    return {'stdout': s[:20000] + ('\\n... (output truncated)' if len(s) > 20000 else ''), 'error': err}
+`);
   return py;
 })();
 ready.then(() => postMessage({ type: 'ready' }), e => postMessage({ type: 'fail', error: String(e) }));
@@ -14,7 +34,7 @@ onmessage = async e => {
   try {
     const py = await ready;
     py.globals.set('ARGS_JSON', JSON.stringify(args));
-    const call = fn === 'mock' ? 'run_mock' : 'run_spec';
+    const call = fn === 'mock' ? 'run_mock' : fn === 'raw' ? 'run_raw' : 'run_spec';
     const out = py.runPython(`import json\njson.dumps(${call}(*json.loads(ARGS_JSON)), ensure_ascii=False)`);
     postMessage({ type: 'result', id, result: JSON.parse(out) });
   } catch (err) {

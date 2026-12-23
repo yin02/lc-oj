@@ -61,9 +61,11 @@ def _execute(src, t, setup, label):
     if t.get('helpers'):
         exec(t['helpers'], g)
         _real_sorted(g)
-    exec(compile(src, label, 'exec'), g)
+    pre = io.StringIO()   # 最外层的 print（不在函数里）也要收：力扣也会显示
+    with contextlib.redirect_stdout(pre):
+        exec(compile(src, label, 'exec'), g)
     env = dict(g)
-    out = io.StringIO()
+    out = io.StringIO(); out.write(pre.getvalue())
     old = sys.getrecursionlimit(); sys.setrecursionlimit(4000)
     try:
         with contextlib.redirect_stdout(out):
@@ -159,6 +161,7 @@ def run_mock(modname, provided_src, user_src, main, is_class, cases_b64, budget=
     except SyntaxError as e:
         return {'compile': f'SyntaxError: {e.msg}（第 {e.lineno} 行）', 'results': []}
     out = io.StringIO()
+    provided_src = PRELUDE + '\n' + (provided_src or '')   # noqa: F821  和力扣一样预先 import（Counter、heapq、deque…），没写 import 也能跑
     with contextlib.redirect_stdout(out):
         r = MOCK_RUN(modname, provided_src, user_src, main, is_class, cases_b64, budget, checker_src)   # noqa: F821
     if r.get('results'): r['results'][0]['stdout'] = out.getvalue()[-2000:]

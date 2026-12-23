@@ -16,6 +16,7 @@
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/selection/active-line.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/hint/show-hint.min.css">
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/hint/show-hint.min.js"></script>
+<script src="runner.js"></script>
 <script src="pyhl.js"></script>
 <script src="note.js"></script>
 <style>
@@ -300,29 +301,10 @@ $('rand').onclick = () => { const arr = filtered().filter(e => !(P[e.id] && P[e.
 $('cont').onclick = () => location.hash = '#/p/' + localStorage.getItem('oj.last');
 
 /* ================= 判题 worker ================= */
-let W = null, wReady = false, wSeq = 0; const waiting = {};
-function worker() {
-  if (W) return W;
-  W = new Worker('oj-worker.js'); wReady = false; $('env').textContent = '判题环境加载中…（第一次约 10 秒）';
-  W.onmessage = e => {
-    const m = e.data;
-    if (m.type === 'ready') { wReady = true; $('env').textContent = '判题环境：就绪' }
-    else if (m.type === 'fail') { $('env').textContent = '判题环境加载失败（要联网下 Pyodide）'; Object.values(waiting).forEach(w => w.resolve({ compile: '判题环境加载失败：' + m.error, results: [] })) }
-    else if (m.type === 'result' && waiting[m.id]) { waiting[m.id].resolve(m.result); clearTimeout(waiting[m.id].t); delete waiting[m.id] }
-  };
-  return W;
-}
-function judge(fn, args, ms) {
-  worker();
-  return new Promise(resolve => {
-    const id = ++wSeq;
-    // 环境没就绪时不算时间（Pyodide 下载可能比较慢）：就绪后才开始计时
-    const arm = () => { waiting[id].t = setTimeout(() => { delete waiting[id]; W.terminate(); W = null; worker(); resolve({ compile: null, timeout: true, results: [] }) }, ms) };
-    waiting[id] = { resolve };
-    W.postMessage({ id, fn, args });
-    if (wReady) arm(); else { const iv = setInterval(() => { if (!waiting[id]) return clearInterval(iv); if (wReady) { clearInterval(iv); arm() } }, 200) }
-  });
-}
+// 判题环境是三个页面共用的 runner.js（同一个 oj-worker.js）
+let wReady = false;
+PyRun.onStatus(st => { wReady = st === 'ready'; $('env').textContent = st === 'ready' ? '判题环境：就绪' : st === 'fail' ? '判题环境加载失败（要联网下 Pyodide）' : '判题环境加载中…（第一次约 10 秒）' });
+const worker = () => PyRun.worker(), judge = (fn, args, ms) => PyRun.judge(fn, args, ms);
 
 /* ================= 做题页 ================= */
 function stub(sig) {   // 谷歌题：只给签名骨架
@@ -356,58 +338,14 @@ async function openProb(id) {
   ED.setValue(saved || starterOf(d)); ED.clearHistory();
   ltab('desc'); ctab('case'); worker();
 }
-/* ----- 代码补全：关键字 / 内置函数 / 预先 import 的名字 / 本文件里出现过的变量名；「.」后面给常用方法 ----- */
-const PY_KW = 'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return self True try while with yield'.split(' ');
-const PY_FN = 'abs all any bin bool chr dict divmod enumerate filter float frozenset getattr hasattr hash hex int isinstance iter len list map max min next object ord pow print range reversed round set setattr sorted str sum tuple type zip'.split(' ');
-const PY_LIB = 'List Optional Dict Tuple Set deque defaultdict Counter OrderedDict heapq heappush heappop heapify heappushpop nlargest nsmallest bisect bisect_left bisect_right insort math inf gcd lcm comb sqrt isqrt ceil floor log2 SortedList SortedDict SortedSet ListNode TreeNode cache lru_cache accumulate permutations combinations product chain pairwise reduce cmp_to_key string ascii_lowercase random'.split(' ');
-const PY_METHOD = 'append appendleft pop popleft extend extendleft insert remove index count sort reverse copy clear get keys values items setdefault update add discard union intersection difference issubset join split strip lstrip rstrip startswith endswith find replace lower upper isdigit isalpha isalnum format most_common elements bisect_left bisect_right val next left right'.split(' ');
-function pyHint(cm) {
-  const cur = cm.getCursor(), line = cm.getLine(cur.line);
-  let s = cur.ch; while (s > 0 && /\w/.test(line[s - 1])) s--;
-  const word = line.slice(s, cur.ch), dot = line[s - 1] === '.';
-  const seen = new Set(), out = [];
-  const add = (w, kind) => { if (w === word || seen.has(w) || !w.startsWith(word)) return; seen.add(w); out.push({ text: w, kind }) };
-  const mine = [...new Set(cm.getValue().match(/[A-Za-z_]\w{1,}/g) || [])].filter(w => !PY_KW.includes(w));
-  if (dot) {
-    const obj = (line.slice(0, s - 1).match(/(\w+)$/) || [])[1];
-    if (obj === 'heapq') 'heappush heappop heapify heappushpop heapreplace nlargest nsmallest'.split(' ').forEach(w => add(w, 'fn'));
-    else if (obj === 'math') 'inf gcd lcm comb perm sqrt isqrt ceil floor log log2 log10 pow factorial'.split(' ').forEach(w => add(w, 'fn'));
-    else if (obj === 'bisect') 'bisect_left bisect_right insort insort_left insort_right'.split(' ').forEach(w => add(w, 'fn'));
-    PY_METHOD.forEach(w => add(w, 'method'));
-    mine.forEach(w => add(w, 'var'));
-  } else {
-    mine.forEach(w => add(w, 'var')); PY_KW.forEach(w => add(w, 'kw')); PY_FN.forEach(w => add(w, 'fn')); PY_LIB.forEach(w => add(w, 'lib'));
-  }
-  if (!out.length) return null;
-  const rank = { var: 0, kw: 1, fn: 1, method: 1, lib: 2 };
-  out.sort((a, b) => rank[a.kind] - rank[b.kind] || a.text.length - b.text.length || (a.text < b.text ? -1 : 1));
-  return { list: out.slice(0, 12).map(o => ({ text: o.text, render: el => { el.innerHTML = '<span>' + esc(o.text) + '</span><i>' + o.kind + '</i>' } })), from: CodeMirror.Pos(cur.line, s), to: CodeMirror.Pos(cur.line, cur.ch) };
-}
 function initEditor() {
   if (ED) return;
-  ED = CodeMirror.fromTextArea($('code'), {
-    mode: 'python', lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, matchBrackets: true, autoCloseBrackets: true, styleActiveLine: true,
-    extraKeys: {
-      'Ctrl-Space': cm => cm.showHint({ hint: pyHint, completeSingle: false }),
-      Tab: cm => cm.somethingSelected() ? cm.indentSelection('add') : cm.replaceSelection('    ', 'end'),
-      'Shift-Tab': cm => cm.indentSelection('subtract'),
-      Backspace: cm => {   // 光标在行首缩进里：一次退一整级（4 格），回到上一层缩进
-        if (cm.somethingSelected()) return CodeMirror.Pass;
-        const c = cm.getCursor(), before = cm.getLine(c.line).slice(0, c.ch);
-        if (!c.ch || /[^ ]/.test(before)) return CodeMirror.Pass;
-        cm.replaceRange('', CodeMirror.Pos(c.line, (Math.ceil(c.ch / 4) - 1) * 4), c, '+delete');
-      },
-      'Cmd-/': 'toggleComment', 'Ctrl-/': 'toggleComment',
+  ED = CodeMirror.fromTextArea($('code'), Object.assign(PyRun.editorOpts(), {
+    extraKeys: PyRun.editorKeys({
       "Cmd-'": () => doRun(), "Ctrl-'": () => doRun(), 'Cmd-Enter': () => doSubmit(), 'Ctrl-Enter': () => doSubmit(),
-    },
-  });
-  ED.on('inputRead', (cm, ch) => {   // 打字时自动弹：标识符打到 2 个字母，或刚打了「.」
-    if (cm.state.completionActive || !ch.text || ch.text.length !== 1) return;
-    const c = ch.text[0].slice(-1), tk = cm.getTokenAt(cm.getCursor());
-    if (/^(comment|string)/.test(tk.type || '')) return;
-    const pre = cm.getLine(cm.getCursor().line).slice(0, cm.getCursor().ch);
-    if (c === '.' ? /[\w\])]\.$/.test(pre) : /(^|[^\w.])[A-Za-z_]\w$/.test(pre) || (/\.[A-Za-z_]$/.test(pre))) cm.showHint({ hint: pyHint, completeSingle: false });
-  });
+    }),
+  }));
+  PyRun.attach(ED);
   let t = null;
   ED.on('change', () => { clearTimeout(t); t = setTimeout(() => { if (!CUR) return; const v = ED.getValue(); if (v !== starterOf(CUR) || (P[CUR.id] && P[CUR.id].code)) { const p = P[CUR.id] = P[CUR.id] || {}; p.code = v; p.last = Date.now(); save() } }, 600) });
 }

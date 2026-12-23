@@ -92,6 +92,7 @@ pre .st{color:#c3e88d} pre .nu{color:#f78c6c} pre .dc{color:#f07178} pre .cm{col
 .btn small{display:block;font-size:11px;font-weight:500;opacity:.85}
 .empty{padding:40px 10px;text-align:center;color:var(--soft)}
 @media (max-width:480px){.row{gap:6px;margin-top:6px} select,input[type=search],.tg{font-size:13px;padding:5px 8px} .tabs{padding-top:8px} .hint{display:none} .one{font-size:19px} .q,ol.three,ol.steps{font-size:15px} .card{padding:14px 14px 16px} .dot{width:18px}}
+.runbtn{border:none;border-radius:10px;background:#16a34a;color:#fff;font:inherit;font-size:13px;font-weight:800;padding:5px 12px;cursor:pointer;margin-left:8px}
 .home.lang{cursor:pointer;font-family:inherit;font-weight:800;color:var(--ink)}
 @media (max-width:480px){h1 small{display:none} a.home,button.home{padding:3px 8px;font-size:12.5px}}
 .chips a.xl { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #fff; border: 1.5px solid var(--line, #ddd); text-decoration: none; color: inherit; margin-left: 2px; white-space: nowrap }
@@ -128,6 +129,7 @@ pre .st{color:#c3e88d} pre .nu{color:#f78c6c} pre .dc{color:#f07178} pre .cm{col
   <button class="btn nx" id="bNext"><span data-zh="下一题 →" data-en="Next →">下一题 →</span><small data-zh="任何一层都能跳" data-en="from any layer">任何一层都能跳</small></button>
 </div></div>
 <script src="pyhl.js"></script>
+<script src="runner.js"></script>
 <script>
 // 中英切换：和刷题站共用 oj.lang；英文 = flip/en/<套>.json 覆盖层，没翻到的字段退回中文
 let LANG = localStorage.getItem('oj.lang') === 'en' ? 'en' : 'zh';
@@ -250,7 +252,7 @@ function body(x, p) {
   if (p === 2) return pin + lab + `<ol class="three">${x.three.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
   if (p === 3) return pin + lab + `<ol class="steps">${x.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
   if (p === 4) return pin + lab + `<pre class="pseudo">${pseudoHL(x.pseudo)}</pre>`;
-  return lab + `<pre class="code">${pyHL(x.code).join('\n')}</pre><div class="cx">⏱ ${esc(x.cx)}</div>`;
+  return lab + `<button class="runbtn" id="runc">${T('▶ 运行', '▶ Run')}</button><pre class="code">${pyHL(x.code).join('\n')}</pre><div class="cx">⏱ ${esc(x.cx)}</div>`;
 }
 function render() {
   const n = list.length;
@@ -270,6 +272,11 @@ function render() {
   anim = '';
   $('star').onclick = e => { e.stopPropagation(); st.stars[sk] ? delete st.stars[sk] : (st.stars[sk] = 1); save(); render() };
   $('card').querySelectorAll('a').forEach(a => a.onclick = e => e.stopPropagation());
+  if ($('runc')) $('runc').onclick = e => {   // 和刷题站共用一个 Python 环境
+    e.stopPropagation();
+    const oj = st.deck === 'recent' ? LINKS.rev2oj[x.id] : (OJ.has(x.id) ? x.id : null);
+    PyRun.open({ code: x.code, title: x.t, ojid: oj });
+  };
   $('card').onclick = e => { if (getSelection().toString()) return; deeper() };
   $('bDeep').disabled = page >= PAGES.length - 1; $('bUp').disabled = page === 0;
   $('bPrev').disabled = cur === 0; $('bNext').disabled = cur >= n - 1;
