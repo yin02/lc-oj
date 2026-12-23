@@ -20,10 +20,11 @@ html,body{margin:0;background:var(--bg);color:var(--ink);
 body{background-image:radial-gradient(var(--dot) 1.2px,transparent 1.3px);background-size:22px 22px;min-height:100vh;
   padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .wrap{max-width:760px;margin:0 auto;padding:12px 14px 120px}
-header{display:flex;align-items:center;gap:10px;justify-content:space-between}
+header{display:flex;align-items:center;gap:8px 10px;justify-content:space-between;flex-wrap:wrap}
+.nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 h1{font-size:19px;margin:0}
 h1 small{font-size:12.5px;color:var(--soft);font-weight:500;margin-left:6px}
-a.home{font-size:13px;color:var(--soft);text-decoration:none;border:2px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;white-space:nowrap}
+a.home,button.home{font-size:13px;color:var(--soft);text-decoration:none;border:2px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;white-space:nowrap}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tab{flex:none;border:2px solid var(--line);background:#fff;color:var(--soft);border-radius:999px;padding:7px 13px;font:inherit;font-size:14px;cursor:pointer}
@@ -91,52 +92,78 @@ pre .st{color:#c3e88d} pre .nu{color:#f78c6c} pre .dc{color:#f07178} pre .cm{col
 .btn small{display:block;font-size:11px;font-weight:500;opacity:.85}
 .empty{padding:40px 10px;text-align:center;color:var(--soft)}
 @media (max-width:480px){.row{gap:6px;margin-top:6px} select,input[type=search],.tg{font-size:13px;padding:5px 8px} .tabs{padding-top:8px} .hint{display:none} .one{font-size:19px} .q,ol.three,ol.steps{font-size:15px} .card{padding:14px 14px 16px} .dot{width:18px}}
+.home.lang{cursor:pointer;font-family:inherit;font-weight:800;color:var(--ink)}
+@media (max-width:480px){h1 small{display:none} a.home,button.home{padding:3px 8px;font-size:12.5px}}
 .chips a.xl { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #fff; border: 1.5px solid var(--line, #ddd); text-decoration: none; color: inherit; margin-left: 2px; white-space: nowrap }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>刷题翻页卡<small>一页一层，随时下一题</small></h1>
-    <a class="home" href="./">← 复习卡</a> <a class="home" href="oj.html">💻 刷题站</a> <a class="home" href="notebook.html">📒 复习本</a>
+    <h1><span data-zh="刷题翻页卡" data-en="Flip Cards">刷题翻页卡</span><small data-zh="一页一层，随时下一题" data-en="one layer per tap, skip anytime">一页一层，随时下一题</small></h1>
+
+    <div class="nav"><button class="home lang" id="lang" title="中文 / English">EN</button> <a class="home" href="./" data-zh="← 复习卡" data-en="← Review">← 复习卡</a> <a class="home" href="oj.html" data-zh="💻 刷题站" data-en="💻 Practice">💻 刷题站</a> <a class="home" href="notebook.html" data-zh="📒 复习本" data-en="📒 Notebook">📒 复习本</a></div>
   </header>
   <div class="tabs" id="tabs"></div>
   <div class="row">
     <select id="grp"></select>
-    <input type="search" id="q" placeholder="搜题号 / 题名 / 算法">
+    <input type="search" id="q" placeholder="搜题号 / 题名 / 算法" data-zh-ph="搜题号 / 题名 / 算法" data-en-ph="Search number / title / topic">
   </div>
   <div class="row">
-    <button class="tg" id="shuf">🔀 打乱</button>
-    <button class="tg" id="staronly">⭐ 只看星标</button>
+    <button class="tg" id="shuf" data-zh="🔀 打乱" data-en="🔀 Shuffle">🔀 打乱</button>
+    <button class="tg" id="staronly" data-zh="⭐ 只看星标" data-en="⭐ Starred only">⭐ 只看星标</button>
     <select id="startp" style="flex:0 1 auto">
-      <option value="0">从题目开始</option>
-      <option value="1">从一句话开始</option>
+      <option value="0" data-zh="从题目开始" data-en="Start at problem">从题目开始</option>
+      <option value="1" data-zh="从一句话开始" data-en="Start at one-liner">从一句话开始</option>
     </select>
   </div>
   <div class="meta"><span id="pos"></span><span class="dots" id="dots"></span></div>
   <div class="stage" id="stage"></div>
-  <div class="hint" id="hint">点卡片 / 空格 / ↓ 往下翻一层　·　→ 或左滑 = 下一题　·　↑ 往回翻</div>
+  <div class="hint" id="hint" data-zh="点卡片 / 空格 / ↓ 往下翻一层　·　→ 或左滑 = 下一题　·　↑ 往回翻" data-en="Tap card / Space / ↓ = next layer · → or swipe left = next problem · ↑ = back a layer">点卡片 / 空格 / ↓ 往下翻一层　·　→ 或左滑 = 下一题　·　↑ 往回翻</div>
 </div>
 <div class="bar"><div class="in">
-  <button class="btn" id="bPrev" title="上一题（←）">←<small>上一题</small></button>
-  <button class="btn" id="bUp" title="往回翻（↑）">↑<small>回一层</small></button>
-  <button class="btn deep" id="bDeep">翻下去 ↓<small id="nextName"></small></button>
-  <button class="btn nx" id="bNext">下一题 →<small>任何一层都能跳</small></button>
+  <button class="btn" id="bPrev" title="上一题（←）">←<small data-zh="上一题" data-en="Prev">上一题</small></button>
+  <button class="btn" id="bUp" title="往回翻（↑）">↑<small data-zh="回一层" data-en="Back">回一层</small></button>
+  <button class="btn deep" id="bDeep"><span data-zh="翻下去 ↓" data-en="Flip ↓">翻下去 ↓</span><small id="nextName"></small></button>
+  <button class="btn nx" id="bNext"><span data-zh="下一题 →" data-en="Next →">下一题 →</span><small data-zh="任何一层都能跳" data-en="from any layer">任何一层都能跳</small></button>
 </div></div>
 <script src="pyhl.js"></script>
 <script>
+// 中英切换：和刷题站共用 oj.lang；英文 = flip/en/<套>.json 覆盖层，没翻到的字段退回中文
+let LANG = localStorage.getItem('oj.lang') === 'en' ? 'en' : 'zh';
+const T = (zh, en) => LANG === 'en' ? en : zh;
 const DECKS = [
-  {k:'google', n:'谷歌近期'},
-  {k:'recent', n:'最近刷的'},
-  {k:'labuladong', n:'labuladong'},
-  {k:'lingcha', n:'灵茶'},
+  {k:'google', n:'谷歌近期', e:'Google recent'},
+  {k:'recent', n:'最近刷的', e:'Recently solved'},
+  {k:'labuladong', n:'labuladong', e:'labuladong'},
+  {k:'lingcha', n:'灵茶', e:'Lingcha'},
 ];
 const PAGES = [
-  {n:'题目', c:'var(--p1)'}, {n:'一句话', c:'var(--p2)'}, {n:'三句话', c:'var(--p3)'},
-  {n:'步骤', c:'var(--p4)'}, {n:'伪代码', c:'var(--p5)'}, {n:'代码', c:'var(--p6)'},
+  {n:'题目', e:'Problem', c:'var(--p1)'}, {n:'一句话', e:'One-liner', c:'var(--p2)'}, {n:'三句话', e:'Three lines', c:'var(--p3)'},
+  {n:'步骤', e:'Steps', c:'var(--p4)'}, {n:'伪代码', e:'Pseudocode', c:'var(--p5)'}, {n:'代码', e:'Code', c:'var(--p6)'},
 ];
+const PN = pg => T(pg.n, pg.e);
+const ENO = {};   // 套 -> {题号: 英文字段}
+async function loadEn(k) {
+  if (ENO[k]) return ENO[k];
+  try { const r = await fetch('flip/en/' + k + '.json'); ENO[k] = r.ok ? (await r.json()).items : {} } catch (e) { ENO[k] = {} }
+  return ENO[k];
+}
+const V = x => {   // 当前语言下要显示的卡
+  if (LANG !== 'en') return x;
+  const e = (ENO[st.deck] || {})[x.id]; if (!e) return x;
+  const y = Object.assign({}, x, e);
+  if (e.ue) y.u = e.ue;
+  return y;
+};
+function applyStatic() {
+  document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-CN';
+  document.querySelectorAll('[data-zh]').forEach(el => el.textContent = LANG === 'en' ? el.dataset.en : el.dataset.zh);
+  document.querySelectorAll('[data-zh-ph]').forEach(el => el.placeholder = LANG === 'en' ? el.dataset.enPh : el.dataset.zhPh);
+  $('lang').textContent = LANG === 'en' ? '中' : 'EN';
+}
 const LS = 'flip-v1';
-const cnURL = u => String(u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\/problems\//, 'https://leetcode.cn/problems/');   // 力扣一律跳中文版
+const cnURL = u => LANG === 'en' ? String(u || '') : String(u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\/problems\//, 'https://leetcode.cn/problems/');   // 力扣一律跳中文版
 const REV = /\.github\.io$/.test(location.hostname) ? 'review.html' : './';
 let LINKS = { rev2oj: {}, oj2rev: {}, flip: {} }, OJ = new Set();
 fetch('oj/links.json').then(r => r.json()).then(d => LINKS = d).catch(() => {});
@@ -145,7 +172,7 @@ fetch('oj/index.json').then(r => r.json()).then(d => { OJ = new Set(d.items.map(
 function xlinks(x) {   // 同一道题在刷题站 / 复习卡里的深链接
   const oj = st.deck === 'recent' ? LINKS.rev2oj[x.id] : (OJ.has(x.id) ? x.id : null);
   const rv = st.deck === 'recent' ? x.id : LINKS.oj2rev[x.id];
-  return (oj ? `<a class="xl" href="oj.html#/p/${encodeURIComponent(oj)}">💻 去刷这题</a>` : '') + (rv ? `<a class="xl" href="${REV}#p=${encodeURIComponent(rv)}">🔁 这题的复习卡</a>` : '');
+  return (oj ? `<a class="xl" href="oj.html#/p/${encodeURIComponent(oj)}">${T('💻 去刷这题', '💻 Solve it')}</a>` : '') + (rv ? `<a class="xl" href="${REV}#p=${encodeURIComponent(rv)}">${T('🔁 这题的复习卡', '🔁 Review card')}</a>` : '');
 }
 // 深链接 flip.html#<套>/<题号>：切到那套、清掉筛选，直接翻到那道题
 async function jump() {
@@ -166,6 +193,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
 async function load(k) {
+  if (LANG === 'en') await loadEn(k);
   if (cache[k]) return cache[k];
   const r = await fetch('flip/' + k + '.json');
   if (!r.ok) throw new Error(r.status);
@@ -179,23 +207,24 @@ function seeded(arr, seed) {        // 打乱也要稳定：同一天同一套�
 function key() { return st.deck + '|' + (st.grp[st.deck] || '') + '|' + ($('q').value || '') + '|' + st.shuf + '|' + st.staronly }
 
 async function renderTabs() {
-  $('tabs').innerHTML = DECKS.map(d => `<button class="tab ${d.k === st.deck ? 'on' : ''}" data-k="${d.k}">${d.n}<b id="cnt-${d.k}"></b></button>`).join('');
+  $('tabs').innerHTML = DECKS.map(d => `<button class="tab ${d.k === st.deck ? 'on' : ''}" data-k="${d.k}">${T(d.n, d.e)}<b id="cnt-${d.k}"></b></button>`).join('');
   $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { st.deck = b.dataset.k; $('q').value = ''; save(); renderTabs(); refresh(true) });
   for (const d of DECKS) load(d.k).then(x => { const e = $('cnt-' + d.k); if (e) e.textContent = x.items.length }).catch(() => {});
 }
 async function refresh(resetGroup) {
   let data;
-  try { data = await load(st.deck) } catch (e) { $('stage').innerHTML = '<div class="empty">这套卡还没生成好</div>'; return }
+  try { data = await load(st.deck) } catch (e) { $('stage').innerHTML = `<div class="empty">${T('这套卡还没生成好', 'This deck is not ready yet')}</div>`; return }
   const groups = [...new Set(data.items.map(x => x.g))];
   if (resetGroup || !$('grp').options.length || $('grp').dataset.deck !== st.deck) {
     const cnt = {}; data.items.forEach(x => cnt[x.g] = (cnt[x.g] || 0) + 1);
-    $('grp').innerHTML = `<option value="">全部（${data.items.length} 题）</option>` + groups.map(g => `<option value="${esc(g)}">${esc(g)}（${cnt[g]}）</option>`).join('');
+    const gEn = {}; if (LANG === 'en') data.items.forEach(x => { const e = (ENO[st.deck] || {})[x.id]; if (e && e.g) gEn[x.g] = e.g });
+    $('grp').innerHTML = `<option value="">${T(`全部（${data.items.length} 题）`, `All (${data.items.length})`)}</option>` + groups.map(g => `<option value="${esc(g)}">${esc(gEn[g] || g)}${T(`（${cnt[g]}）`, ` (${cnt[g]})`)}</option>`).join('');
     $('grp').dataset.deck = st.deck;
     $('grp').value = st.grp[st.deck] || '';
   }
   const g = $('grp').value, q = $('q').value.trim().toLowerCase();
   list = data.items.filter(x => (!g || x.g === g) && (!st.staronly || st.stars[st.deck + ':' + x.id]) &&
-    (!q || (x.t + ' ' + (x.algo || []).join(' ') + ' ' + x.g).toLowerCase().includes(q)));
+    (!q || (x.t + ' ' + (x.algo || []).join(' ') + ' ' + x.g + ' ' + (() => { const e = (ENO[st.deck] || {})[x.id]; return e ? (e.t || '') + ' ' + (e.algo || []).join(' ') + ' ' + (e.g || '') : '' })()).toLowerCase().includes(q)));
   if (st.shuf) list = seeded(list, Math.floor(Date.now() / 864e5) + list.length);
   const p = st.pos[key()];
   cur = Math.min(p ?? 0, Math.max(0, list.length - 1));
@@ -212,11 +241,11 @@ function pseudoHL(s) {
   }).join('\n');
 }
 function body(x, p) {
-  const lab = `<span class="label">${p + 1} · ${PAGES[p].n}</span>`;
+  const lab = `<span class="label">${p + 1} · ${PN(PAGES[p])}</span>`;
   const pin = p >= 2 && x.one ? `<div class="pin">💡 ${esc(x.one)}</div>` : '';
   if (p === 0) return lab + `<div class="q">${esc(x.q)}</div>` +
-    (st.deck === 'labuladong' || st.deck === 'lingcha' ? `<div class="sub" style="margin-top:6px">题意是白话转述，样例是真跑出来的；原题点标题</div>` : '') +
-    (x.i || x.o ? `<div class="ex"><b>输入</b><code>${esc(x.i)}</code><b>输出</b><code>${esc(x.o)}</code></div>` : '');
+    (st.deck === 'labuladong' || st.deck === 'lingcha' ? `<div class="sub" style="margin-top:6px">${T('题意是白话转述，样例是真跑出来的；原题点标题', 'Paraphrased statement; the example was actually run. Tap the title for the original problem.')}</div>` : '') +
+    (x.i || x.o ? `<div class="ex"><b>${T('输入', 'Input')}</b><code>${esc(x.i)}</code><b>${T('输出', 'Output')}</b><code>${esc(x.o)}</code></div>` : '');
   if (p === 1) return lab + `<div class="one">${esc(x.one)}</div>`;
   if (p === 2) return pin + lab + `<ol class="three">${x.three.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
   if (p === 3) return pin + lab + `<ol class="steps">${x.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
@@ -225,18 +254,18 @@ function body(x, p) {
 }
 function render() {
   const n = list.length;
-  if (!n) { $('stage').innerHTML = '<div class="empty">没有符合条件的题</div>'; $('pos').textContent = ''; $('dots').innerHTML = ''; return }
-  const x = list[cur], sk = st.deck + ':' + x.id;
+  if (!n) { $('stage').innerHTML = `<div class="empty">${T('没有符合条件的题', 'No matching problems')}</div>`; $('pos').textContent = ''; $('dots').innerHTML = ''; return }
+  const x = V(list[cur]), sk = st.deck + ':' + x.id;
   st.seen[sk] = Math.max(st.seen[sk] || 0, page + 1);
   st.pos[key()] = cur; save();
   document.documentElement.style.setProperty('--c', PAGES[page].c);
-  $('pos').textContent = `第 ${cur + 1} / ${n} 题`;
-  $('dots').innerHTML = PAGES.map((pg, i) => `<button class="dot ${i < page ? 'fill' : ''} ${i === page ? 'on fill' : ''}" data-p="${i}" title="${pg.n}"></button>`).join('');
+  $('pos').textContent = T(`第 ${cur + 1} / ${n} 题`, `${cur + 1} / ${n}`);
+  $('dots').innerHTML = PAGES.map((pg, i) => `<button class="dot ${i < page ? 'fill' : ''} ${i === page ? 'on fill' : ''}" data-p="${i}" title="${PN(pg)}"></button>`).join('');
   $('dots').querySelectorAll('.dot').forEach(d => d.onclick = e => { e.stopPropagation(); go(+d.dataset.p) });
   const chips = (page >= 1 ? (x.algo || []).map(a => `<span class="chip algo">${esc(a)}</span>`).join('') : '') + `<span class="chip">${esc(x.g)}</span>`;
   $('stage').innerHTML = `<div class="card ${anim}" id="card">
     <div class="head"><div><div class="title">${x.u ? `<a href="${esc(cnURL(x.u))}" target="_blank" rel="noopener">${esc(x.t)}</a>` : esc(x.t)}</div>${x.s ? `<div class="sub">${esc(x.s)}</div>` : ''}</div>
-    <button class="star ${st.stars[sk] ? 'on' : ''}" id="star" title="星标">⭐</button></div>
+    <button class="star ${st.stars[sk] ? 'on' : ''}" id="star" title="${T('星标', 'Star')}">⭐</button></div>
     <div class="chips">${chips}${xlinks(x)}</div>${body(x, page)}</div>`;
   anim = '';
   $('star').onclick = e => { e.stopPropagation(); st.stars[sk] ? delete st.stars[sk] : (st.stars[sk] = 1); save(); render() };
@@ -244,7 +273,7 @@ function render() {
   $('card').onclick = e => { if (getSelection().toString()) return; deeper() };
   $('bDeep').disabled = page >= PAGES.length - 1; $('bUp').disabled = page === 0;
   $('bPrev').disabled = cur === 0; $('bNext').disabled = cur >= n - 1;
-  $('nextName').textContent = page < PAGES.length - 1 ? '下一层：' + PAGES[page + 1].n : '已到底';
+  $('nextName').textContent = page < PAGES.length - 1 ? T('下一层：', 'next: ') + PN(PAGES[page + 1]) : T('已到底', 'last layer');
 }
 function go(p) { if (p === page || p < 0 || p >= PAGES.length) return; anim = p > page ? 'in' : 'back'; page = p; render(); scrollTo({top: 0, behavior: 'smooth'}) }
 function deeper() { if (page < PAGES.length - 1) go(page + 1) }
@@ -273,6 +302,12 @@ $('stage').addEventListener('touchend', e => {
   if (Date.now() - tt > 700) return;
   if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) move(dx < 0 ? 1 : -1);
 });
+$('lang').onclick = async () => {
+  LANG = LANG === 'en' ? 'zh' : 'en'; localStorage.setItem('oj.lang', LANG);
+  applyStatic(); if (LANG === 'en') await loadEn(st.deck);
+  const c = cur, pg = page; renderTabs(); await refresh(true); cur = Math.min(c, Math.max(0, list.length - 1)); page = pg; render();
+};
+applyStatic();
 jump().then(j => { if (!j) { renderTabs(); refresh(true) } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
