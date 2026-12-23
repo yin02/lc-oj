@@ -42,7 +42,10 @@ const NET = /^(requests|stripe|httpx|urllib3?|http)$/;
 const done = new Set(); let netOn = false;
 async function ensurePkgs(py, id, code) {
   if (!code) return;
-  const mods = [...new Set([...code.matchAll(/^[ \t]*(?:import|from)[ \t]+([A-Za-z_]\w*)/gm)].map(m => m[1]))];
+  // 用 Pyodide 自己的解析找 import（能处理 import a, b / 缩进里的 import）；代码有语法错时退回正则
+  let mods;
+  try { mods = py.runPython(`from pyodide.code import find_imports\nimport json\njson.dumps(sorted({m.split('.')[0] for m in find_imports(${JSON.stringify(code)})}))`); mods = JSON.parse(mods) }
+  catch (err) { mods = [...new Set([...code.matchAll(/^[ \t]*(?:import|from)[ \t]+([\w., \t]+)/gm)].flatMap(m => m[1].split(',').map(x => x.trim().split(/[.\s]/)[0])).filter(Boolean))] }
   const fresh = mods.filter(m => !done.has(m));
   if (!fresh.length) return;
   const pip = fresh.filter(m => PIP[m]).map(m => PIP[m]), net = !netOn && mods.some(m => NET.test(m));
