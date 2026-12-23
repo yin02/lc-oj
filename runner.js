@@ -17,6 +17,7 @@
       const m = e.data;
       if (m.type === 'ready') { wReady = true; status('ready') }
       else if (m.type === 'fail') { status('fail'); Object.values(waiting).forEach(w => w.resolve({ compile: '判题环境加载失败：' + m.error, error: 'Python environment failed to load: ' + m.error, results: [] })) }
+      else if (m.type === 'progress' && waiting[m.id]) { waiting[m.id].last = { i: m.i, input: m.input } }
       else if (m.type === 'result' && waiting[m.id]) { waiting[m.id].resolve(m.result); clearTimeout(waiting[m.id].t); delete waiting[m.id] }
     };
     return W;
@@ -26,7 +27,8 @@
     return new Promise(resolve => {
       const id = ++wSeq;
       // 环境没就绪时不算时间（Pyodide 下载可能比较慢）：就绪后才开始计时
-      const arm = () => { waiting[id].t = setTimeout(() => { delete waiting[id]; W.terminate(); W = null; worker(); resolve({ compile: null, timeout: true, results: [] }) }, ms) };
+      // 超时：带上 worker 最后报来的那个用例（「最后执行的输入」）
+      const arm = () => { waiting[id].t = setTimeout(() => { const last = waiting[id].last; delete waiting[id]; W.terminate(); W = null; worker(); resolve({ compile: null, timeout: true, results: [], last }) }, ms) };
       waiting[id] = { resolve };
       W.postMessage({ id, fn, args });
       if (wReady) arm(); else { const iv = setInterval(() => { if (!waiting[id]) return clearInterval(iv); if (wReady) { clearInterval(iv); arm() } }, 200) }
