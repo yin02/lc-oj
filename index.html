@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<script>if (!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash)</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>刷题 · 谷歌 / labuladong / 灵茶</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css">
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/comment/comment.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/selection/active-line.min.js"></script>
+<script src="pyhl.js"></script>
+<style>
+:root {
+  --bg: #f7f8fa; --panel: #fff; --line: #e6e8eb; --ink: #262626; --sub: #6b7280; --faint: #9ca3af;
+  --blue: #2f6fec; --blue-bg: #eef4ff; --green: #16a34a; --green-bg: #ecfdf3; --red: #dc2626; --red-bg: #fef2f2;
+  --amber: #b45309; --amber-bg: #fffbeb; --g: #4285f4; --l: #7c3aed; --c: #0f9d8a;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif }
+button { font: inherit; cursor: pointer }
+a { color: var(--blue); text-decoration: none }
+a:hover { text-decoration: underline }
+.top { height: 48px; display: flex; align-items: center; gap: 18px; padding: 0 18px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5 }
+.logo { font-weight: 700; font-size: 16px; color: var(--ink); display: flex; align-items: center; gap: 8px }
+.logo b { background: var(--ink); color: #fff; border-radius: 6px; padding: 0 6px; font-size: 13px }
+.top nav { display: flex; gap: 14px; font-size: 13px }
+.top nav a { color: var(--sub) }
+.top nav a.on { color: var(--ink); font-weight: 600 }
+.top .sp { flex: 1 }
+.top .me { font-size: 13px; color: var(--sub); white-space: nowrap }
+.top .me b { color: var(--green) }
+#sync { font-size: 12px; color: var(--faint) }
+
+/* ---------- 题库列表 ---------- */
+#list { max-width: 1180px; margin: 0 auto; padding: 22px 18px 60px }
+.decks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px }
+.deck { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; text-align: left; position: relative; overflow: hidden }
+.deck.on { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue) inset }
+.deck .nm { font-weight: 600 }
+.deck .ct { color: var(--sub); font-size: 12px }
+.deck .bar { height: 4px; background: #f0f1f3; border-radius: 2px; margin-top: 8px }
+.deck .bar i { display: block; height: 100%; border-radius: 2px; background: var(--green) }
+.tools { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap }
+.tools input, .tools select { height: 34px; border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; background: var(--panel); font: inherit }
+.tools input { flex: 1; min-width: 200px }
+.tools select { max-width: 320px }
+.btn { height: 34px; border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 0 12px; color: var(--ink); white-space: nowrap }
+.btn:hover { background: #f3f4f6 }
+.btn.pri { background: var(--green); border-color: var(--green); color: #fff }
+.btn.pri:hover { background: #15803d }
+.btn.blue { background: var(--blue); border-color: var(--blue); color: #fff }
+.btn:disabled { opacity: .5; cursor: default }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px }
+.tag { border: 0; background: #f0f1f3; color: var(--sub); border-radius: 12px; padding: 2px 10px; font-size: 12px }
+.tag.on { background: var(--blue-bg); color: var(--blue) }
+table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden }
+th { text-align: left; font-weight: 500; color: var(--sub); font-size: 12px; padding: 9px 12px; border-bottom: 1px solid var(--line); background: #fafafa }
+td { padding: 9px 12px; border-bottom: 1px solid #f2f3f5; vertical-align: top }
+tr:nth-child(even) td { background: #fbfbfc }
+tr.row { cursor: pointer }
+tr.row:hover td { background: var(--blue-bg) }
+td.st { width: 34px; text-align: center }
+.ok { color: var(--green) } .try { color: var(--amber) }
+td.t { font-weight: 500 }
+td.t small { color: var(--faint); font-weight: 400; margin-left: 6px }
+td.g { color: var(--sub); font-size: 12px; max-width: 360px }
+td.a span { display: inline-block; background: #f0f1f3; color: var(--sub); border-radius: 10px; padding: 0 8px; font-size: 12px; margin: 1px 4px 1px 0 }
+.badge { display: inline-block; font-size: 11px; border-radius: 4px; padding: 0 6px; color: #fff; vertical-align: 1px; margin-right: 6px; font-weight: 500 }
+.badge.google { background: var(--g) } .badge.labuladong { background: var(--l) } .badge.lingcha { background: var(--c) }
+.more { text-align: center; padding: 14px; color: var(--sub) }
+.empty { padding: 40px; text-align: center; color: var(--sub) }
+
+/* ---------- 做题页 ---------- */
+#prob { display: none; height: calc(100vh - 48px); padding: 8px; gap: 8px; grid-template-columns: minmax(340px, 45%) 6px 1fr }
+body.inprob #prob { display: grid } body.inprob #list { display: none }
+.pane { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden }
+.tabs { display: flex; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--line); background: #fafafa; flex: none; align-items: center; min-height: 38px }
+.tabs button { border: 0; background: none; padding: 8px 10px; color: var(--sub); border-bottom: 2px solid transparent; margin-bottom: -1px }
+.tabs button.on { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600 }
+.tabs .sp { flex: 1 }
+.tabs .mini { font-size: 12px; color: var(--sub); border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 2px 8px; margin-left: 4px }
+.body { overflow: auto; padding: 16px 20px 40px; flex: 1; min-height: 0 }
+.body h1 { font-size: 20px; margin: 0 0 6px }
+.meta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; color: var(--sub); font-size: 12px; margin-bottom: 14px }
+.meta .st { font-weight: 600 }
+.q { font-size: 14.5px; line-height: 1.75; white-space: pre-wrap }
+.q b { font-weight: 600 }
+.note { font-size: 12px; color: var(--amber); background: var(--amber-bg); border-radius: 6px; padding: 4px 10px; margin: 10px 0; display: inline-block }
+h3 { font-size: 14px; margin: 22px 0 8px }
+.ex { border-left: 2px solid var(--line); padding: 2px 0 2px 14px; font-family: var(--mono); font-size: 13px; white-space: pre-wrap; word-break: break-word }
+.ex b { font-family: -apple-system, sans-serif; font-weight: 600; color: var(--ink) }
+ul.plain { padding-left: 18px; margin: 6px 0 } ul.plain li { margin: 3px 0 }
+pre.code { background: #f7f8fa; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font: 13px/1.55 var(--mono); overflow: auto; white-space: pre }
+pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { color: #a0a1a7; font-style: italic } pre.code .nu { color: #986801 } pre.code .fn { color: #4078f2 } pre.code .bi { color: #c18401 } pre.code .dc { color: #a626a4 }
+.hint { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px }
+.hint summary { padding: 9px 12px; cursor: pointer; font-weight: 500; list-style: none; display: flex; gap: 8px; align-items: center }
+.hint summary::before { content: '›'; color: var(--faint); transition: transform .15s; display: inline-block }
+.hint[open] summary::before { transform: rotate(90deg) }
+.hint .in { padding: 0 14px 12px; white-space: pre-wrap }
+.lock { text-align: center; padding: 30px 10px; color: var(--sub) }
+.subs td { font-size: 13px }
+.gut { cursor: col-resize; border-radius: 3px } .gut:hover { background: #dbe3f0 }
+.right { display: grid; grid-template-rows: 1fr 6px minmax(120px, 36%); gap: 0; min-height: 0 }
+.right .pane.ed { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px }
+.gutr { cursor: row-resize } .gutr:hover { background: #dbe3f0 }
+.edwrap { flex: 1; min-height: 0; position: relative }
+.CodeMirror { height: 100%; font: 13.5px/1.6 var(--mono) }
+.CodeMirror-gutters { background: #fafafa; border-right: 1px solid #f0f0f0 }
+.CodeMirror-activeline-background { background: #f5f8ff }
+.lang { font-size: 12px; color: var(--sub); padding: 0 8px }
+.con .body { padding: 12px 16px }
+.verdict { font-size: 18px; font-weight: 600; margin-bottom: 4px }
+.verdict.ac { color: var(--green) } .verdict.wa { color: var(--red) } .verdict.pend { color: var(--sub) }
+.vsub { color: var(--sub); font-size: 12px; margin-bottom: 10px }
+.cases { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px }
+.cases button { border: 0; border-radius: 6px; padding: 3px 10px; background: #f0f1f3; font-size: 12px }
+.cases button.on { outline: 1.5px solid var(--ink) }
+.cases button.g::before { content: '● '; color: var(--green) } .cases button.r::before { content: '● '; color: var(--red) }
+.kv { margin-bottom: 8px } .kv .k { font-size: 12px; color: var(--sub); margin-bottom: 3px }
+.kv .v { background: #f7f8fa; border-radius: 6px; padding: 7px 10px; font: 13px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all; max-height: 220px; overflow: auto }
+.kv .v.bad { background: var(--red-bg); color: #991b1b } .kv .v.good { background: var(--green-bg) }
+.kv .v.warn { background: var(--amber-bg); color: var(--amber) }
+textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: 13px/1.5 var(--mono); resize: vertical; background: #fbfbfc }
+.bar2 { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); flex: none; background: #fafafa }
+.bar2 .sp { flex: 1 }
+.bar2 .tip { font-size: 12px; color: var(--faint) }
+#env { font-size: 12px; color: var(--faint) }
+.toast { position: fixed; left: 50%; top: 60px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none }
+.toast.on { opacity: .92 }
+@media (max-width: 860px) {
+  .decks { grid-template-columns: repeat(2, 1fr) }
+  td.g, th.g, td.a, th.a { display: none }
+  #prob { grid-template-columns: 1fr; grid-template-rows: auto auto; height: auto; }
+  .gut { display: none }
+  .pane.left { max-height: 60vh }
+  .right { grid-template-rows: 60vh 0 auto }
+  .gutr { display: none }
+  .top nav { display: none }
+  #env, .bar2 .tip, #sync { display: none }
+  .tabs .mini { white-space: nowrap; padding: 2px 6px }
+  .tabs { overflow-x: auto }
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="logo" href="#/"><b>LC</b>刷题</a>
+  <nav><a href="#/" class="on">题库</a><a href="flip.html">翻页卡</a><a href="./">复习卡</a></nav>
+  <span class="sp"></span>
+  <span id="sync"></span>
+  <span id="io" style="display:none;gap:6px"><button class="btn" id="expP" style="height:28px;font-size:12px">导出进度</button><label class="btn" style="height:28px;font-size:12px;line-height:26px">导入进度<input type="file" id="impP" accept=".json" hidden></label></span>
+  <span class="me" id="me"></span>
+</div>
+
+<div id="list">
+  <div class="decks" id="decks"></div>
+  <div class="tools">
+    <input id="q" placeholder="搜索题号 / 题目 / 算法，比如 滑动窗口、239、二分" autocomplete="off">
+    <select id="grp"><option value="">全部章节</option></select>
+    <select id="stf"><option value="">全部状态</option><option value="todo">没做过</option><option value="try">尝试过</option><option value="ac">已通过</option></select>
+    <button class="btn" id="rand">🎲 随机一题</button>
+    <button class="btn blue" id="cont" style="display:none">继续上次</button>
+  </div>
+  <div class="tags" id="tags"></div>
+  <table><thead><tr><th class="st">状态</th><th>题目</th><th class="g">章节</th><th class="a">算法</th></tr></thead><tbody id="rows"></tbody></table>
+  <div class="more" id="more"></div>
+</div>
+
+<div id="prob">
+  <div class="pane left">
+    <div class="tabs" id="ltabs">
+      <button data-t="desc" class="on">📄 题目描述</button><button data-t="hint">💡 提示</button><button data-t="sol">🔑 题解</button><button data-t="subs">🕘 提交记录</button>
+    </div>
+    <div class="body" id="lbody"></div>
+  </div>
+  <div class="gut" id="gut"></div>
+  <div class="right">
+    <div class="pane ed">
+      <div class="tabs">
+        <span class="lang">Python3</span>
+        <span class="sp"></span>
+        <span id="env">判题环境：未加载</span>
+        <button class="mini" id="reset" title="恢复起手代码">↺ 重置</button>
+        <button class="mini" id="prev" title="上一题">‹ 上一题</button>
+        <button class="mini" id="next" title="下一题">下一题 ›</button>
+        <button class="mini" id="back" title="回题库">☰ 题库</button>
+      </div>
+      <div class="edwrap"><textarea id="code"></textarea></div>
+    </div>
+    <div class="gutr" id="gutr"></div>
+    <div class="pane con">
+      <div class="tabs" id="ctabs"><button data-t="case" class="on">测试用例</button><button data-t="res">测试结果</button></div>
+      <div class="body" id="cbody"></div>
+      <div class="bar2">
+        <span class="tip">⌘/Ctrl + ' 运行 · ⌘/Ctrl + Enter 提交</span><span class="sp"></span>
+        <button class="btn" id="run">▶ 运行</button>
+        <button class="btn pri" id="submit">提交</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const DECKS = { google: '谷歌近期面经', labuladong: 'labuladong', lingcha: '灵茶山艾府' };
+const LS = 'oj.v1';
+// GitHub Pages 是纯静态：没有 api/sync，进度只存在这台设备的浏览器里，用导出/导入搬
+const STATIC = /\.github\.io$/.test(location.hostname);
+// 进度：P[id] = { s: 'ac' | 'try', last, code, subs: [{t, ok, pass, total, ms, v}] }
+let P = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {} } catch (e) { return {} } })();
+const save = () => { localStorage.setItem(LS, JSON.stringify(P)); pushSoon() };
+let IDX = [], BYID = {}, CUR = null, ED = null;
+const VIEW = { deck: localStorage.getItem('oj.deck') || 'all', q: '', grp: '', st: '', tag: '', limit: 200 };
+
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 1800) }
+function stIcon(id) { const s = P[id] && P[id].s; return s === 'ac' ? '<span class="ok" title="已通过">✓</span>' : s === 'try' ? '<span class="try" title="尝试过">◐</span>' : '' }
+function meLine() {
+  const ac = IDX.filter(e => P[e.id] && P[e.id].s === 'ac').length;
+  $('me').innerHTML = `已通过 <b>${ac}</b> / ${IDX.length}`;
+}
+
+/* ================= 题库列表 ================= */
+function deckCards() {
+  const all = [['all', '全部题目', IDX]].concat(Object.keys(DECKS).map(d => [d, DECKS[d], IDX.filter(e => e.d === d)]));
+  $('decks').innerHTML = all.map(([k, nm, arr]) => {
+    const ac = arr.filter(e => P[e.id] && P[e.id].s === 'ac').length;
+    return `<button class="deck ${VIEW.deck === k ? 'on' : ''}" data-d="${k}"><div class="nm">${k !== 'all' ? `<span class="badge ${k}">${k === 'google' ? 'G' : k === 'labuladong' ? 'L' : '灵'}</span>` : ''}${nm}</div>
+      <div class="ct">${ac} / ${arr.length} 已通过</div><div class="bar"><i style="width:${arr.length ? ac / arr.length * 100 : 0}%"></i></div></button>`;
+  }).join('');
+  $('decks').querySelectorAll('.deck').forEach(b => b.onclick = () => { VIEW.deck = b.dataset.d; VIEW.grp = ''; VIEW.tag = ''; VIEW.limit = 200; localStorage.setItem('oj.deck', VIEW.deck); renderList() });
+}
+function inDeck() { return VIEW.deck === 'all' ? IDX : IDX.filter(e => e.d === VIEW.deck) }
+function filtered() {
+  const q = VIEW.q.trim().toLowerCase();
+  return inDeck().filter(e => {
+    if (VIEW.grp && e.g !== VIEW.grp) return false;
+    if (VIEW.tag && !(e.a || []).includes(VIEW.tag)) return false;
+    const s = P[e.id] && P[e.id].s;
+    if (VIEW.st === 'todo' && s) return false;
+    if (VIEW.st === 'try' && s !== 'try') return false;
+    if (VIEW.st === 'ac' && s !== 'ac') return false;
+    if (q && !(e.t + ' ' + e.g + ' ' + (e.a || []).join(' ')).toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+function renderList() {
+  deckCards(); meLine();
+  const groups = [...new Set(inDeck().map(e => e.g))];
+  $('grp').innerHTML = '<option value="">全部章节（' + groups.length + '）</option>' + groups.map(g => `<option ${g === VIEW.grp ? 'selected' : ''}>${esc(g)}</option>`).join('');
+  const cnt = {}; inDeck().forEach(e => (e.a || []).forEach(a => cnt[a] = (cnt[a] || 0) + 1));
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 24);
+  $('tags').innerHTML = top.map(([a, n]) => `<button class="tag ${VIEW.tag === a ? 'on' : ''}" data-a="${esc(a)}">${esc(a)} ${n}</button>`).join('');
+  $('tags').querySelectorAll('.tag').forEach(b => b.onclick = () => { VIEW.tag = VIEW.tag === b.dataset.a ? '' : b.dataset.a; VIEW.limit = 200; renderList() });
+  const arr = filtered();
+  $('rows').innerHTML = arr.slice(0, VIEW.limit).map(e => `<tr class="row" data-id="${e.id}"><td class="st">${stIcon(e.id)}</td>
+    <td class="t"><span class="badge ${e.d}">${e.d === 'google' ? 'G' : e.d === 'labuladong' ? 'L' : '灵'}</span>${esc(e.t)}${e.mine ? '<small>你写过</small>' : ''}${e.n ? `<small>${e.n} 个用例</small>` : ''}</td>
+    <td class="g">${esc(e.g)}</td><td class="a">${(e.a || []).map(a => `<span>${esc(a)}</span>`).join('')}</td></tr>`).join('') || '';
+  $('more').innerHTML = !arr.length ? '<div class="empty">没有符合条件的题</div>' : arr.length > VIEW.limit ? `<button class="btn" id="mbtn">再显示 ${Math.min(500, arr.length - VIEW.limit)} 题（共 ${arr.length}）</button>` : `共 ${arr.length} 题`;
+  if ($('mbtn')) $('mbtn').onclick = () => { VIEW.limit += 500; renderList() };
+  $('rows').querySelectorAll('tr.row').forEach(r => r.onclick = () => location.hash = '#/p/' + r.dataset.id);
+  const lastId = localStorage.getItem('oj.last');
+  $('cont').style.display = lastId && BYID[lastId] ? '' : 'none';
+  if (lastId && BYID[lastId]) $('cont').textContent = '继续上次：' + BYID[lastId].t.slice(0, 18);
+}
+$('q').oninput = e => { VIEW.q = e.target.value; VIEW.limit = 200; renderList() };
+$('grp').onchange = e => { VIEW.grp = e.target.value; VIEW.limit = 200; renderList() };
+$('stf').onchange = e => { VIEW.st = e.target.value; VIEW.limit = 200; renderList() };
+$('rand').onclick = () => { const arr = filtered().filter(e => !(P[e.id] && P[e.id].s === 'ac')); const pool = arr.length ? arr : filtered(); if (pool.length) location.hash = '#/p/' + pool[Math.floor(Math.random() * pool.length)].id };
+$('cont').onclick = () => location.hash = '#/p/' + localStorage.getItem('oj.last');
+
+/* ================= 判题 worker ================= */
+let W = null, wReady = false, wSeq = 0; const waiting = {};
+function worker() {
+  if (W) return W;
+  W = new Worker('oj-worker.js'); wReady = false; $('env').textContent = '判题环境加载中…（第一次约 10 秒）';
+  W.onmessage = e => {
+    const m = e.data;
+    if (m.type === 'ready') { wReady = true; $('env').textContent = '判题环境：就绪' }
+    else if (m.type === 'fail') { $('env').textContent = '判题环境加载失败（要联网下 Pyodide）'; Object.values(waiting).forEach(w => w.resolve({ compile: '判题环境加载失败：' + m.error, results: [] })) }
+    else if (m.type === 'result' && waiting[m.id]) { waiting[m.id].resolve(m.result); clearTimeout(waiting[m.id].t); delete waiting[m.id] }
+  };
+  return W;
+}
+function judge(fn, args, ms) {
+  worker();
+  return new Promise(resolve => {
+    const id = ++wSeq;
+    // 环境没就绪时不算时间（Pyodide 下载可能比较慢）：就绪后才开始计时
+    const arm = () => { waiting[id].t = setTimeout(() => { delete waiting[id]; W.terminate(); W = null; worker(); resolve({ compile: null, timeout: true, results: [] }) }, ms) };
+    waiting[id] = { resolve };
+    W.postMessage({ id, fn, args });
+    if (wReady) arm(); else { const iv = setInterval(() => { if (!waiting[id]) return clearInterval(iv); if (wReady) { clearInterval(iv); arm() } }, 200) }
+  });
+}
+
+/* ================= 做题页 ================= */
+function stub(sig) {   // 谷歌题：只给签名骨架
+  return sig.split('\n').map(l => l.trimEnd()).map(l => l + ((l.trim().startsWith('def ') || l.trim().startsWith('class ')) && !l.endsWith(':') ? ':' : ''))
+    .map(l => l.trim().startsWith('def ') ? l + '\n' + ' '.repeat(l.search(/\S/) + 4) + 'pass' : l).join('\n') + '\n';
+}
+const starterOf = d => d.judge === 'mock' ? stub(d.mock.signature) : d.starter;
+function hl(src) { try { return pyHL(src).join('\n') } catch (e) { return esc(src) } }
+function richText(s) { return esc(s).replace(/&lt;b&gt;/g, '<b>').replace(/&lt;\/b&gt;/g, '</b>') }
+
+async function openProb(id) {
+  const e = BYID[id]; if (!e) { location.hash = '#/'; return }
+  document.body.classList.add('inprob'); window.scrollTo(0, 0);
+  localStorage.setItem('oj.last', id);
+  $('lbody').innerHTML = '<div class="lock">加载中…</div>';
+  let d;
+  try { d = await (await fetch('oj/p/' + id + '.json')).json() } catch (err) { $('lbody').innerHTML = '<div class="lock">题目加载失败：' + esc(err) + '</div>'; return }
+  CUR = d; CUR.custom = null; CUR.last = null; CUR.showSol = false;
+  document.title = d.title + ' · 刷题';
+  initEditor();
+  const saved = P[id] && P[id].code;
+  ED.setValue(saved || starterOf(d)); ED.clearHistory();
+  ltab('desc'); ctab('case'); worker();
+}
+function initEditor() {
+  if (ED) return;
+  ED = CodeMirror.fromTextArea($('code'), {
+    mode: 'python', lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, matchBrackets: true, autoCloseBrackets: true, styleActiveLine: true,
+    extraKeys: {
+      Tab: cm => cm.somethingSelected() ? cm.indentSelection('add') : cm.replaceSelection('    ', 'end'),
+      'Shift-Tab': cm => cm.indentSelection('subtract'),
+      'Cmd-/': 'toggleComment', 'Ctrl-/': 'toggleComment',
+      "Cmd-'": () => doRun(), "Ctrl-'": () => doRun(), 'Cmd-Enter': () => doSubmit(), 'Ctrl-Enter': () => doSubmit(),
+    },
+  });
+  let t = null;
+  ED.on('change', () => { clearTimeout(t); t = setTimeout(() => { if (!CUR) return; const p = P[CUR.id] = P[CUR.id] || {}; const v = ED.getValue(); if (v !== starterOf(CUR) || p.code) { p.code = v; p.last = Date.now(); save() } }, 600) });
+}
+
+/* ----- 左边：描述 / 提示 / 题解 / 提交记录 ----- */
+let LT = 'desc';
+function ltab(t) {
+  LT = t; $('ltabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  const d = CUR, b = $('lbody'); b.scrollTop = 0;
+  if (t === 'desc') {
+    const st = P[d.id] && P[d.id].s;
+    let h = `<h1>${esc(d.title)}</h1><div class="meta"><span class="badge ${d.deck}">${DECKS[d.deck]}</span><span>${esc(d.group)}</span>
+      ${st ? `<span class="st ${st === 'ac' ? 'ok' : 'try'}">${st === 'ac' ? '✓ 已通过' : '◐ 尝试过'}</span>` : ''}
+      ${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${d.deck === 'google' ? '相近力扣题 ↗' : '力扣原题 ↗'}</a>` : ''}${d.sub ? `<span>${esc(d.sub)}</span>` : ''}</div>`;
+    h += `<div class="q">${richText(d.q || '（这题没有题面，看样例和力扣原题链接）')}</div>`;
+    if (d.plain) h += `<div class="note">题面是按代码和样例写的白话转述，细节以力扣原题为准</div>`;
+    if (d.understand && d.understand.plain) h += '<h3>题意拆解</h3><ul class="plain">' + d.understand.plain.map(x => `<li>${richText(x)}</li>`).join('') + '</ul>';
+    h += `<h3>示例</h3><div class="ex"><b>输入：</b>${esc(d.ex_in)}\n<b>输出：</b>${esc(d.ex_out)}</div>`;
+    if (d.understand && d.understand.examples) d.understand.examples.forEach(x => { if (x.why) h += `<div class="ex" style="margin-top:8px"><b>${esc(x.name || '说明')}：</b>${esc(x.why)}</div>` });
+    if (d.understand && d.understand.ask && d.understand.ask.length) h += '<h3>面试时先问清楚</h3><ul class="plain">' + d.understand.ask.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
+    if (d.judge === 'mock') {
+      h += `<h3>要写的签名</h3><pre class="code">${hl(d.mock.signature)}</pre>`;
+      if (d.mock.provided_src) h += `<h3>题目给定的接口（直接用）</h3><pre class="code">${hl(d.mock.provided_src.split('# ---- 判题用')[0].trim())}</pre>`;
+      h += `<h3>判题</h3><div class="q" style="color:var(--sub)">提交会跑 ${d.mock.n_cases || '全部'} 个隐藏用例（面试写法：import 自己写）。</div>`;
+    } else {
+      h += `<h3>判题</h3><div class="q" style="color:var(--sub)">力扣环境同款：typing / collections / heapq / bisect / math / sortedcontainers 已经预先 import，ListNode、TreeNode 已定义。${d.tests[0].any ? '本题答案顺序不限。' : ''}${d.tests[0].random ? '本题是随机题，只检查能跑通、返回格式对。' : ''}</div>`;
+    }
+    b.innerHTML = h;
+  } else if (t === 'hint') {
+    const H = d.hint || {}; const parts = [];
+    if (H.algo && H.algo.length) parts.push(['算法', H.algo.join('、')]);
+    if (H.one) parts.push(['一句话思路', H.one]);
+    if (H.three && H.three.length) parts.push(['三句话展开', H.three.map((x, i) => (i + 1) + '. ' + x).join('\n')]);
+    if (H.steps && H.steps.length) parts.push(['步骤', H.steps.map((x, i) => (i + 1) + '. ' + x).join('\n')]);
+    if (H.pseudo) parts.push(['伪代码', null, H.pseudo]);
+    if (H.cx) parts.push(['复杂度', H.cx]);
+    b.innerHTML = parts.length ? '<div class="q" style="color:var(--sub);margin-bottom:12px">卡住了再一层层点开，先只看最上面的。</div>' + parts.map(([k, v, code]) => `<details class="hint"><summary>${k}</summary><div class="in">${code ? `<pre class="code">${esc(code)}</pre>` : esc(v)}</div></details>`).join('') : '<div class="lock">这题还没有提示卡</div>';
+  } else if (t === 'sol') {
+    if (!CUR.showSol) { b.innerHTML = `<div class="lock">🔒 先自己写一会儿。<br><br><button class="btn" id="showsol">我想好了，看题解</button></div>`; $('showsol').onclick = () => { CUR.showSol = true; ltab('sol') }; return }
+    b.innerHTML = `<div class="meta">${d.deck === 'lingcha' ? '灵茶山艾府题解代码（原样）' : d.deck === 'labuladong' ? 'labuladong 讲题用的参考代码' : '参考解'}<button class="mini" id="cpsol" style="border:1px solid var(--line);background:#fff;border-radius:6px">复制到编辑器</button></div><pre class="code">${hl(d.ref)}</pre>`;
+    $('cpsol').onclick = () => { if (confirmLike('会覆盖你编辑器里的代码')) { ED.setValue(d.ref); toast('已复制到编辑器') } };
+  } else if (t === 'subs') {
+    const subs = (P[d.id] && P[d.id].subs) || [];
+    b.innerHTML = subs.length ? `<table class="subs"><thead><tr><th>时间</th><th>结果</th><th>用例</th><th>耗时</th><th></th></tr></thead><tbody>${subs.slice().reverse().map((s, i) => `<tr><td>${new Date(s.t).toLocaleString('zh-CN', { hour12: false })}</td><td class="${s.ok ? 'ok' : ''}" style="${s.ok ? '' : 'color:var(--red)'}">${esc(s.v)}</td><td>${s.pass}/${s.total}</td><td>${s.ms ?? '-'} ms</td><td>${s.code ? `<a href="#" data-i="${subs.length - 1 - i}">载入代码</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="lock">还没提交过</div>';
+    b.querySelectorAll('a[data-i]').forEach(a => a.onclick = ev => { ev.preventDefault(); ED.setValue(subs[+a.dataset.i].code); toast('已载入那次提交的代码') });
+  }
+}
+// 不弹 confirm：第一次点提示一下，3 秒内再点一次才执行
+let armed = 0;
+function confirmLike(msg) { if (Date.now() - armed < 3000) { armed = 0; return true } armed = Date.now(); toast(msg + '，再点一次确认'); return false }
+$('ltabs').querySelectorAll('button').forEach(b => b.onclick = () => ltab(b.dataset.t));
+
+/* ----- 右下：测试用例 / 测试结果 ----- */
+let CT = 'case';
+function ctab(t) {
+  CT = t; $('ctabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  const d = CUR, b = $('cbody');
+  if (t === 'case') {
+    if (d.judge === 'mock') {
+      b.innerHTML = `<div class="q" style="color:var(--sub)">「运行」跑前 3 个隐藏用例，「提交」跑全部 ${d.mock.n_cases || ''} 个。输入在结果里能看到。</div>`;
+    } else {
+      const T = d.tests[0];
+      b.innerHTML = `<div class="kv"><div class="k">输入（可以改，改完点「运行」会用参考解算期望答案来对拍）</div><textarea class="setup" id="setup" spellcheck="false">${esc(CUR.custom ?? T.setup ?? '')}</textarea></div>
+        <div class="kv"><div class="k">调用</div><div class="v">${esc(T.call || 'ops = ' + JSON.stringify(T.ops))}</div></div>
+        ${T.desc ? `<div class="kv"><div class="k">说明</div><div class="v">${esc(T.desc)}</div></div>` : ''}
+        <button class="btn" id="rstcase" style="height:28px;font-size:12px">恢复默认用例</button>`;
+      $('setup').oninput = e => CUR.custom = e.target.value;
+      $('rstcase').onclick = () => { CUR.custom = null; ctab('case') };
+    }
+  } else {
+    const R = CUR.last;
+    if (!R) { b.innerHTML = '<div class="lock">先运行或提交</div>'; return }
+    if (R.pending) { b.innerHTML = `<div class="verdict pend">${R.pending}</div>`; return }
+    b.innerHTML = resultHTML(R);
+    b.querySelectorAll('.cases button').forEach(x => x.onclick = () => { R.sel = +x.dataset.i; ctab('res') });
+  }
+}
+$('ctabs').querySelectorAll('button').forEach(b => b.onclick = () => ctab(b.dataset.t));
+
+function verdictOf(r) {
+  if (r.timeout) return ['超出时间限制', 'wa'];
+  if (r.compile) return [/SyntaxError|IndentationError/.test(r.compile) ? '编译出错' : '执行出错', 'wa'];
+  if (!r.results.length) return ['没有结果', 'wa'];
+  const bad = r.results.find(x => !x.ok);
+  if (!bad) return ['通过', 'ac'];
+  if (/超时/.test(bad.why)) return ['超出时间限制', 'wa'];
+  if (/Error|报错|抛了/.test(bad.why) && !/答案不对/.test(bad.why)) return ['执行出错', 'wa'];
+  return ['解答错误', 'wa'];
+}
+const ms = r => r.seconds != null ? Math.round(r.seconds * 1000) : r.results && r.results.length ? r.results.reduce((a, x) => a + (x.ms || 0), 0) : 0;
+function resultHTML(R) {
+  const r = R.res, [v, cls] = verdictOf(r);
+  const pass = r.results.filter(x => x.ok).length, total = R.kind === 'submit' && CUR.judge === 'mock' ? (CUR.mock.n_cases || r.results.length) : r.results.length;
+  let h = `<div class="verdict ${cls}">${R.kind === 'run' && cls === 'ac' ? '✓ 运行通过' : v}</div><div class="vsub">${R.kind === 'submit' ? '提交' : '运行'}${r.timeout ? '' : ` · 通过 ${pass} / ${total} 个用例`}${ms(r) ? ' · 用时 ' + ms(r) + ' ms' : ''}</div>`;
+  if (r.timeout) return h + '<div class="kv"><div class="v bad">跑了太久被停下了：可能死循环，或者复杂度太高。</div></div>';
+  if (r.compile) return h + `<div class="kv"><div class="v bad">${esc(r.compile)}</div></div>`;
+  // 默认选第一个错的用例
+  if (R.sel == null) { const k = r.results.findIndex(x => !x.ok); R.sel = k < 0 ? 0 : k }
+  // 提交时用例多（谷歌题 60 个）：像力扣一样只给第一个没过的；全过就只给总结
+  if (R.kind === 'submit' && r.results.length > 5) {
+    const k = r.results.findIndex(x => !x.ok);
+    if (k < 0) return h + '<div class="kv"><div class="v good">全部隐藏用例都过了。</div></div>';
+    R.sel = k; h += `<div class="vsub">第 ${k + 1} 个用例没过：</div>`;
+  } else if (r.results.length > 1) h += '<div class="cases">' + r.results.map((x, i) => `<button data-i="${i}" class="${x.ok ? 'g' : 'r'} ${i === R.sel ? 'on' : ''}">用例 ${i + 1}</button>`).join('') + '</div>';
+  const x = r.results[R.sel];
+  if (x) {
+    if (x.input) h += `<div class="kv"><div class="k">输入</div><div class="v">${esc(x.input.replace(/,\s*$/, ''))}</div></div>`;
+    if (x.got !== undefined && x.got !== '') h += `<div class="kv"><div class="k">输出</div><div class="v ${x.ok ? 'good' : x.order ? 'warn' : 'bad'}">${esc(x.got)}</div></div>`;
+    if (x.exp) h += `<div class="kv"><div class="k">预期结果</div><div class="v">${esc(x.exp)}</div></div>`;
+    if (x.why) h += `<div class="kv"><div class="k">${x.ok ? '说明' : '哪里不对'}</div><div class="v ${x.order ? 'warn' : 'bad'}">${esc(x.why)}</div></div>`;
+    if (x.note) h += `<div class="kv"><div class="k">说明</div><div class="v warn">${esc(x.note)}</div></div>`;
+    if (x.stdout) h += `<div class="kv"><div class="k">标准输出（print）</div><div class="v">${esc(x.stdout)}</div></div>`;
+  }
+  return h;
+}
+
+async function go(kind) {
+  if (!CUR || CUR.busy) return;
+  const d = CUR, code = ED.getValue(); CUR.busy = true;
+  $('run').disabled = $('submit').disabled = true;
+  CUR.last = { pending: wReady ? (kind === 'submit' ? '提交中…' : '运行中…') : '判题环境加载中…（第一次约 10 秒，之后就快了）' }; ctab('res');
+  let res;
+  if (d.judge === 'mock') {
+    const M = d.mock;
+    res = await judge('mock', [M.mod, M.provided_src, code, M.main, M.is_class === true || M.is_class === 'True', M.cases, kind === 'submit' ? 12 : 6, M.checker || '', kind === 'submit' ? 0 : 3], kind === 'submit' ? 25000 : 12000);
+  } else {
+    const custom = kind === 'run' && CUR.custom != null && CUR.custom !== (d.tests[0].setup || '') ? CUR.custom : null;
+    res = await judge('spec', [code, d.ref, d.tests, custom], 15000);
+  }
+  CUR.busy = false; $('run').disabled = $('submit').disabled = false;
+  if (CUR !== d) return;
+  CUR.last = { kind, res }; ctab('res');
+  if (kind === 'submit') {
+    const [v, cls] = verdictOf(res), ok = cls === 'ac';
+    const p = P[d.id] = P[d.id] || {};
+    p.subs = (p.subs || []).concat([{ t: Date.now(), ok, v, pass: res.results.filter(x => x.ok).length, total: d.judge === 'mock' ? (d.mock.n_cases || res.results.length) : res.results.length, ms: res.seconds != null ? Math.round(res.seconds * 1000) : (res.results[0] || {}).ms, code: code.length < 20000 ? code : '' }]).slice(-20);
+    if (ok) p.s = 'ac'; else if (p.s !== 'ac') p.s = 'try';
+    p.code = code; p.last = Date.now(); save(); meLine();
+    if (ok) toast('🎉 通过！');
+    if (LT === 'desc' || LT === 'subs') ltab(LT);
+  }
+}
+const doRun = () => go('run'), doSubmit = () => go('submit');
+$('run').onclick = doRun; $('submit').onclick = doSubmit;
+$('reset').onclick = () => { if (confirmLike('会清掉你写的代码')) { ED.setValue(starterOf(CUR)); toast('已恢复起手代码') } };
+function neighbor(dx) { const arr = filtered(); let i = arr.findIndex(e => e.id === CUR.id); if (i < 0) { i = IDX.findIndex(e => e.id === CUR.id); const n = IDX[i + dx]; return n && n.id } const n = arr[i + dx]; return n && n.id }
+$('prev').onclick = () => { const n = neighbor(-1); n ? location.hash = '#/p/' + n : toast('已经是第一题') };
+$('next').onclick = () => { const n = neighbor(1); n ? location.hash = '#/p/' + n : toast('已经是最后一题') };
+$('back').onclick = () => location.hash = '#/';
+document.addEventListener('keydown', e => {
+  if (!document.body.classList.contains('inprob') || !(e.metaKey || e.ctrlKey)) return;
+  if (e.key === 'Enter') { e.preventDefault(); doSubmit() } else if (e.key === "'") { e.preventDefault(); doRun() }
+});
+
+/* 分栏拖动 */
+(() => {
+  const drag = (el, onmove) => el.addEventListener('mousedown', e => { e.preventDefault(); const mv = ev => onmove(ev), up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); ED && ED.refresh() }; addEventListener('mousemove', mv); addEventListener('mouseup', up) });
+  drag($('gut'), e => { const w = Math.min(Math.max(e.clientX - 8, 300), innerWidth - 380); $('prob').style.gridTemplateColumns = w + 'px 6px 1fr' });
+  drag($('gutr'), e => { const r = document.querySelector('.right').getBoundingClientRect(); const h = Math.min(Math.max(r.bottom - e.clientY, 100), r.height - 120); document.querySelector('.right').style.gridTemplateRows = `1fr 6px ${h}px` });
+})();
+
+/* ================= 同步（和复习卡同一个 api/sync，键名 oj:<题号>） ================= */
+let CFG = (() => { try { return JSON.parse(localStorage.getItem('lc.cfg')) || {} } catch (e) { return {} } })();
+async function tf(base, url, opts, ms) { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); try { return await fetch(base + url, Object.assign({ signal: ac.signal, cache: 'no-store' }, opts)) } finally { clearTimeout(t) } }
+async function tfetch(url, opts, ms) {
+  const bases = ['']; if (CFG.fallback && location.href.indexOf(CFG.fallback) !== 0) bases.push(CFG.fallback);
+  let last;
+  for (const b of bases) { try { const r = await tf(b, url, opts, ms); if (r.status < 500 && !r.headers.get('x-railway-fallback')) return r; last = r } catch (e) { last = e } }
+  if (last instanceof Response) return last; throw last;
+}
+let pushT = null, syncing = false;
+function pushSoon() { if (STATIC) return; clearTimeout(pushT); pushT = setTimeout(sync, 1500) }
+async function sync() {
+  if (STATIC) { $('sync').textContent = '进度存在这台设备的浏览器里'; return }
+  if (syncing) return pushSoon(); syncing = true;
+  try {
+    const cards = {}; for (const [k, v] of Object.entries(P)) cards['oj:' + k] = v;
+    const r = await tfetch('api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cards, days: {} }) }, 8000);
+    if (!r.ok) throw new Error(r.status);
+    const o = await r.json(); let changed = false;
+    for (const [k, v] of Object.entries(o.cards || {})) {
+      if (!k.startsWith('oj:')) continue; const id = k.slice(3);
+      if (!P[id] || (v.last || 0) > (P[id].last || 0)) { P[id] = v; changed = true }
+    }
+    if (changed) { localStorage.setItem(LS, JSON.stringify(P)); if (!document.body.classList.contains('inprob')) renderList(); else meLine() }
+    $('sync').textContent = '已同步 ' + new Date().toTimeString().slice(0, 5);
+  } catch (e) { $('sync').textContent = '本地保存（没连上同步）' }
+  finally { syncing = false }
+}
+
+/* ================= 路由 ================= */
+function route() {
+  const m = location.hash.match(/^#\/p\/(.+)$/);
+  if (m) openProb(decodeURIComponent(m[1]));
+  else { document.body.classList.remove('inprob'); document.title = '刷题 · 谷歌 / labuladong / 灵茶'; CUR = null; renderList() }
+}
+addEventListener('hashchange', route);
+(async () => {
+  try { IDX = (await (await fetch('oj/index.json')).json()).items } catch (e) { $('rows').innerHTML = '<tr><td colspan=4 class="empty">题库加载失败：' + esc(e) + '</td></tr>'; return }
+  IDX.forEach(e => BYID[e.id] = e);
+  route(); meLine();
+  if (STATIC) {
+    document.querySelectorAll('.top nav a:not(:first-child)').forEach(a => a.remove());
+    $('io').style.display = 'inline-flex';
+    $('expP').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(P)], { type: 'application/json' })); a.download = 'oj-progress-' + new Date().toISOString().slice(0, 10) + '.json'; a.click() };
+    $('impP').onchange = async e => {
+      try { const o = JSON.parse(await e.target.files[0].text()); let n = 0; for (const [k, v] of Object.entries(o)) if (v && (!P[k] || (v.last || 0) > (P[k].last || 0))) { P[k] = v; n++ } save(); renderList(); toast('导入了 ' + n + ' 题的记录') }
+      catch (err) { toast('导入失败：不是导出的进度文件') }
+      e.target.value = '';
+    };
+  }
+  if (!STATIC) try { const r = await tf('', 'api/config', {}, 1500); if (r.ok) { CFG = await r.json(); localStorage.setItem('lc.cfg', JSON.stringify(CFG)) } } catch (e) {}
+  sync();
+})();
+</script>
+</body>
+</html>
