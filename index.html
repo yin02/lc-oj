@@ -337,7 +337,7 @@ function initEditor() {
     },
   });
   let t = null;
-  ED.on('change', () => { clearTimeout(t); t = setTimeout(() => { if (!CUR) return; const p = P[CUR.id] = P[CUR.id] || {}; const v = ED.getValue(); if (v !== starterOf(CUR) || p.code) { p.code = v; p.last = Date.now(); save() } }, 600) });
+  ED.on('change', () => { clearTimeout(t); t = setTimeout(() => { if (!CUR) return; const v = ED.getValue(); if (v !== starterOf(CUR) || (P[CUR.id] && P[CUR.id].code)) { const p = P[CUR.id] = P[CUR.id] || {}; p.code = v; p.last = Date.now(); save() } }, 600) });
 }
 
 /* ----- 左边：描述 / 提示 / 题解 / 提交记录 ----- */
