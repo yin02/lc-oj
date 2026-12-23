@@ -51,6 +51,7 @@
     '这条边界用例测的是': 'This edge case tests',
     '元素都对，但顺序不同（本题按顺序比；如果题目说「任意顺序」，这其实算对）': 'Right elements, different order (this problem compares order; if the problem says "any order", this is actually correct)',
     '随机题：只检查能跑通、返回格式对，数值本身没法逐个比': 'Randomized problem: only checks that it runs and the format is right',
+    '随机题：逐次检查每个结果是否合法；抽样次数多的用例还会看各结果出现的比例是否符合题意，不要求和参考答案一样': 'Randomized problem: every result is checked for validity, and cases with many draws also check that each outcome appears at the expected rate. Matching the reference output is not required.',
     '这道题的参数要经过转换，暂时不支持自定义用例。': "This problem's arguments need conversion; custom cases aren't supported yet.",
     // 提示条（toast）
     '已取消收藏': 'Unstarred', '已收藏：题库「状态」里选「★ 收藏」能看到': 'Starred — pick "★ Starred" in the Status filter to see it', '计时已清零': 'Timer reset',
@@ -91,7 +92,7 @@
     [/^已在复习本 · (.*)$/, (m, r) => 'In notebook · ' + r.replace(/^(\d+) 天后复习$/, 'review in $1 days').replace('明天复习', 'review tomorrow').replace('今天复习', 'review today')],
     [/^相近：(.*)$/, 'Similar: $1'], [/^用时 (.*)$/, 'Time $1'], [/^🎉 通过！用时 (.*)$/, '🎉 Accepted! Time $1'], [/^编辑器字号 (.*)$/, 'Editor font $1'],
   ];
-  let CH = {}, TAG = {}, SUB = {}, CK = [];
+  let CH = {}, TAG = {}, SUB = {}, CK = [], CKX = {};
   // 检查函数的报错是 Python 格式串（%d / %s / %r / f-string 的 {...}）：转成正则，按顺序把填进去的值搬到英文里
   const ckRx = (zh, en) => {
     const parts = zh.split(/%[dsr]|\{[^}]*\}/), esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -101,6 +102,7 @@
   };
   fetch('oj/dict_en.json').then(r => r.json()).then(d => {
     CH = d.chapters || {}; TAG = d.tags || {}; SUB = d.subs || {};
+    CKX = Object.fromEntries(Object.entries(d.checker || {}).filter(([z]) => !/%[dsr]|\{/.test(z)));   // 不带占位符的整句：也用来翻填进占位符里的中文（如「reset 后第一次 flip」）
     CK = Object.entries(d.checker || {}).filter(([z]) => /[\u4e00-\u9fff]/.test(z)).sort((a, b) => b[0].length - a[0].length).map(([z, e]) => ckRx(z, e));
     if (on) apply(document.body);
   }).catch(() => {});
@@ -112,7 +114,7 @@
     let v = UI[t] ?? CH[t] ?? TAG[t] ?? SUB[t];
     if (v == null) { const m = t.match(/^(.+) (\d+)$/); if (m && TAG[m[1]]) v = TAG[m[1]] + ' ' + m[2] }
     if (v == null) for (const [re, rep] of RX) if (re.test(t)) { v = t.replace(re, rep); break }
-    if (v == null) for (const [re, rep] of CK) if (re.test(t)) { v = t.replace(re, rep); break }
+    if (v == null) for (const [re, rep] of CK) if (re.test(t)) { const m = t.match(re); v = rep.replace(/\$(\d+)/g, (_, i) => CKX[m[+i]] ?? m[+i]); break }
     if (v == null && / · \d{4}-\d\d-\d\d$/.test(t)) v = phrase(t);
     return v == null ? null : s.replace(t, v);
   }
