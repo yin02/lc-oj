@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<script>if (!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash)</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#EAF4FF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="翻页卡">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>刷题翻页卡 · 算法速过</title>
+<style>
+:root{--bg:#EAF4FF;--dot:#CFE3F7;--ink:#3B4256;--soft:#7D879C;--line:#D5E4F3;--card:#fff;
+  --p1:#7FB4F0;--p2:#FF9E8A;--p3:#F2A53A;--p4:#4FC3A1;--p5:#9C86EA;--p6:#5468B8;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"SF Pro Rounded",ui-rounded,"PingFang SC","Hiragino Maru Gothic ProN","Microsoft YaHei",system-ui,sans-serif}
+body{background-image:radial-gradient(var(--dot) 1.2px,transparent 1.3px);background-size:22px 22px;min-height:100vh;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:760px;margin:0 auto;padding:12px 14px 120px}
+header{display:flex;align-items:center;gap:10px;justify-content:space-between}
+h1{font-size:19px;margin:0}
+h1 small{font-size:12.5px;color:var(--soft);font-weight:500;margin-left:6px}
+a.home{font-size:13px;color:var(--soft);text-decoration:none;border:2px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:2px solid var(--line);background:#fff;color:var(--soft);border-radius:999px;padding:7px 13px;font:inherit;font-size:14px;cursor:pointer}
+.tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tab b{font-weight:500;opacity:.7;margin-left:4px;font-size:12px}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+select,input[type=search]{font:inherit;font-size:14px;border:2px solid var(--line);border-radius:12px;padding:6px 10px;background:#fff;color:var(--ink);min-width:0}
+select{flex:1 1 150px;max-width:100%}
+input[type=search]{flex:1 1 110px}
+.tg{border:2px solid var(--line);background:#fff;color:var(--soft);border-radius:12px;padding:6px 10px;font:inherit;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.tg.on{border-color:var(--p5);color:var(--p5);background:#F3F0FF}
+.meta{display:flex;justify-content:space-between;align-items:center;margin:12px 2px 6px;font-size:13px;color:var(--soft)}
+.dots{display:flex;gap:5px;align-items:center}
+.dot{width:26px;height:8px;border-radius:99px;background:#fff;border:2px solid var(--line);cursor:pointer;padding:0}
+.dot.on{border-color:var(--c)}
+.dot.fill{background:var(--c);border-color:var(--c)}
+.stage{perspective:1600px;touch-action:pan-y}
+.card{background:var(--card);border:3px solid var(--c);border-radius:24px;box-shadow:0 7px 0 var(--c),0 14px 28px rgba(80,110,160,.15);
+  padding:16px 18px 18px;min-height:340px;cursor:pointer;transform-origin:50% 0;position:relative}
+.card.in{animation:flipin .42s cubic-bezier(.25,1.2,.5,1)}
+.card.back{animation:flipback .38s cubic-bezier(.25,1.2,.5,1)}
+.card.next{animation:slidein .32s ease-out}
+.card.prev{animation:slideback .32s ease-out}
+@keyframes flipin{from{transform:rotateX(-55deg) translateY(-14px);opacity:.25}to{transform:none;opacity:1}}
+@keyframes flipback{from{transform:rotateX(40deg) translateY(16px);opacity:.25}to{transform:none;opacity:1}}
+@keyframes slidein{from{transform:translateX(60px) rotate(2deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes slideback{from{transform:translateX(-60px) rotate(-2deg);opacity:0}to{transform:none;opacity:1}}
+.head{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.title{font-size:18px;font-weight:800;line-height:1.35}
+.title a{color:inherit;text-decoration:none;border-bottom:2px dotted var(--line)}
+.sub{font-size:12.5px;color:var(--soft);margin-top:3px}
+.star{border:none;background:none;font-size:22px;cursor:pointer;line-height:1;padding:2px;filter:grayscale(1);opacity:.45}
+.star.on{filter:none;opacity:1}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+.chip{background:#F1F5FB;border-radius:999px;padding:3px 10px;font-size:12.5px;color:var(--soft)}
+.chip.algo{background:var(--c);color:#fff;font-weight:700}
+.label{display:inline-block;margin:12px 0 8px;font-size:13px;font-weight:800;color:#fff;background:var(--c);border-radius:999px;padding:3px 11px}
+.pin{background:#FFF6F3;border-left:4px solid var(--p2);border-radius:10px;padding:7px 10px;font-size:14px;margin-top:10px;line-height:1.5}
+.q{font-size:16px;line-height:1.7;white-space:pre-line}
+.ex{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin-top:12px;background:#F5F9FF;border:2px dashed var(--line);border-radius:14px;padding:10px 12px;font-size:14px}
+.ex b{color:var(--soft);font-weight:700;white-space:nowrap}
+.ex code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13.5px;white-space:pre-wrap;word-break:break-all}
+.one{font-size:21px;line-height:1.6;font-weight:700;padding:8px 2px}
+ol.three,ol.steps{margin:0;padding-left:1.4em;font-size:16px;line-height:1.7}
+ol.three li,ol.steps li{margin:4px 0}
+ol.three li::marker{color:var(--c);font-weight:800}
+ol.steps li::marker{color:var(--c);font-weight:800}
+pre{margin:0;border-radius:14px;padding:12px 14px;overflow-x:auto;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px;line-height:1.6;font-variant-ligatures:none}
+pre.pseudo{background:#F6F3FF;color:#3B3360;border:2px solid #E3DCFF;white-space:pre}
+pre.pseudo .c{color:#9C8FC7}
+pre.pseudo .k{color:#7B5BDB;font-weight:700}
+pre.code{background:#1F2335;color:#c0caf5}
+pre .kw{color:#c792ea} pre .bi{color:#82aaff} pre .fn{color:#ffcb6b;font-weight:700} pre .ca{color:#89ddff}
+pre .st{color:#c3e88d} pre .nu{color:#f78c6c} pre .dc{color:#f07178} pre .cm{color:#a9b1d6;font-style:italic}
+.cx{margin-top:10px;font-size:14px;background:#EEF2FF;border-radius:12px;padding:8px 11px;line-height:1.55}
+.hint{margin-top:14px;font-size:12.5px;color:var(--soft);text-align:center}
+.end{font-size:15px;text-align:center;color:var(--soft);padding:30px 0}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(234,244,255,.92);backdrop-filter:blur(8px);border-top:2px solid var(--line)}
+.bar .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 2fr 2fr;gap:8px}
+.btn{border:none;border-radius:16px;padding:13px 6px;font:inherit;font-size:15px;font-weight:800;cursor:pointer;color:var(--ink);background:#fff;box-shadow:0 4px 0 var(--line)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+.btn.deep{color:#fff;background:var(--c);box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.btn.nx{color:#fff;background:linear-gradient(135deg,#6FA8EE,#8B7BEA);box-shadow:0 4px 0 #5468B8}
+.btn:disabled{opacity:.35}
+.btn small{display:block;font-size:11px;font-weight:500;opacity:.85}
+.empty{padding:40px 10px;text-align:center;color:var(--soft)}
+@media (max-width:480px){.row{gap:6px;margin-top:6px} select,input[type=search],.tg{font-size:13px;padding:5px 8px} .tabs{padding-top:8px} .hint{display:none} .one{font-size:19px} .q,ol.three,ol.steps{font-size:15px} .card{padding:14px 14px 16px} .dot{width:18px}}
+.chips a.xl { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #fff; border: 1.5px solid var(--line, #ddd); text-decoration: none; color: inherit; margin-left: 2px; white-space: nowrap }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>刷题翻页卡<small>一页一层，随时下一题</small></h1>
+    <a class="home" href="./">← 复习卡</a> <a class="home" href="oj.html">💻 刷题站</a>
+  </header>
+  <div class="tabs" id="tabs"></div>
+  <div class="row">
+    <select id="grp"></select>
+    <input type="search" id="q" placeholder="搜题号 / 题名 / 算法">
+  </div>
+  <div class="row">
+    <button class="tg" id="shuf">🔀 打乱</button>
+    <button class="tg" id="staronly">⭐ 只看星标</button>
+    <select id="startp" style="flex:0 1 auto">
+      <option value="0">从题目开始</option>
+      <option value="1">从一句话开始</option>
+    </select>
+  </div>
+  <div class="meta"><span id="pos"></span><span class="dots" id="dots"></span></div>
+  <div class="stage" id="stage"></div>
+  <div class="hint" id="hint">点卡片 / 空格 / ↓ 往下翻一层　·　→ 或左滑 = 下一题　·　↑ 往回翻</div>
+</div>
+<div class="bar"><div class="in">
+  <button class="btn" id="bPrev" title="上一题（←）">←<small>上一题</small></button>
+  <button class="btn" id="bUp" title="往回翻（↑）">↑<small>回一层</small></button>
+  <button class="btn deep" id="bDeep">翻下去 ↓<small id="nextName"></small></button>
+  <button class="btn nx" id="bNext">下一题 →<small>任何一层都能跳</small></button>
+</div></div>
+<script src="pyhl.js"></script>
+<script>
+const DECKS = [
+  {k:'google', n:'谷歌近期'},
+  {k:'recent', n:'最近刷的'},
+  {k:'labuladong', n:'labuladong'},
+  {k:'lingcha', n:'灵茶'},
+];
+const PAGES = [
+  {n:'题目', c:'var(--p1)'}, {n:'一句话', c:'var(--p2)'}, {n:'三句话', c:'var(--p3)'},
+  {n:'步骤', c:'var(--p4)'}, {n:'伪代码', c:'var(--p5)'}, {n:'代码', c:'var(--p6)'},
+];
+const LS = 'flip-v1';
+const REV = /\.github\.io$/.test(location.hostname) ? 'review.html' : './';
+let LINKS = { rev2oj: {}, oj2rev: {}, flip: {} }, OJ = new Set();
+fetch('oj/links.json').then(r => r.json()).then(d => LINKS = d).catch(() => {});
+document.querySelectorAll('a.home')[0].href = REV;
+fetch('oj/index.json').then(r => r.json()).then(d => { OJ = new Set(d.items.map(e => e.id)); if (list.length) render() }).catch(() => {});
+function xlinks(x) {   // 同一道题在刷题站 / 复习卡里的深链接
+  const oj = st.deck === 'recent' ? LINKS.rev2oj[x.id] : (OJ.has(x.id) ? x.id : null);
+  const rv = st.deck === 'recent' ? x.id : LINKS.oj2rev[x.id];
+  return (oj ? `<a class="xl" href="oj.html#/p/${encodeURIComponent(oj)}">💻 去刷这题</a>` : '') + (rv ? `<a class="xl" href="${REV}#p=${encodeURIComponent(rv)}">🔁 这题的复习卡</a>` : '');
+}
+// 深链接 flip.html#<套>/<题号>：切到那套、清掉筛选，直接翻到那道题
+async function jump() {
+  const m = location.hash.match(/^#(google|recent|labuladong|lingcha)\/(.+)$/); if (!m) return false;
+  const id = decodeURIComponent(m[2]);
+  st.deck = m[1]; st.grp[st.deck] = ''; st.staronly = false; st.shuf = false; save();
+  $('q').value = ''; await renderTabs(); await refresh(true);
+  const i = list.findIndex(x => x.id === id);
+  if (i >= 0) { cur = i; page = 0; render() }
+  return true;
+}
+addEventListener('hashchange', jump);
+const st = Object.assign({deck:'google', pos:{}, grp:{}, stars:{}, seen:{}, shuf:false, staronly:false, startp:0}, JSON.parse(localStorage.getItem(LS) || '{}'));
+const save = () => localStorage.setItem(LS, JSON.stringify(st));
+const cache = {};
+let list = [], cur = 0, page = 0, anim = '';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+async function load(k) {
+  if (cache[k]) return cache[k];
+  const r = await fetch('flip/' + k + '.json');
+  if (!r.ok) throw new Error(r.status);
+  return cache[k] = await r.json();
+}
+function seeded(arr, seed) {        // 打乱也要稳定：同一天同一套顺序，翻回来还在原处
+  const a = arr.slice(); let s = seed;
+  for (let i = a.length - 1; i > 0; i--) { s = (s * 9301 + 49297) % 233280; const j = Math.floor(s / 233280 * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function key() { return st.deck + '|' + (st.grp[st.deck] || '') + '|' + ($('q').value || '') + '|' + st.shuf + '|' + st.staronly }
+
+async function renderTabs() {
+  $('tabs').innerHTML = DECKS.map(d => `<button class="tab ${d.k === st.deck ? 'on' : ''}" data-k="${d.k}">${d.n}<b id="cnt-${d.k}"></b></button>`).join('');
+  $('tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { st.deck = b.dataset.k; $('q').value = ''; save(); renderTabs(); refresh(true) });
+  for (const d of DECKS) load(d.k).then(x => { const e = $('cnt-' + d.k); if (e) e.textContent = x.items.length }).catch(() => {});
+}
+async function refresh(resetGroup) {
+  let data;
+  try { data = await load(st.deck) } catch (e) { $('stage').innerHTML = '<div class="empty">这套卡还没生成好</div>'; return }
+  const groups = [...new Set(data.items.map(x => x.g))];
+  if (resetGroup || !$('grp').options.length || $('grp').dataset.deck !== st.deck) {
+    const cnt = {}; data.items.forEach(x => cnt[x.g] = (cnt[x.g] || 0) + 1);
+    $('grp').innerHTML = `<option value="">全部（${data.items.length} 题）</option>` + groups.map(g => `<option value="${esc(g)}">${esc(g)}（${cnt[g]}）</option>`).join('');
+    $('grp').dataset.deck = st.deck;
+    $('grp').value = st.grp[st.deck] || '';
+  }
+  const g = $('grp').value, q = $('q').value.trim().toLowerCase();
+  list = data.items.filter(x => (!g || x.g === g) && (!st.staronly || st.stars[st.deck + ':' + x.id]) &&
+    (!q || (x.t + ' ' + (x.algo || []).join(' ') + ' ' + x.g).toLowerCase().includes(q)));
+  if (st.shuf) list = seeded(list, Math.floor(Date.now() / 864e5) + list.length);
+  const p = st.pos[key()];
+  cur = Math.min(p ?? 0, Math.max(0, list.length - 1));
+  page = +st.startp; anim = 'next';
+  $('shuf').classList.toggle('on', st.shuf); $('staronly').classList.toggle('on', st.staronly); $('startp').value = st.startp;
+  render();
+}
+function pseudoHL(s) {
+  return esc(s).split('\n').map(l => {
+    const i = l.indexOf('#');
+    let a = i >= 0 ? l.slice(0, i) : l, c = i >= 0 ? '<span class="c">' + l.slice(i) + '</span>' : '';
+    a = a.replace(/\b(for|while|if|elif|else|return|break|continue|in|and|or|not|push|pop|def)\b/g, '<span class="k">$1</span>');
+    return a + c;
+  }).join('\n');
+}
+function body(x, p) {
+  const lab = `<span class="label">${p + 1} · ${PAGES[p].n}</span>`;
+  const pin = p >= 2 && x.one ? `<div class="pin">💡 ${esc(x.one)}</div>` : '';
+  if (p === 0) return lab + `<div class="q">${esc(x.q)}</div>` +
+    (st.deck === 'labuladong' || st.deck === 'lingcha' ? `<div class="sub" style="margin-top:6px">题意是白话转述，样例是真跑出来的；原题点标题</div>` : '') +
+    (x.i || x.o ? `<div class="ex"><b>输入</b><code>${esc(x.i)}</code><b>输出</b><code>${esc(x.o)}</code></div>` : '');
+  if (p === 1) return lab + `<div class="one">${esc(x.one)}</div>`;
+  if (p === 2) return pin + lab + `<ol class="three">${x.three.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
+  if (p === 3) return pin + lab + `<ol class="steps">${x.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
+  if (p === 4) return pin + lab + `<pre class="pseudo">${pseudoHL(x.pseudo)}</pre>`;
+  return lab + `<pre class="code">${pyHL(x.code).join('\n')}</pre><div class="cx">⏱ ${esc(x.cx)}</div>`;
+}
+function render() {
+  const n = list.length;
+  if (!n) { $('stage').innerHTML = '<div class="empty">没有符合条件的题</div>'; $('pos').textContent = ''; $('dots').innerHTML = ''; return }
+  const x = list[cur], sk = st.deck + ':' + x.id;
+  st.seen[sk] = Math.max(st.seen[sk] || 0, page + 1);
+  st.pos[key()] = cur; save();
+  document.documentElement.style.setProperty('--c', PAGES[page].c);
+  $('pos').textContent = `第 ${cur + 1} / ${n} 题`;
+  $('dots').innerHTML = PAGES.map((pg, i) => `<button class="dot ${i < page ? 'fill' : ''} ${i === page ? 'on fill' : ''}" data-p="${i}" title="${pg.n}"></button>`).join('');
+  $('dots').querySelectorAll('.dot').forEach(d => d.onclick = e => { e.stopPropagation(); go(+d.dataset.p) });
+  const chips = (page >= 1 ? (x.algo || []).map(a => `<span class="chip algo">${esc(a)}</span>`).join('') : '') + `<span class="chip">${esc(x.g)}</span>`;
+  $('stage').innerHTML = `<div class="card ${anim}" id="card">
+    <div class="head"><div><div class="title">${x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>` : esc(x.t)}</div>${x.s ? `<div class="sub">${esc(x.s)}</div>` : ''}</div>
+    <button class="star ${st.stars[sk] ? 'on' : ''}" id="star" title="星标">⭐</button></div>
+    <div class="chips">${chips}${xlinks(x)}</div>${body(x, page)}</div>`;
+  anim = '';
+  $('star').onclick = e => { e.stopPropagation(); st.stars[sk] ? delete st.stars[sk] : (st.stars[sk] = 1); save(); render() };
+  $('card').querySelectorAll('a').forEach(a => a.onclick = e => e.stopPropagation());
+  $('card').onclick = e => { if (getSelection().toString()) return; deeper() };
+  $('bDeep').disabled = page >= PAGES.length - 1; $('bUp').disabled = page === 0;
+  $('bPrev').disabled = cur === 0; $('bNext').disabled = cur >= n - 1;
+  $('nextName').textContent = page < PAGES.length - 1 ? '下一层：' + PAGES[page + 1].n : '已到底';
+}
+function go(p) { if (p === page || p < 0 || p >= PAGES.length) return; anim = p > page ? 'in' : 'back'; page = p; render(); scrollTo({top: 0, behavior: 'smooth'}) }
+function deeper() { if (page < PAGES.length - 1) go(page + 1) }
+function up() { if (page > 0) go(page - 1) }
+function move(d) { const c = cur + d; if (c < 0 || c >= list.length) return; cur = c; page = +st.startp; anim = d > 0 ? 'next' : 'prev'; render(); scrollTo({top: 0, behavior: 'smooth'}) }
+
+$('bDeep').onclick = deeper; $('bUp').onclick = up; $('bNext').onclick = () => move(1); $('bPrev').onclick = () => move(-1);
+$('grp').onchange = () => { st.grp[st.deck] = $('grp').value; save(); refresh() };
+$('q').oninput = () => refresh();
+$('shuf').onclick = () => { st.shuf = !st.shuf; save(); refresh() };
+$('staronly').onclick = () => { st.staronly = !st.staronly; save(); refresh() };
+$('startp').onchange = () => { st.startp = +$('startp').value; save(); page = st.startp; render() };
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey) return;
+  const k = e.key;
+  if (k === ' ' || k === 'ArrowDown' || k === 'j') { e.preventDefault(); deeper() }
+  else if (k === 'ArrowUp' || k === 'k') { e.preventDefault(); up() }
+  else if (k === 'ArrowRight' || k === 'Enter' || k === 'l' || k === 'n') { e.preventDefault(); move(1) }
+  else if (k === 'ArrowLeft' || k === 'h' || k === 'p') { e.preventDefault(); move(-1) }
+  else if (k === 's') $('star')?.click();
+});
+let tx = 0, ty = 0, tt = 0;
+$('stage').addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; tt = e.target.closest('pre') ? 0 : Date.now() }, {passive: true});  // 代码框里横滑是看长行，不算换题
+$('stage').addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+  if (Date.now() - tt > 700) return;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) move(dx < 0 ? 1 : -1);
+});
+jump().then(j => { if (!j) { renderTabs(); refresh(true) } });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

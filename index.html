@@ -152,7 +152,7 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
 <body>
 <div class="top">
   <a class="logo" href="#/"><b>LC</b>刷题</a>
-  <nav><a href="#/" class="on">题库</a><a href="flip.html">翻页卡</a><a href="./">复习卡</a></nav>
+  <nav><a href="#/" class="on">题库</a><a href="flip.html">翻页卡</a><a href="./" id="navrev">复习卡</a></nav>
   <span class="sp"></span>
   <span id="sync"></span>
   <span id="io" style="display:none;gap:6px"><button class="btn" id="expP" style="height:28px;font-size:12px">导出进度</button><label class="btn" style="height:28px;font-size:12px;line-height:26px">导入进度<input type="file" id="impP" accept=".json" hidden></label></span>
@@ -215,6 +215,14 @@ const DECKS = { google: '谷歌近期面经', labuladong: 'labuladong', lingcha:
 const LS = 'oj.v1';
 // GitHub Pages 是纯静态：没有 api/sync，进度只存在这台设备的浏览器里，用导出/导入搬
 const STATIC = /\.github\.io$/.test(location.hostname);
+const REV = STATIC ? 'review.html' : './';   // 复习卡：Railway 上是站点首页，Pages 上叫 review.html
+let LINKS = { rev2oj: {}, oj2rev: {}, flip: {} };
+function xlinks(id, deck) {   // 同一道题在翻页卡 / 复习卡里的深链接
+  const out = [];
+  if ((LINKS.flip[deck] || []).includes(id)) out.push(`<a href="flip.html#${deck}/${encodeURIComponent(id)}">📚 这题的翻页卡</a>`);
+  if (LINKS.oj2rev[id]) out.push(`<a href="${REV}#p=${encodeURIComponent(LINKS.oj2rev[id])}">🔁 这题的复习卡</a>`);
+  return out.join('');
+}
 // 进度：P[id] = { s: 'ac' | 'try', last, code, subs: [{t, ok, pass, total, ms, v}] }
 let P = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {} } catch (e) { return {} } })();
 const save = () => { localStorage.setItem(LS, JSON.stringify(P)); pushSoon() };
@@ -262,7 +270,7 @@ function renderList() {
   $('tags').querySelectorAll('.tag').forEach(b => b.onclick = () => { VIEW.tag = VIEW.tag === b.dataset.a ? '' : b.dataset.a; VIEW.limit = 200; renderList() });
   const arr = filtered();
   $('rows').innerHTML = arr.slice(0, VIEW.limit).map(e => `<tr class="row" data-id="${e.id}"><td class="st">${stIcon(e.id)}</td>
-    <td class="t"><span class="badge ${e.d}">${e.d === 'google' ? 'G' : e.d === 'labuladong' ? 'L' : '灵'}</span>${esc(e.t)}${e.mine ? '<small>你写过</small>' : ''}${e.n ? `<small>${e.n} 个用例</small>` : ''}</td>
+    <td class="t"><span class="badge ${e.d}">${e.d === 'google' ? 'G' : e.d === 'labuladong' ? 'L' : '灵'}</span>${esc(e.t)}${e.mine ? '<small>你写过</small>' : ''}${e.n > 1 ? `<small>${e.n} 个用例</small>` : ''}</td>
     <td class="g">${esc(e.g)}</td><td class="a">${(e.a || []).map(a => `<span>${esc(a)}</span>`).join('')}</td></tr>`).join('') || '';
   $('more').innerHTML = !arr.length ? '<div class="empty">没有符合条件的题</div>' : arr.length > VIEW.limit ? `<button class="btn" id="mbtn">再显示 ${Math.min(500, arr.length - VIEW.limit)} 题（共 ${arr.length}）</button>` : `共 ${arr.length} 题`;
   if ($('mbtn')) $('mbtn').onclick = () => { VIEW.limit += 500; renderList() };
@@ -349,7 +357,7 @@ function ltab(t) {
     const st = P[d.id] && P[d.id].s;
     let h = `<h1>${esc(d.title)}</h1><div class="meta"><span class="badge ${d.deck}">${DECKS[d.deck]}</span><span>${esc(d.group)}</span>
       ${st ? `<span class="st ${st === 'ac' ? 'ok' : 'try'}">${st === 'ac' ? '✓ 已通过' : '◐ 尝试过'}</span>` : ''}
-      ${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${d.deck === 'google' ? '相近力扣题 ↗' : '力扣原题 ↗'}</a>` : ''}${d.sub ? `<span>${esc(d.sub)}</span>` : ''}</div>`;
+      ${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${d.deck === 'google' ? '相近力扣题 ↗' : '力扣原题 ↗'}</a>` : ''}${d.sub ? `<span>${esc(d.sub)}</span>` : ''}${xlinks(d.id, d.deck)}</div>`;
     h += `<div class="q">${richText(d.q || '（这题没有题面，看样例和力扣原题链接）')}</div>`;
     if (d.plain) h += `<div class="note">题面是按代码和样例写的白话转述，细节以力扣原题为准</div>`;
     if (d.understand && d.understand.plain) h += '<h3>题意拆解</h3><ul class="plain">' + d.understand.plain.map(x => `<li>${richText(x)}</li>`).join('') + '</ul>';
@@ -361,7 +369,8 @@ function ltab(t) {
       if (d.mock.provided_src) h += `<h3>题目给定的接口（直接用）</h3><pre class="code">${hl(d.mock.provided_src.split('# ---- 判题用')[0].trim())}</pre>`;
       h += `<h3>判题</h3><div class="q" style="color:var(--sub)">提交会跑 ${d.mock.n_cases || '全部'} 个隐藏用例（面试写法：import 自己写）。</div>`;
     } else {
-      h += `<h3>判题</h3><div class="q" style="color:var(--sub)">力扣环境同款：typing / collections / heapq / bisect / math / sortedcontainers 已经预先 import，ListNode、TreeNode 已定义。${d.tests[0].any ? '本题答案顺序不限。' : ''}${d.tests[0].random ? '本题是随机题，只检查能跑通、返回格式对。' : ''}</div>`;
+      const nh = d.tests.filter(t => t.hidden).length;
+      h += `<h3>判题</h3><div class="q" style="color:var(--sub)">「运行」跑上面的示例，「提交」跑示例${nh ? ` + ${nh} 条边界用例（空输入、重复、极端值这类）` : ''}。力扣环境同款：typing / collections / heapq / bisect / math / sortedcontainers 已经预先 import，ListNode、TreeNode 已定义。${d.tests[0].any ? '本题答案顺序不限。' : ''}${d.tests[0].random ? '本题是随机题，只检查能跑通、返回格式对。' : ''}</div>`;
     }
     b.innerHTML = h;
   } else if (t === 'hint') {
@@ -442,6 +451,8 @@ function resultHTML(R) {
   } else if (r.results.length > 1) h += '<div class="cases">' + r.results.map((x, i) => `<button data-i="${i}" class="${x.ok ? 'g' : 'r'} ${i === R.sel ? 'on' : ''}">用例 ${i + 1}</button>`).join('') + '</div>';
   const x = r.results[R.sel];
   if (x) {
+    const T = CUR.judge === 'spec' && R.kind === 'submit' ? CUR.tests[x.i] : null;
+    if (T && T.hidden && T.desc) h += `<div class="kv"><div class="k">这条边界用例测的是</div><div class="v warn">${esc(T.desc)}</div></div>`;
     if (x.input) h += `<div class="kv"><div class="k">输入</div><div class="v">${esc(x.input.replace(/,\s*$/, ''))}</div></div>`;
     if (x.got !== undefined && x.got !== '') h += `<div class="kv"><div class="k">输出</div><div class="v ${x.ok ? 'good' : x.order ? 'warn' : 'bad'}">${esc(x.got)}</div></div>`;
     if (x.exp) h += `<div class="kv"><div class="k">预期结果</div><div class="v">${esc(x.exp)}</div></div>`;
@@ -463,7 +474,7 @@ async function go(kind) {
     res = await judge('mock', [M.mod, M.provided_src, code, M.main, M.is_class === true || M.is_class === 'True', M.cases, kind === 'submit' ? 12 : 6, M.checker || '', kind === 'submit' ? 0 : 3], kind === 'submit' ? 25000 : 12000);
   } else {
     const custom = kind === 'run' && CUR.custom != null && CUR.custom !== (d.tests[0].setup || '') ? CUR.custom : null;
-    res = await judge('spec', [code, d.ref, d.tests, custom], 15000);
+    res = await judge('spec', [code, d.ref, kind === 'submit' ? d.tests : d.tests.slice(0, 1), custom], kind === 'submit' ? 20000 : 15000);
   }
   CUR.busy = false; $('run').disabled = $('submit').disabled = false;
   if (CUR !== d) return;
@@ -536,9 +547,10 @@ addEventListener('hashchange', route);
 (async () => {
   try { IDX = (await (await fetch('oj/index.json')).json()).items } catch (e) { $('rows').innerHTML = '<tr><td colspan=4 class="empty">题库加载失败：' + esc(e) + '</td></tr>'; return }
   IDX.forEach(e => BYID[e.id] = e);
+  try { LINKS = await (await fetch('oj/links.json')).json() } catch (e) {}
   route(); meLine();
   if (STATIC) {
-    document.querySelectorAll('.top nav a:not(:first-child)').forEach(a => a.remove());
+    $('navrev').href = REV;
     $('io').style.display = 'inline-flex';
     $('expP').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(P)], { type: 'application/json' })); a.download = 'oj-progress-' + new Date().toISOString().slice(0, 10) + '.json'; a.click() };
     $('impP').onchange = async e => {

@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<script>/* Mac 兜底挂在 Tailscale 的 /lccards 下：不带斜杠打开时相对地址会落到别的 app，先补上斜杠 */
+if (!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash)</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#EAF4FF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="刷题卡">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>刷过的题 · 翻翻卡</title>
+<style>
+:root{
+  --bg:#EAF4FF; --dot:#CFE3F7; --ink:#3B4256; --soft:#7D879C; --line:#D5E4F3;
+  --think:#FF9E8A; --think-bg:#FFEDE7; --quiz:#4FC3A1; --quiz-bg:#E1F6EF; --debug:#9C86EA; --debug-bg:#EEE9FF; --doubt:#F2A53A; --doubt-bg:#FFF3DF;
+  --cat:#7FB4F0; --catd:#4F8BD0; --pink:#FF8FAB; --card:#FFFFFF;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"SF Pro Rounded",ui-rounded,"PingFang SC","Hiragino Maru Gothic ProN","Microsoft YaHei",system-ui,sans-serif;}
+body{background-image:radial-gradient(var(--dot) 1.2px,transparent 1.3px);background-size:22px 22px;min-height:100vh;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:720px;margin:0 auto;padding:14px 14px 40px}
+header{display:flex;align-items:center;gap:12px}
+#pet{width:64px;height:64px;flex:none;cursor:pointer;transition:transform .25s}
+#pet:active{transform:scale(.92) rotate(-6deg)}
+.bubble{position:relative;background:#fff;border:2.5px solid var(--line);border-radius:18px;padding:8px 12px;font-size:14px;line-height:1.4;flex:1}
+.bubble:before{content:"";position:absolute;left:-9px;top:20px;width:14px;height:14px;background:#fff;border-left:2.5px solid var(--line);border-bottom:2.5px solid var(--line);transform:rotate(45deg)}
+h1{font-size:19px;margin:0 0 2px;letter-spacing:.5px}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.pill{background:#fff;border:2px solid var(--line);border-radius:999px;padding:4px 11px;font-size:13px;color:var(--soft)}
+.pill b{color:var(--ink)}
+.bar{height:10px;background:#fff;border:2px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0 12px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cat),var(--pink));border-radius:999px;transition:width .4s}
+.go{display:block;width:100%;border:none;border-radius:22px;padding:16px;margin:6px 0 12px;font:inherit;font-size:18px;font-weight:800;color:#fff;
+  background:linear-gradient(135deg,#6FA8EE,#8B7BEA);box-shadow:0 6px 0 #5468B8;cursor:pointer}
+.go:active{transform:translateY(4px);box-shadow:0 2px 0 #5468B8}
+.go small{display:block;font-weight:500;font-size:13px;opacity:.92;margin-top:3px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:2px solid var(--line);background:#fff;color:var(--soft);border-radius:999px;padding:7px 13px;font:inherit;font-size:14px;cursor:pointer}
+.tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.filter{margin:10px 0 0;display:flex;gap:8px;align-items:center}
+.filter select{flex:1;min-width:0}
+.filter .pill{flex:none;white-space:nowrap}
+select{font:inherit;font-size:14px;border:2px solid var(--line);border-radius:12px;padding:6px 10px;background:#fff;color:var(--ink);max-width:100%}
+.stage{perspective:1400px;margin:14px 0 10px;touch-action:pan-y}
+.card{position:relative;min-height:300px;transition:transform .55s cubic-bezier(.3,1.4,.5,1),height .35s ease;transform-style:preserve-3d;cursor:pointer}
+.card.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);
+  border:3px solid var(--c);border-radius:26px;padding:18px 18px 20px;box-shadow:0 8px 0 var(--c),0 14px 28px rgba(80,110,160,.16);overflow:auto}
+.face.back{transform:rotateY(180deg)}
+.card.think{--c:var(--think);--cb:var(--think-bg)} .card.quiz{--c:var(--quiz);--cb:var(--quiz-bg)} .card.debug{--c:var(--debug);--cb:var(--debug-bg)} .card.doubt{--c:var(--doubt);--cb:var(--doubt-bg)} .card.doubt p{white-space:pre-line} .from{font-size:12px;color:var(--soft);margin-top:8px}
+.top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.badge{background:var(--c);color:#fff;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700}
+.chip{background:var(--cb);color:var(--ink);border-radius:999px;padding:3px 10px;font-size:12.5px}
+.kind{margin-left:auto;font-size:12px;color:var(--soft)}
+.when{font-size:12px;color:var(--soft)}
+.front-text{font-size:18px;line-height:1.65;white-space:pre-wrap}
+.hint{margin-top:14px;text-align:center;color:var(--soft);font-size:12.5px}
+.sec{background:var(--cb);border-radius:16px;padding:10px 12px;margin:9px 0}
+.sec h3{margin:0 0 5px;font-size:13px;color:var(--soft);font-weight:700;letter-spacing:.5px}
+.sec p{margin:0;line-height:1.6;font-size:15px}
+.sec ol,.sec ul{margin:0;padding-left:20px;line-height:1.6;font-size:15px}
+.big{font-size:17px;font-weight:700;line-height:1.5}
+.remember{border:2.5px dashed var(--c);background:#fff}
+details.code{margin:9px 0}
+details.code summary{cursor:pointer;font-size:13.5px;color:var(--soft);font-weight:700;padding:6px 2px}
+code{background:rgba(59,66,86,.08);padding:1px 5px;border-radius:6px;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.9em}
+pre{background:#2B2F42;color:#E6EAF6;border-radius:14px;padding:11px 12px;overflow-x:auto;font:12.5px/1.55 ui-monospace,"SF Mono",Menlo,monospace;margin:0;
+  font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+pre .kw{color:#c792ea} pre .bi{color:#82aaff} pre .fn{color:#ffcb6b;font-weight:700} pre .ca{color:#89ddff}
+pre .st{color:#c3e88d} pre .nu{color:#f78c6c} pre .dc{color:#f07178} pre .cm{color:#a9b1d6;font-style:italic}
+.links{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.links a{font-size:13px;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:999px;padding:4px 11px;text-decoration:none}
+.rate{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px;opacity:.35;pointer-events:none;transition:opacity .2s}
+.rate.on{opacity:1;pointer-events:auto;position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;
+  background:rgba(234,244,255,.93);border-radius:22px;padding:8px;margin-left:-8px;margin-right:-8px;backdrop-filter:blur(6px)}
+.btn{border:none;border-radius:18px;padding:12px 4px 10px;font:inherit;font-size:15px;font-weight:700;color:#fff;cursor:pointer;
+  box-shadow:0 5px 0 var(--d);transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--d)}
+.btn small{display:block;font-weight:400;font-size:11.5px;opacity:.92;margin-top:2px}
+.b1{background:#FF8A8A;--d:#D96464} .b2{background:#FFC163;--d:#D99A3C} .b3{background:#4FC3A1;--d:#2F9D7C} .b4{background:#6FA8EE;--d:#4A82C8}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--soft);font-size:13px}
+.nav button{border:2px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+.done{text-align:center;padding:30px 10px}
+.done h2{margin:10px 0 6px}
+.list{display:grid;gap:8px;margin-top:12px}
+.row{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px 12px;cursor:pointer}
+.row .no{font-weight:800;min-width:44px;color:var(--catd)}
+.row .t{flex:1}
+.row .meta{font-size:12px;color:var(--soft);text-align:right}
+.dots{display:flex;gap:3px;margin-top:3px;justify-content:flex-end}
+.dots i{width:8px;height:8px;border-radius:50%;background:#E3EAF3}
+.dots i.g{background:#4FC3A1} .dots i.y{background:#FFC163} .dots i.r{background:#FF8A8A}
+.foot{margin-top:28px;text-align:center;font-size:12px;color:var(--soft);line-height:1.8}
+.foot button{background:none;border:none;color:var(--soft);text-decoration:underline;font:inherit;font-size:12px;cursor:pointer}
+.pop{animation:pop .45s}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.18) rotate(-8deg)}100%{transform:scale(1)}}
+.hearts{position:fixed;pointer-events:none;inset:0;overflow:hidden}
+.heart{position:absolute;width:18px;height:18px;animation:up 1.1s ease-out forwards}
+@keyframes up{to{transform:translateY(-140px) scale(1.4);opacity:0}}
+@media (max-width:480px){.front-text{font-size:16.5px}.face{padding:16px 14px 18px}.btn{font-size:14px}}
+.top a.xl { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #fff; border: 1.5px solid var(--line); text-decoration: none; color: var(--ink); white-space: nowrap }
+</style>
+</head>
+<body>
+<div class="hearts" id="hearts"></div>
+<div class="wrap">
+  <header>
+    <svg id="pet" viewBox="0 0 100 100" aria-label="小蓝">
+      <path d="M18 40 L22 10 L42 28 Z" fill="var(--cat)" stroke="var(--catd)" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M82 40 L78 10 L58 28 Z" fill="var(--cat)" stroke="var(--catd)" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M24 30 L26 17 L35 26 Z M76 30 L74 17 L65 26 Z" fill="#FFD6E0"/>
+      <ellipse cx="50" cy="56" rx="38" ry="32" fill="var(--cat)" stroke="var(--catd)" stroke-width="3"/>
+      <ellipse cx="50" cy="64" rx="22" ry="16" fill="#EAF4FF" opacity=".9"/>
+      <g id="eyes"></g>
+      <ellipse cx="27" cy="64" rx="7" ry="4.5" fill="#FF9FB5" opacity=".75"/>
+      <ellipse cx="73" cy="64" rx="7" ry="4.5" fill="#FF9FB5" opacity=".75"/>
+      <path d="M47 60 L53 60 L50 64 Z" fill="#E0627E"/>
+      <g id="mouth"></g>
+      <path d="M12 58 L26 60 M12 66 L26 64 M88 58 L74 60 M88 66 L74 64" stroke="var(--catd)" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <div class="bubble"><h1>刷过的题 · 翻翻卡</h1><span id="say">点卡片翻面，看完给自己打个分</span></div>
+  </header>
+
+  <a href="flip.html" style="display:block;margin:12px 0 0;padding:12px 14px;border-radius:18px;background:#fff;border:2.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700">📚 刷题翻页卡 · 算法速过 <span style="font-weight:500;color:var(--soft);font-size:13px">谷歌 / 最近刷的 / labuladong / 灵茶：题目 → 一句话 → 三句话 → 步骤 → 伪代码 → 代码</span></a>
+  <a href="oj.html" style="display:block;margin:12px 0 0;padding:12px 14px;border-radius:18px;background:#fff;border:2.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700">💻 刷题站 · 像力扣一样写代码判题 <span style="font-weight:500;color:var(--soft);font-size:13px">谷歌 51 / labuladong 440 / 灵茶 1730：编辑器 + 运行 + 提交 + 做题记录</span></a>
+  <div class="stats" id="stats"></div>
+  <div class="bar"><i id="barfill"></i></div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-m="today">今日复习</button>
+    <button class="tab" data-m="doubt">我的疑惑</button>
+    <button class="tab" data-m="think">思路卡</button>
+    <button class="tab" data-m="quiz">Quiz 卡</button>
+    <button class="tab" data-m="debug">Debug 卡</button>
+    <button class="tab" data-m="weak">总忘的</button>
+    <button class="tab" data-m="list">题单</button>
+  </div>
+  <div class="filter" id="filter"><select id="prob"></select><label class="pill"><input type="checkbox" id="shuffle"> 打乱</label></div>
+
+  <div id="main"></div>
+
+  <div class="foot">
+    <span id="syncst">进度存在这台设备，联网时自动同步到云端</span><br>
+    每天新卡 <select id="newper"><option>10</option><option>15</option><option>20</option><option>30</option><option>50</option></select> 张 ·
+    <button id="exp">导出进度</button> · <button id="imp">导入进度</button> · <button id="reset">清空本机进度</button>
+  </div>
+</div>
+
+<script src="pyhl.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'lccards.v1', DAYMS = 864e5;
+// 「一天」从凌晨 4 点算起：夜里 1 点刷的还算前一天
+const DAY = (t = Date.now()) => Math.floor((t - new Date(t).getTimezoneOffset() * 6e4 - 4 * 36e5) / DAYMS);
+const endOfToday = () => (DAY() + 1) * DAYMS + new Date().getTimezoneOffset() * 6e4 + 4 * 36e5 - 1;
+let DATA = [], CARDS = [], BYID = {}, S = load(), mode = 'today', queue = [], pos = 0, flipped = false;
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) { return {} } }
+function save() { S.updated = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); pushSoon() }
+S.cards = S.cards || {}; S.days = S.days || {}; S.newPer = S.newPer || 15;
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) }
+function rich(s) {   // 「->」在窄屏换行处会被拆开，代码片段以外换成 →
+  return esc(s).split(/(`[^`]+`)/).map(p => p[0] === '`' ? '<code>' + p.slice(1, -1) + '</code>' : p.replace(/-&gt;/g, '→'))
+    .join('').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>') }
+
+/* ---------- 小蓝表情 ---------- */
+const FACE = {
+  calm:  ['<circle cx="36" cy="49" r="5" fill="#3B4256"/><circle cx="64" cy="49" r="5" fill="#3B4256"/><circle cx="37.5" cy="47.5" r="1.6" fill="#fff"/><circle cx="65.5" cy="47.5" r="1.6" fill="#fff"/>',
+          '<path d="M44 67 Q50 72 50 66 Q50 72 56 67" stroke="#3B4256" stroke-width="2.5" fill="none" stroke-linecap="round"/>'],
+  happy: ['<path d="M30 50 Q36 43 42 50 M58 50 Q64 43 70 50" stroke="#3B4256" stroke-width="3.2" fill="none" stroke-linecap="round"/>',
+          '<path d="M42 66 Q50 78 58 66 Z" fill="#E0627E" stroke="#3B4256" stroke-width="2.2" stroke-linejoin="round"/>'],
+  think: ['<circle cx="36" cy="49" r="5" fill="#3B4256"/><path d="M58 49 L70 49" stroke="#3B4256" stroke-width="3.2" stroke-linecap="round"/>',
+          '<path d="M45 69 L55 67" stroke="#3B4256" stroke-width="2.5" stroke-linecap="round"/>'],
+  oops:  ['<path d="M31 45 L41 53 M41 45 L31 53 M59 45 L69 53 M69 45 L59 53" stroke="#3B4256" stroke-width="3" stroke-linecap="round"/><path d="M80 34 Q84 42 80 44 Q76 42 80 34" fill="#8FD3FF"/>',
+          '<ellipse cx="50" cy="69" rx="4" ry="5" fill="#E0627E" stroke="#3B4256" stroke-width="2"/>']
+};
+function face(k) { $('eyes').innerHTML = FACE[k][0]; $('mouth').innerHTML = FACE[k][1] }
+const LINES = {
+  calm: ['点卡片翻面，看完给自己打个分', '先在心里答一遍，再翻过来对答案', '一张一张来，不着急'],
+  happy: ['会了！小蓝给你鼓掌', '稳稳的，过几天再见它', '好厉害，再来一张'],
+  think: ['有点吃力也算记得，间隔会短一点', '想了一会儿才出来，没关系', '慢慢就熟了'],
+  oops: ['没事，10 分钟后再来一次', '忘了才是复习的意义嘛', '记下来啦，等会儿再考你']
+};
+function say(k) { const a = LINES[k]; $('say').textContent = a[Math.floor(Math.random() * a.length)]; face(k);
+  const c = $('pet'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop') }
+function hearts(color) {
+  for (let i = 0; i < 7; i++) { const h = document.createElement('div'); h.className = 'heart';
+    h.style.left = (40 + Math.random() * 20) + '%'; h.style.top = (55 + Math.random() * 15) + '%'; h.style.animationDelay = (i * 60) + 'ms';
+    h.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z" fill="' + color + '"/></svg>';
+    $('hearts').appendChild(h); setTimeout(() => h.remove(), 1300) }
+}
+
+/* ---------- FSRS-4.5（默认参数，目标记住率 90%，和日语 app 同一套） ---------- */
+const W = [0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031, 1.6474, 0.1367, 1.0461, 2.1072, 0.0793, 0.3246, 1.587, 0.2272, 2.8755];
+const FAC = 19 / 81, DEC = -0.5;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const d0 = g => clamp(W[4] - (g - 3) * W[5], 1, 10);
+function dueAt(now, ivl) { const x = new Date(now + ivl * DAYMS); x.setHours(4, 0, 0, 0); return +x }
+function schedule(c, g, now) {   // c 为空 = 第一次见
+  if (!c) { const s = W[g - 1], ivl = g === 1 ? 0 : Math.max(1, Math.round(s)); return { s, d: d0(g), ivl, due: g === 1 ? now + 10 * 60e3 : dueAt(now, ivl) } }
+  const t = Math.max(0, (now - c.last) / DAYMS), r = Math.pow(1 + FAC * t / c.s, DEC);
+  const d = clamp(W[7] * d0(3) + (1 - W[7]) * (c.d - W[6] * (g - 3)), 1, 10);
+  let s;
+  if (g === 1) s = Math.min(c.s, W[11] * Math.pow(c.d, -W[12]) * (Math.pow(c.s + 1, W[13]) - 1) * Math.exp(W[14] * (1 - r)));
+  else s = c.s * (1 + Math.exp(W[8]) * (11 - c.d) * Math.pow(c.s, -W[9]) * (Math.exp(W[10] * (1 - r)) - 1) * (g === 2 ? W[15] : 1) * (g === 4 ? W[16] : 1));
+  let ivl = g === 1 ? 0 : Math.max(1, Math.round(s));
+  if (g === 2 || g === 4) { const good = schedule(c, 3, now).ivl; ivl = g === 2 ? Math.max(1, Math.min(ivl, good - 1)) : Math.max(ivl, good + 1) }
+  return { s, d, ivl, due: g === 1 ? now + 10 * 60e3 : dueAt(now, ivl) };
+}
+function ivlLabel(ivl) { return ivl === 0 ? '10 分钟' : ivl < 30 ? ivl + ' 天' : ivl < 365 ? Math.round(ivl / 30) + ' 个月' : (ivl / 365).toFixed(1) + ' 年' }
+
+/* ---------- 卡片数据 ---------- */
+function explode(p) {
+  const base = { pid: p.id, no: p.no, title: p.title, date: p.date, url: p.url, mine: p.mine, source: p.source, code: p.code };
+  const out = [Object.assign({ id: p.id + '-t', type: 'think', d: p.think }, base)];
+  p.quiz.forEach((q, i) => out.push(Object.assign({ id: p.id + '-q' + (i + 1), type: 'quiz', d: q }, base)));
+  (p.debug || []).forEach((q, i) => out.push(Object.assign({ id: p.id + '-d' + (i + 1), type: 'debug', d: q }, base)));
+  (p.doubts || []).forEach((q, i) => out.push(Object.assign({ id: p.id + '-m' + (i + 1), type: 'doubt', d: q }, base)));   // 他在 Notion 里的改动 / 提问 = 重点卡
+  return out;
+}
+const TYPE = { think: '思路卡', quiz: 'Quiz', debug: 'Debug', doubt: '我的疑惑' };
+const REV_STATIC = /\.github\.io$/.test(location.hostname);
+let LINKS = { rev2oj: {}, flip: {} };
+fetch('oj/links.json').then(r => r.json()).then(d => LINKS = d).catch(() => {});
+function xlinks(pid) {   // 同一道题在刷题站 / 翻页卡里的深链接
+  const oj = LINKS.rev2oj[pid], fl = (LINKS.flip.recent || []).includes(pid);
+  return (oj ? '<a class="xl" href="oj.html#/p/' + encodeURIComponent(oj) + '" onclick="event.stopPropagation()">💻 去刷这题</a>' : '') +
+    (fl ? '<a class="xl" href="flip.html#recent/' + encodeURIComponent(pid) + '" onclick="event.stopPropagation()">📚 翻页卡</a>' : '');
+}
+// 深链接 #p=<题号>：只刷这一题
+function jumpHash() { const m = location.hash.match(/^#p=(.+)$/); if (!m || !BYID[decodeURIComponent(m[1]) + '-t']) return false; $('prob').value = decodeURIComponent(m[1]); setMode('all'); return true }
+addEventListener('hashchange', jumpHash);
+function topBar(c) {
+  return '<div class="top"><span class="badge">' + TYPE[c.type] + '</span><span class="chip">' + c.no + '. ' + esc(c.title) + '</span>' + xlinks(c.pid) +
+    (c.type === 'quiz' ? '<span class="kind">' + esc(c.d.kind) + '</span>' : c.type === 'doubt' ? '<span class="kind">重点</span>' : '<span class="kind">' + c.date.slice(5).replace('-', '/') + ' 做过</span>') + '</div>';
+}
+function frontHTML(c) {
+  let body;
+  if (c.type === 'think') body = '<div class="front-text">' + rich(c.d.front) + '</div><div class="hint">先说出：骨架是什么？怎么想到？复杂度？ · 点一下翻面</div>';
+  else if (c.type === 'quiz') body = '<div class="front-text">' + rich(c.d.q) + '</div><div class="hint">点一下看答案</div>';
+  else if (c.type === 'doubt') body = '<div class="sec"><h3>你在 Notion 里写的</h3><p class="big">' + rich(c.d.mine) + '</p></div><div class="hint">先自己答一遍，现在能讲清吗？ · 点一下翻面</div><div class="from">' + esc(c.d.from) + '</div>';
+  else body = '<div class="sec"><h3>现象</h3><p class="big">' + rich(c.d.symptom) + '</p></div><div class="front-text">' + rich(c.d.q) + '</div><div class="hint">先想：机制是什么？先打印什么？ · 点一下翻面</div>';
+  return topBar(c) + body;
+}
+function dedent(t) { const ls = t.split('\n'), n = Math.min(...ls.filter(l => l.trim()).map(l => l.match(/^ */)[0].length)); return ls.map(l => l.slice(n)).join('\n') }
+function sec(h, inner, cls) { return '<div class="sec ' + (cls || '') + '"><h3>' + h + '</h3>' + inner + '</div>' }
+function codeBlock(c) {
+  return '<details class="code"><summary>' + (c.mine ? '我当时写的完整代码' : '完整代码（参考解：' + esc(c.source.replace(/^参考解（?|）$/g, '') || '网页交过，本地没存') + '）') + '</summary><pre>' + pyHL(c.code).join('\n') + '</pre></details>';
+}
+function backHTML(c) {
+  const d = c.d; let h = topBar(c);
+  if (c.type === 'think') {
+    h += sec('骨架', '<p class="big">' + rich(d.pattern) + '</p>');
+    h += sec('怎么想到', '<ul>' + d.how.map(x => '<li>' + rich(x) + '</li>').join('') + '</ul>');
+    h += sec('为什么能解', '<p>' + rich(d.why) + '</p>');
+    h += sec('步骤', '<ol>' + d.steps.map(x => '<li>' + rich(x) + '</li>').join('') + '</ol>');
+    h += sec('时空复杂度', '<p>' + rich(d.complexity) + '</p>');
+    h += sec('关键代码', '<pre>' + pyHL(dedent(d.key_code)).join('\n') + '</pre>');
+    h += sec('一句话记住', '<p class="big">' + rich(d.remember) + '</p>', 'remember');
+    h += codeBlock(c);
+  } else if (c.type === 'doubt') {
+    h += sec('你写的', '<p>' + rich(d.mine) + '</p>');
+    if (d.mine_note) h += sec('你当时的理解', '<p>' + rich(d.mine_note) + '</p>');
+    h += sec('答案', '<p class="big">' + rich(d.a) + '</p>', 'remember');
+    h += codeBlock(c);
+  } else if (c.type === 'quiz') {
+    h += sec('问题', '<p>' + rich(d.q) + '</p>');
+    h += sec('答案', '<p class="big">' + rich(d.a) + '</p>', 'remember');
+  } else {
+    h += sec('现象', '<p>' + rich(d.symptom) + '</p>');
+    h += sec('为什么会这样', '<p>' + rich(d.cause) + '</p>');
+    h += sec('最快怎么定位', '<p>' + rich(d.locate) + '</p>');
+    h += sec('怎么修 + 防再犯', '<p>' + rich(d.fix) + '</p>', 'remember');
+    h += codeBlock(c);
+  }
+  h += '<div class="links"><a href="' + c.url + '" target="_blank" rel="noopener">' + (c.url.includes('leetcode') ? '力扣原题' : '原题') + '</a></div>';
+  return h;
+}
+
+/* ---------- 排队 ---------- */
+const st = id => S.cards[id] || null;
+function todayRec() { const k = DAY(); return S.days[k] = S.days[k] || {} }
+function dueList(pool) { const e = endOfToday(); return pool.filter(c => st(c.id) && st(c.id).due <= e).sort((a, b) => st(a.id).due - st(b.id).due) }
+function freshList(pool) {   // 新卡：「我的疑惑」重点卡最先来（不等思路卡）；然后最近做的题；同一题先思路卡，Quiz / Debug 等思路卡见过之后才放
+  const thinkSeen = new Set(Object.keys(S.cards).filter(k => k.endsWith('-t')).map(k => k.slice(0, -2)));
+  const a = pool.filter(c => !st(c.id));
+  const ready = a.filter(c => c.type !== 'think' && thinkSeen.has(c.pid)), thinks = a.filter(c => c.type === 'think');
+  return a.filter(c => c.type === 'doubt').concat(ready.filter(c => c.type !== 'doubt'), thinks);
+}
+function newLeft() { return Math.max(0, S.newPer - (todayRec().newSeen || 0)) }
+function buildQueue() {
+  const pf = $('prob').value;
+  let pool = CARDS.filter(c => !pf || c.pid === pf);
+  if (mode === 'list') { queue = []; return renderList() }
+  if (mode === 'today') pool = dueList(pool).concat(freshList(pool).slice(0, newLeft()));
+  else if (mode === 'weak') pool = pool.filter(c => st(c.id) && (st(c.id).lapses > 0 || st(c.id).d >= 7)).sort((a, b) => st(b.id).lapses - st(a.id).lapses || st(b.id).d - st(a.id).d);
+  else if (mode !== 'all') pool = pool.filter(c => c.type === mode);
+  if ($('shuffle').checked) pool = pool.slice().sort(() => Math.random() - .5);
+  queue = pool; pos = 0; render();
+}
+function rate(g) {
+  const c = queue[pos]; if (!c) return;
+  const now = Date.now(), old = st(c.id), r = schedule(old, g, now), day = todayRec();
+  if (!old) day.newSeen = (day.newSeen || 0) + 1;
+  day.done = (day.done || 0) + 1;
+  S.cards[c.id] = { s: r.s, d: r.d, due: r.due, last: now, reps: (old ? old.reps : 0) + 1, lapses: (old ? old.lapses : 0) + (g === 1 && old ? 1 : 0) };
+  if (g === 1) { queue.splice(Math.min(pos + 5, queue.length), 0, c); say('oops') }
+  else if (g === 2) say('think'); else { say('happy'); hearts(g === 4 ? '#6FA8EE' : '#FF8FAB') }
+  save(); pos++; render();
+}
+function streak() { let d = DAY(), n = 0; if (!(S.days[d] && S.days[d].done)) d--; while (S.days[d] && S.days[d].done) { n++; d-- } return n }
+
+/* ---------- 画面 ---------- */
+function statsBar() {
+  const done = todayRec().done || 0, due = dueList(CARDS).length, firm = CARDS.filter(c => st(c.id) && st(c.id).s >= 21).length;
+  $('stats').innerHTML = '<span class="pill">今天翻了 <b>' + done + '</b> 张</span><span class="pill">连续 <b>' + streak() + '</b> 天</span>' +
+    '<span class="pill">待复习 <b>' + due + '</b></span><span class="pill">记牢 <b>' + firm + '</b> / ' + CARDS.length + '</span>';
+}
+function render() {
+  statsBar(); $('filter').style.display = '';
+  $('barfill').style.width = queue.length ? (100 * pos / queue.length) + '%' : '100%';
+  const c = queue[pos]; flipped = false;
+  if (!c) {
+    const more = mode === 'today' && freshList(CARDS).length;
+    $('main').innerHTML = '<div class="done"><svg viewBox="0 0 24 24" width="56" height="56"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z" fill="#FF8FAB"/></svg>' +
+      '<h2>' + (mode === 'today' ? '今天的卡都翻完啦' : '这一组翻完啦') + '</h2><p style="color:var(--soft)">' +
+      (mode === 'today' ? '明天小蓝再把该复习的卡叫回来。' : '可以换一组，或者点「打乱」再来一遍。') + '</p>' +
+      (more ? '<button class="go" id="extra">再来 10 张新卡<small>还有 ' + more + ' 张没见过</small></button>' : '') + '</div>';
+    if (more) $('extra').onclick = () => { S.newPer += 10; save(); buildQueue() };
+    face('happy'); return;
+  }
+  const o = st(c.id), now = Date.now();
+  const lab = g => ivlLabel(schedule(o, g, now).ivl);
+  $('main').innerHTML =
+    '<div class="stage"><div class="card ' + c.type + '" id="card"><div class="face front">' + frontHTML(c) + '</div><div class="face back">' + backHTML(c) + '</div></div></div>' +
+    '<div class="rate" id="rate"><button class="btn b1" data-g="1">忘了<small>' + lab(1) + '</small></button>' +
+    '<button class="btn b2" data-g="2">吃力<small>' + lab(2) + '</small></button>' +
+    '<button class="btn b3" data-g="3">记得<small>' + lab(3) + '</small></button>' +
+    '<button class="btn b4" data-g="4">简单<small>' + lab(4) + '</small></button></div>' +
+    '<div class="nav"><button id="prev">上一张</button><span>' + (pos + 1) + ' / ' + queue.length + (o ? '' : ' · 新卡') + '</span><button id="next">跳过</button></div>';
+  fit();
+  $('card').onclick = e => { if (e.target.closest('details,a,pre')) return; flip() };
+  document.querySelectorAll('#card details').forEach(d => d.addEventListener('toggle', fit));
+  document.querySelectorAll('.rate .btn').forEach(b => b.onclick = e => { e.stopPropagation(); rate(+b.dataset.g) });
+  $('prev').onclick = () => { if (pos > 0) { pos--; render() } };
+  $('next').onclick = () => { pos++; render() };
+  face('calm');
+}
+function renderList() {
+  statsBar(); $('filter').style.display = 'none'; $('barfill').style.width = '0';
+  const rows = DATA.map(p => {
+    const cs = CARDS.filter(c => c.pid === p.id);
+    const dots = cs.map(c => { const o = st(c.id); return '<i class="' + (!o ? '' : o.lapses > 0 && o.s < 7 ? 'r' : o.s >= 7 ? 'g' : 'y') + '"></i>' }).join('');
+    return '<div class="row" data-p="' + p.id + '"><span class="no">' + p.no + '</span><span class="t">' + esc(p.title) + '<br><span class="when">' + p.date + (p.mine ? ' · 有我的代码' : '') + '</span></span>' +
+      '<span class="meta">' + cs.length + ' 张<div class="dots">' + dots + '</div></span></div>';
+  }).join('');
+  $('main').innerHTML = '<p class="when" style="margin:10px 2px 0">点一题只刷这一题。圆点：绿 = 记牢，黄 = 在学，红 = 总忘，灰 = 没见过。</p><div class="list">' + rows + '</div>';
+  document.querySelectorAll('.row').forEach(r => r.onclick = () => { $('prob').value = r.dataset.p; setMode('all') });
+}
+function setMode(m) {
+  mode = m; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.m === m || (m === 'all' && x.dataset.m === 'think')));
+  buildQueue();
+}
+function fit() {
+  const card = $('card'); if (!card) return;
+  const f = card.querySelector(flipped ? '.back' : '.front');
+  f.style.position = 'relative'; const h = f.scrollHeight; f.style.position = '';
+  card.style.height = Math.max(300, h + 36) + 'px';
+}
+function flip() { const c = $('card'); if (!c) return; flipped = !flipped; c.classList.toggle('flip', flipped); $('rate').classList.toggle('on', flipped); fit();
+  if (flipped) { const t = c.getBoundingClientRect().top; if (t < 0) window.scrollBy({ top: t - 12, behavior: 'smooth' }); $('say').textContent = '对得上吗？给自己打个分'; face('think') } }
+
+/* ---------- 云端同步：每张卡 last 新的赢 ---------- */
+function mergeIn(o) {
+  let changed = false;
+  for (const [k, v] of Object.entries(o.cards || {})) if (!S.cards[k] || (v.last || 0) > (S.cards[k].last || 0)) { S.cards[k] = v; changed = true }
+  for (const [k, v] of Object.entries(o.days || {})) { const a = S.days[k] || {}; const m = { done: Math.max(a.done || 0, v.done || 0), newSeen: Math.max(a.newSeen || 0, v.newSeen || 0) };
+    if (m.done !== a.done || m.newSeen !== a.newSeen) { S.days[k] = m; changed = true } }
+  return changed;
+}
+/* 主站（打开网页的那个地址，平时是 Railway）连不上就去兜底（Mac 的 Tailscale 地址，api/config 给的）。
+   Mac 睡着时 Tailscale 请求不失败只挂着，所以每个请求都限时；刚超时过的那边 30 秒内只给 0.5 秒。
+   Railway 服务挂了时边缘回 404 + x-railway-fallback 头或 5xx：都当主站不在。 */
+let CFG = (() => { try { return JSON.parse(localStorage.getItem('lc.cfg')) || {} } catch (e) { return {} } })();
+const downAt = {}, siteDown = r => r.status >= 500 || !!r.headers.get('x-railway-fallback');
+async function tfetch1(base, url, opts, ms) {
+  if (Date.now() - (downAt[base] || 0) < 30000) ms = Math.min(ms, 500);
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(base + url, Object.assign({ signal: ac.signal, cache: 'no-store' }, opts)); if (!siteDown(r)) downAt[base] = 0; return r }
+  catch (e) { downAt[base] = Date.now(); throw e } finally { clearTimeout(t) }
+}
+let served = '';   // 上一次是哪边回的：'' = 主站，否则 = 兜底地址
+async function tfetch(url, opts, ms) {
+  const bases = [''];
+  if (CFG.fallback && location.href.indexOf(CFG.fallback) !== 0) bases.push(CFG.fallback);
+  let last = null;
+  for (const b of bases) {
+    try { const r = await tfetch1(b, url, opts, ms); if (!siteDown(r)) { served = b; return r } last = r; downAt[b] = Date.now() } catch (e) { last = e }
+  }
+  if (last instanceof Response) return last;
+  throw last;
+}
+async function getConfig() {
+  try { const r = await tfetch1('', 'api/config', {}, 1500); if (r.ok && !siteDown(r)) { CFG = await r.json(); localStorage.setItem('lc.cfg', JSON.stringify(CFG)) } } catch (e) {}
+}
+let pushT = null, syncing = false;
+function pushSoon() { clearTimeout(pushT); pushT = setTimeout(sync, 1500) }
+async function sync() {
+  if (REV_STATIC) { $('syncst').textContent = '这是 GitHub 公开版：进度只存在这台设备的浏览器里（页底能导出/导入）'; return }
+  if (syncing) return pushSoon(); syncing = true;
+  try {
+    const r = await tfetch('api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cards: S.cards, days: S.days }) }, 8000);
+    if (!r.ok) throw new Error(r.status);
+    const o = await r.json();
+    if (mergeIn(o)) { localStorage.setItem(KEY, JSON.stringify(S)); if (!queue[pos] || mode === 'list') { mode === 'list' ? renderList() : buildQueue() } else statsBar() }
+    const where = served ? 'Mac 兜底（云端暂时连不上，Mac 会把进度转给云端）' : CFG.where === 'mac' ? 'Mac' : '云端';
+    $('syncst').textContent = '已同步到' + where + ' ' + new Date().toTimeString().slice(0, 5) + (served ? '' : '（换手机/电脑打开同一个网址，进度自动接上）');
+  } catch (e) { $('syncst').textContent = '云端和 Mac 暂时都连不上，进度先存在这台设备，联网后自动补传' }
+  finally { syncing = false }
+}
+
+/* 手势和键盘 */
+let sx = null, sy = null;
+document.addEventListener('touchstart', e => { if (e.target.closest('pre,details')) { sx = null; return } if (e.target.closest('.stage')) { sx = e.touches[0].clientX; sy = e.touches[0].clientY } }, { passive: true });
+document.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+  if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) { if (dx < 0) { pos++; render() } else if (pos > 0) { pos--; render() } } });
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  if (e.key === ' ') { e.preventDefault(); flip() }
+  else if (flipped && ['1', '2', '3', '4'].includes(e.key)) rate(+e.key);
+  else if (e.key === 'ArrowRight') { pos++; render() } else if (e.key === 'ArrowLeft' && pos > 0) { pos--; render() }
+});
+$('pet').onclick = () => say(['calm', 'happy', 'think'][Math.floor(Math.random() * 3)]);
+$('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) setMode(b.dataset.m) };
+$('prob').onchange = buildQueue; $('shuffle').onchange = buildQueue;
+$('newper').value = String(S.newPer); if (!$('newper').value) $('newper').value = '15';
+$('newper').onchange = () => { S.newPer = +$('newper').value; save(); buildQueue() };
+$('exp').onclick = async () => { const t = JSON.stringify({ cards: S.cards, days: S.days }); try { await navigator.clipboard.writeText(t); alertish('进度已复制') } catch (e) { prompt('复制这段：', t) } };
+$('imp').onclick = () => { const t = prompt('粘贴导出的进度：'); if (!t) return; try { mergeIn(JSON.parse(t)); save(); buildQueue(); alertish('导入好了') } catch (e) { alertish('格式不对') } };
+$('reset').onclick = () => { if (prompt('只清这台设备；云端那份还在，下次同步会拉回来。输入「清空」确认') === '清空') { S = { cards: {}, days: {}, newPer: S.newPer }; localStorage.setItem(KEY, JSON.stringify(S)); buildQueue() } };
+function alertish(t) { $('say').textContent = t; face('happy') }
+window.addEventListener('resize', fit);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync() });
+
+// 卡片：先走页面自己的地址（service worker 有缓存兜着），拿不到再找 Mac
+fetch('cards.json', { cache: 'no-cache' }).then(r => { if (!r.ok || siteDown(r)) throw r.status; return r.json() })
+  .catch(() => tfetch('cards.json', {}, 8000).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() })).then(d => {
+  DATA = d.problems; CARDS = DATA.flatMap(explode); CARDS.forEach(c => BYID[c.id] = c);
+  $('prob').innerHTML = '<option value="">全部 ' + DATA.length + ' 题</option>' + DATA.map(p => '<option value="' + p.id + '">' + p.no + '. ' + esc(p.title) + '（' + p.date.slice(5) + '）</option>').join('');
+  if (!jumpHash()) buildQueue(); getConfig().then(sync);
+}).catch(e => { $('main').innerHTML = '<p>卡片没加载出来：' + esc(e) + '</p>' });
+face('calm');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
