@@ -161,6 +161,7 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
   <span class="sp"></span>
   <span id="sync"></span>
   <span id="io" style="display:none;gap:6px"><button class="btn" id="expP" style="height:28px;font-size:12px">导出进度</button><label class="btn" style="height:28px;font-size:12px;line-height:26px">导入进度<input type="file" id="impP" accept=".json" hidden></label></span>
+  <button class="btn" id="lang" style="height:28px;font-size:12px" title="题目切换中文 / 英文">EN</button>
   <span class="me" id="me"></span>
 </div>
 
@@ -262,7 +263,7 @@ function filtered() {
     if (VIEW.st === 'todo' && s) return false;
     if (VIEW.st === 'try' && s !== 'try') return false;
     if (VIEW.st === 'ac' && s !== 'ac') return false;
-    if (q && !(e.t + ' ' + e.g + ' ' + (e.a || []).join(' ')).toLowerCase().includes(q)) return false;
+    if (q && !(e.t + ' ' + (e.te || '') + ' ' + e.g + ' ' + (e.a || []).join(' ')).toLowerCase().includes(q)) return false;
     return true;
   });
 }
@@ -276,7 +277,7 @@ function renderList() {
   $('tags').querySelectorAll('.tag').forEach(b => b.onclick = () => { VIEW.tag = VIEW.tag === b.dataset.a ? '' : b.dataset.a; VIEW.limit = 200; renderList() });
   const arr = filtered();
   $('rows').innerHTML = arr.slice(0, VIEW.limit).map(e => `<tr class="row" data-id="${e.id}"><td class="st">${stIcon(e.id)}</td>
-    <td class="t"><span class="badge ${e.d}">${e.d === 'google' ? 'G' : e.d === 'labuladong' ? 'L' : '灵'}</span>${esc(e.t)}${e.mine ? '<small>你写过</small>' : ''}${e.n > 1 ? `<small>${e.n} 个用例</small>` : ''}</td>
+    <td class="t"><span class="badge ${e.d}">${e.d === 'google' ? 'G' : e.d === 'labuladong' ? 'L' : '灵'}</span>${esc(LANG === 'en' && e.te ? e.te : e.t)}${e.mine ? '<small>你写过</small>' : ''}${e.n > 1 ? `<small>${e.n} 个用例</small>` : ''}</td>
     <td class="g">${esc(e.g)}</td><td class="a">${(e.a || []).map(a => `<span>${esc(a)}</span>`).join('')}</td></tr>`).join('') || '';
   $('more').innerHTML = !arr.length ? '<div class="empty">没有符合条件的题</div>' : arr.length > VIEW.limit ? `<button class="btn" id="mbtn">再显示 ${Math.min(500, arr.length - VIEW.limit)} 题（共 ${arr.length}）</button>` : `共 ${arr.length} 题`;
   if ($('mbtn')) $('mbtn').onclick = () => { VIEW.limit += 500; renderList() };
@@ -323,6 +324,15 @@ function stub(sig) {   // 谷歌题：只给签名骨架
 }
 const starterOf = d => d.judge === 'mock' ? stub(d.mock.signature) : d.starter;
 function hl(src) { try { return pyHL(src).join('\n') } catch (e) { return esc(src) } }
+// 题目中文 / 英文一键切换（记在本机）：只换题名、题面、样例和原题链接，提示和题解保持中文
+let LANG = localStorage.getItem('oj.lang') === 'en' ? 'en' : 'zh';
+function setLang(l) {
+  LANG = l; localStorage.setItem('oj.lang', l);
+  $('lang').textContent = l === 'en' ? '中' : 'EN'; $('lang').title = l === 'en' ? '题目切回中文' : 'Switch problems to English';
+  if (CUR) { if (LT === 'desc') ltab('desc'); document.title = (l === 'en' && CUR.en ? CUR.en.title : CUR.title) + ' · 刷题' } else renderList();
+}
+$('lang').onclick = () => setLang(LANG === 'en' ? 'zh' : 'en');
+setTimeout(() => setLang(LANG));
 function richText(s) { return esc(s).replace(/&lt;b&gt;/g, '<b>').replace(/&lt;\/b&gt;/g, '</b>') }
 
 async function openProb(id) {
@@ -333,7 +343,7 @@ async function openProb(id) {
   let d;
   try { d = await (await fetch('oj/p/' + id + '.json')).json() } catch (err) { $('lbody').innerHTML = '<div class="lock">题目加载失败：' + esc(err) + '</div>'; return }
   CUR = d; CUR.custom = null; CUR.last = null; CUR.showSol = false;
-  document.title = d.title + ' · 刷题';
+  document.title = (LANG === 'en' && d.en ? d.en.title : d.title) + ' · 刷题';
   initEditor();
   const saved = P[id] && P[id].code;
   ED.setValue(saved || starterOf(d)); ED.clearHistory();
@@ -361,22 +371,28 @@ function ltab(t) {
   const d = CUR, b = $('lbody'); b.scrollTop = 0;
   if (t === 'desc') {
     const st = P[d.id] && P[d.id].s;
-    let h = `<h1>${esc(d.title)}</h1><div class="meta"><span class="badge ${d.deck}">${DECKS[d.deck]}</span><span>${esc(d.group)}</span>
-      ${st ? `<span class="st ${st === 'ac' ? 'ok' : 'try'}">${st === 'ac' ? '✓ 已通过' : '◐ 尝试过'}</span>` : ''}
-      ${d.url ? `<a href="${esc(cnURL(d.url))}" target="_blank" rel="noopener">${/leetcode/.test(d.url) ? (d.deck === 'google' ? '相近力扣题（中文版）↗' : '力扣原题 ↗') : /1point3acres/.test(d.url) ? '一亩三分地原题 ↗' : '原题 ↗'}</a>` : ''}${d.sub ? `<span>${esc(d.sub)}</span>` : ''}${xlinks(d.id, d.deck)}</div>`;
-    h += `<div class="q">${richText(d.q || '（这题没有题面，看样例和力扣原题链接）')}</div>`;
-    if (d.plain) h += `<div class="note">题面是按代码和样例写的白话转述，细节以力扣原题为准</div>`;
-    if (d.understand && d.understand.plain) h += '<h3>题意拆解</h3><ul class="plain">' + d.understand.plain.map(x => `<li>${richText(x)}</li>`).join('') + '</ul>';
-    h += `<h3>示例</h3><div class="ex"><b>输入：</b>${esc(d.ex_in)}\n<b>输出：</b>${esc(d.ex_out)}</div>`;
-    if (d.understand && d.understand.examples) d.understand.examples.forEach(x => { if (x.why) h += `<div class="ex" style="margin-top:8px"><b>${esc(x.name || '说明')}：</b>${esc(x.why)}</div>` });
-    if (d.understand && d.understand.ask && d.understand.ask.length) h += '<h3>面试时先问清楚</h3><ul class="plain">' + d.understand.ask.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
+    const E = LANG === 'en' && d.en, L = (zh, en) => E ? en : zh;
+    const v = E ? Object.assign({}, d, { title: d.en.title, q: d.en.q, ex_in: d.en.ex_in, ex_out: d.en.ex_out, understand: d.en.u || d.understand }) : d;
+    const link = E ? d.en.url : cnURL(d.url);
+    const linkName = /leetcode/.test(link || '') ? (d.deck === 'google' ? L('相近力扣题（中文版）↗', 'Similar LeetCode problem ↗') : L('力扣原题 ↗', /leetcode\.cn/.test(link) ? 'LeetCode (CN only) ↗' : 'LeetCode ↗')) : /1point3acres/.test(link || '') ? L('一亩三分地原题 ↗', 'Original post (1point3acres) ↗') : L('原题 ↗', 'Original ↗');
+    let h = `<h1>${esc(v.title)}</h1><div class="meta"><span class="badge ${d.deck}">${DECKS[d.deck]}</span><span>${esc(d.group)}</span>
+      ${st ? `<span class="st ${st === 'ac' ? 'ok' : 'try'}">${st === 'ac' ? L('✓ 已通过', '✓ Accepted') : L('◐ 尝试过', '◐ Attempted')}</span>` : ''}
+      ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${linkName}</a>` : ''}${d.sub ? `<span>${esc(d.sub)}</span>` : ''}${xlinks(d.id, d.deck)}</div>`;
+    h += `<div class="q">${richText(v.q || L('（这题没有题面，看样例和力扣原题链接）', '(No statement for this one — see the example and the original problem.)'))}</div>`;
+    if (E && !d.en.done) h += `<div class="note">English translation for this problem isn't ready yet — showing the Chinese text.</div>`;
+    if (d.plain) h += `<div class="note">${L('题面是按代码和样例写的白话转述，细节以力扣原题为准', 'This statement is paraphrased from the reference code and examples; check the original problem for exact details.')}</div>`;
+    if (v.understand && v.understand.plain) h += `<h3>${L('题意拆解', 'Understanding the problem')}</h3><ul class="plain">` + v.understand.plain.map(x => `<li>${richText(x)}</li>`).join('') + '</ul>';
+    h += `<h3>${L('示例', 'Example')}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(v.ex_in)}\n<b>${L('输出：', 'Output: ')}</b>${esc(v.ex_out)}</div>`;
+    if (v.understand && v.understand.examples) v.understand.examples.forEach(x => { if (x.why) h += `<div class="ex" style="margin-top:8px"><b>${esc(x.name || L('说明', 'Note'))}${L('：', ': ')}</b>${esc(x.why)}</div>` });
+    if (v.understand && v.understand.ask && v.understand.ask.length) h += `<h3>${L('面试时先问清楚', 'Clarify with the interviewer first')}</h3><ul class="plain">` + v.understand.ask.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
     if (d.judge === 'mock') {
-      h += `<h3>要写的签名</h3><pre class="code">${hl(d.mock.signature)}</pre>`;
-      if (d.mock.provided_src) h += `<h3>题目给定的接口（直接用）</h3><pre class="code">${hl(d.mock.provided_src.split('# ---- 判题用')[0].trim())}</pre>`;
-      h += `<h3>判题</h3><div class="q" style="color:var(--sub)">提交会跑 ${d.mock.n_cases || '全部'} 个隐藏用例（面试写法：import 自己写）。</div>`;
+      h += `<h3>${L('要写的签名', 'Signature to implement')}</h3><pre class="code">${hl(d.mock.signature)}</pre>`;
+      if (d.mock.provided_src) h += `<h3>${L('题目给定的接口（直接用）', 'Provided interface (use as-is)')}</h3><pre class="code">${hl(d.mock.provided_src.split('# ---- 判题用')[0].trim())}</pre>`;
+      h += `<h3>${L('判题', 'Judging')}</h3><div class="q" style="color:var(--sub)">${L(`提交会跑 ${d.mock.n_cases || '全部'} 个隐藏用例（面试写法：import 自己写）。`, `Submit runs ${d.mock.n_cases || 'all'} hidden test cases (interview style: write your own imports).`)}</div>`;
     } else {
       const nh = d.tests.filter(t => t.hidden).length;
-      h += `<h3>判题</h3><div class="q" style="color:var(--sub)">「运行」跑上面的示例，「提交」跑示例${nh ? ` + ${nh} 条边界用例（空输入、重复、极端值这类）` : ''}。力扣环境同款：typing / collections / heapq / bisect / math / sortedcontainers 已经预先 import，ListNode、TreeNode 已定义。${d.tests[0].any ? '本题答案顺序不限。' : ''}${d.tests[0].random ? '本题是随机题，只检查能跑通、返回格式对。' : ''}</div>`;
+      h += `<h3>${L('判题', 'Judging')}</h3><div class="q" style="color:var(--sub)">${L(`「运行」跑上面的示例，「提交」跑示例${nh ? ` + ${nh} 条边界用例（空输入、重复、极端值这类）` : ''}。力扣环境同款：typing / collections / heapq / bisect / math / sortedcontainers 已经预先 import，ListNode、TreeNode 已定义。${d.tests[0].any ? '本题答案顺序不限。' : ''}${d.tests[0].random ? '本题是随机题，只检查能跑通、返回格式对。' : ''}${d.tests[0].checker ? '本题答案不唯一，任何合法答案都算对。' : ''}`,
+        `"Run" checks the example above; "Submit" runs the example${nh ? ` plus ${nh} edge cases (empty input, duplicates, extremes, …)` : ''}. Same environment as LeetCode: typing / collections / heapq / bisect / math / sortedcontainers are pre-imported, and ListNode / TreeNode are defined.${d.tests[0].any ? ' Any order of the answer is accepted.' : ''}${d.tests[0].random ? ' This is a randomized problem: only that it runs and the output shape are checked.' : ''}${d.tests[0].checker ? ' Multiple answers are valid; any correct one is accepted.' : ''}`)}</div>`;
     }
     b.innerHTML = h;
   } else if (t === 'hint') {
