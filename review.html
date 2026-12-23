@@ -298,7 +298,7 @@ function backHTML(c) {
     h += sec(T('怎么想到', 'How to get there'), '<ul>' + d.how.map(x => '<li>' + rich(x) + '</li>').join('') + '</ul>');
     h += sec(T('为什么能解', 'Why it works'), '<p>' + rich(d.why) + '</p>');
     h += sec(T('步骤', 'Steps'), '<ol>' + d.steps.map(x => '<li>' + rich(x) + '</li>').join('') + '</ol>');
-    h += sec(T('时空复杂度', 'Complexity'), '<p>' + rich(d.complexity) + '</p>');
+    h += sec(T('时空复杂度', 'Complexity'), '<p>' + rich(d.complexity).replace(/\n/g, '<br>') + '</p>');
     h += sec(T('关键代码', 'Key code'), '<pre>' + pyHL(dedent(d.key_code)).join('\n') + '</pre>');
     h += sec(T('一句话记住', 'Remember in one line'), '<p class="big">' + rich(d.remember) + '</p>', 'remember');
     h += codeBlock(c);
