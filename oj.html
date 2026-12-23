@@ -486,7 +486,15 @@ function ctab(t) {
   const d = CUR, b = $('cbody');
   if (t === 'case') {
     if (d.judge === 'mock') {
-      b.innerHTML = `<div class="q" style="color:var(--sub)">「运行」跑前 3 个隐藏用例，「提交」跑全部 ${d.mock.n_cases || ''} 个。输入在结果里能看到。</div>`;
+      const M = d.mock, cls = M.is_class === true || M.is_class === 'True', canC = !/__decode_arg__/.test(M.provided_src || '');
+      const txt = localStorage.getItem('oj.mcase.' + d.id) ?? (M.custom0 || '');
+      b.innerHTML = `<div class="q" style="color:var(--sub);margin-bottom:8px">「提交」跑全部 ${M.n_cases || ''} 个隐藏用例。「运行」：没改下面的输入时跑前 3 个隐藏用例；改过就跑你写的这组，期望答案用参考解现场算。</div>`
+        + (canC ? `<div class="kv"><div class="k">${cls ? `自定义用例：一行一个调用，第一行先构造 ${esc(M.main)}(...)` : `自定义用例：写 ${esc(M.main)}(...) 括号里的参数，多个参数用逗号隔开`}</div><textarea class="setup" id="msetup" spellcheck="false" placeholder="${cls ? esc(M.main) + '()\nmethod(1, 2)' : '[1, 2, 3], 5'}">${esc(txt)}</textarea></div>
+          <button class="btn" id="mrst" style="height:28px;font-size:12px">恢复默认（第 1 个隐藏用例）</button>` : '<div class="q" style="color:var(--sub)">这道题的参数要经过转换，暂时不支持自定义用例。</div>');
+      if (canC) {
+        $('msetup').oninput = e => { const v = e.target.value; if (v === (M.custom0 || '')) localStorage.removeItem('oj.mcase.' + d.id); else localStorage.setItem('oj.mcase.' + d.id, v) };
+        $('mrst').onclick = () => { localStorage.removeItem('oj.mcase.' + d.id); ctab('case') };
+      }
     } else {
       const T = d.tests[0], C = CUR.cases && CUR.cases.length ? CUR.cases : (CUR.cases = [T.setup || '']);
       CUR.ci = Math.min(CUR.ci || 0, C.length - 1);
@@ -520,7 +528,7 @@ function casesSave() {
 }
 function verdictOf(r) {
   if (r.timeout) return ['超出时间限制', 'wa'];
-  if (r.compile) return [/SyntaxError|IndentationError/.test(r.compile) ? '编译出错' : '执行出错', 'wa'];
+  if (r.compile) return [/^自定义用例/.test(r.compile) ? '用例格式不对' : /SyntaxError|IndentationError/.test(r.compile) ? '编译出错' : '执行出错', 'wa'];
   if (!r.results.length) return ['没有结果', 'wa'];
   const bad = r.results.find(x => !x.ok);
   if (!bad) return ['通过', 'ac'];
@@ -567,7 +575,9 @@ async function go(kind) {
   let res;
   if (d.judge === 'mock') {
     const M = d.mock;
-    res = await judge('mock', [M.mod, M.provided_src, code, M.main, M.is_class === true || M.is_class === 'True', M.cases, kind === 'submit' ? 12 : 6, M.checker || '', kind === 'submit' ? 0 : 3], kind === 'submit' ? 25000 : 12000);
+    const mc = localStorage.getItem('oj.mcase.' + d.id);
+    if (kind === 'run' && mc != null && mc.trim() && mc !== (M.custom0 || '')) res = await judge('mockc', [M.mod, M.provided_src, d.ref, code, M.main, M.is_class === true || M.is_class === 'True', mc, 6, M.checker || ''], 12000);
+    else res = await judge('mock', [M.mod, M.provided_src, code, M.main, M.is_class === true || M.is_class === 'True', M.cases, kind === 'submit' ? 12 : 6, M.checker || '', kind === 'submit' ? 0 : 3], kind === 'submit' ? 25000 : 12000);
   } else {
     const C = d.cases, custom = kind === 'run' && C && C.length && !(C.length === 1 && C[0] === (d.tests[0].setup || '')) ? C.slice() : null;
     res = await judge('spec', [code, d.ref, kind === 'submit' ? d.tests : d.tests.slice(0, 1), custom], kind === 'submit' ? 20000 : 15000);

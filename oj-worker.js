@@ -66,9 +66,9 @@ onmessage = async e => {
   try {
     const py = await ready;
     CUR_ID = id;   // 放在 await 之后：排队的消息不会互相覆盖
-    await ensurePkgs(py, id, fn === 'mock' ? args[2] : args[0]);
+    await ensurePkgs(py, id, fn === 'mock' ? args[2] : fn === 'mockc' ? args[3] : args[0]);
     py.globals.set('ARGS_JSON', JSON.stringify(args));
-    const call = fn === 'mock' ? 'run_mock' : fn === 'raw' ? 'run_raw' : 'run_spec';
+    const call = fn === 'mock' ? 'run_mock' : fn === 'mockc' ? 'run_mock_custom' : fn === 'raw' ? 'run_raw' : 'run_spec';
     const out = py.runPython(`import json\njson.dumps(${call}(*json.loads(ARGS_JSON)), ensure_ascii=False)`);
     postMessage({ type: 'result', id, result: JSON.parse(out) });
   } catch (err) {

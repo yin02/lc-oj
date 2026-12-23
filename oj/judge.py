@@ -177,3 +177,75 @@ def run_mock(modname, provided_src, user_src, main, is_class, cases_b64, budget=
     if r.get('results'): r['results'][0]['stdout'] = out.getvalue()[-2000:]
     else: r['stdout'] = out.getvalue()[-2000:]   # 函数没写 / 名字不对时也要显示 print（像力扣一样）
     return r
+
+
+# ---------- 谷歌题的自定义用例 ----------
+# 函数题：写参数，比如  [['Abby', 10, 100], ['Ben', 50, 70]]  （多个参数用逗号隔开，也可以 key=value）
+# 类题：一行一个调用，第一行是构造，比如  Auction()  /  bid('x', 30)  /  lowest()
+# 期望值现场用参考解算，再交给同一个谷歌判题器去比。
+def _mock_calls(text, is_class):
+    import ast
+    lines = [l.strip() for l in (text or '').splitlines() if l.strip() and not l.strip().startswith('#')]
+    if not is_class:
+        src = ' '.join(lines)
+        return ast.parse('_f(%s)' % src, mode='eval').body
+    out = []
+    for l in lines:
+        node = ast.parse(l, mode='eval').body
+        if not isinstance(node, ast.Call) or not isinstance(node.func, (ast.Name, ast.Attribute)):
+            raise ValueError('这一行要写成 方法名(参数)：%s' % l)
+        name = node.func.id if isinstance(node.func, ast.Name) else node.func.attr
+        out.append((name, node))
+    return out
+
+def _ev_args(node, ns):
+    import ast
+    args = tuple(eval(compile(ast.Expression(a), '<自定义用例>', 'eval'), ns) for a in node.args)
+    kw = {k.arg: eval(compile(ast.Expression(k.value), '<自定义用例>', 'eval'), ns) for k in node.keywords}
+    return args, kw
+
+def mock_default_text(cases_b64, main, is_class):
+    import base64, pickle
+    try: c = pickle.loads(base64.b64decode(cases_b64))[0]
+    except Exception: return ''
+    if not is_class:
+        args, kw, _ = c
+        return ', '.join([repr(a) for a in args] + ['%s=%r' % kv for kv in kw.items()])
+    (ia, ik), ops = c
+    fmt = lambda n, a, k: '%s(%s)' % (n, ', '.join([repr(x) for x in a] + ['%s=%r' % kv for kv in k.items()]))
+    return '\n'.join([fmt(main, ia, ik)] + [fmt(n, a, k) for n, a, k, _ in ops])
+
+def run_mock_custom(modname, provided_src, ref_src, user_src, main, is_class, text, budget=8.0, checker_src=''):
+    import base64, pickle, sys
+    is_class = is_class in (True, 'True', 'true', 1)
+    if not (text or '').strip():
+        return {'compile': '自定义用例是空的', 'results': []}
+    try:
+        g = {'__name__': modname}; exec(PRELUDE, g)   # noqa: F821
+        sys.modules[modname] = mod = __import__('types').ModuleType(modname); mod.__dict__.update(g)
+        exec(compile(provided_src or '', '<给定的接口>', 'exec'), mod.__dict__)
+        exec(compile(ref_src, '<参考解>', 'exec'), mod.__dict__)
+        if '__decode_arg__' in mod.__dict__: return {'compile': '这道题的参数要经过转换，暂时不支持自定义用例', 'results': []}
+        calls = _mock_calls(text, is_class)
+        if not is_class:
+            args, kw = _ev_args(calls, mod.__dict__)
+            try: exp = ('ok', mod.__dict__[main](*copy.deepcopy(args), **copy.deepcopy(kw)))
+            except Exception as e: exp = ('raise', type(e).__name__, str(e)[:120])
+            cases = [(args, kw, exp)]; shown = [exp]
+        else:
+            if not calls or calls[0][0] != main: return {'compile': '第一行要先构造：%s(...)' % main, 'results': []}
+            ia, ik = _ev_args(calls[0][1], mod.__dict__)
+            obj = mod.__dict__[main](*copy.deepcopy(ia), **copy.deepcopy(ik)); ops = []; shown = []
+            for name, node in calls[1:]:
+                a, k = _ev_args(node, mod.__dict__)
+                try: e = ('ok', getattr(obj, name)(*copy.deepcopy(a), **copy.deepcopy(k)))
+                except Exception as ex: e = ('raise', type(ex).__name__, str(ex)[:120])
+                ops.append((name, a, k, e)); shown.append(e)
+            cases = [((ia, ik), ops)]
+        b64 = base64.b64encode(pickle.dumps(cases)).decode()
+    except Exception as e:
+        return {'compile': '自定义用例写得不对（或参考解跑不了这组输入）：%s: %s' % (type(e).__name__, e), 'results': []}
+    r = run_mock(modname, provided_src, user_src, main, is_class, b64, budget, checker_src)
+    exp_txt = '\n'.join(_short(x[1]) if x[0] == 'ok' else '抛 %s' % x[1] for x in shown)
+    for x in r.get('results', []): x['exp'] = exp_txt; x['custom'] = True
+    return r
