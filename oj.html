@@ -16,6 +16,7 @@
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/selection/active-line.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/hint/show-hint.min.css">
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/hint/show-hint.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/material-darker.min.css">
 <script src="runner.js"></script>
 <script src="pyhl.js"></script>
 <script src="note.js"></script>
@@ -130,7 +131,30 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
 .right .pane.ed { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px }
 .gutr { cursor: row-resize } .gutr:hover { background: #dbe3f0 }
 .edwrap { flex: 1; min-height: 0; position: relative }
-.CodeMirror { height: 100%; font: 13.5px/1.6 var(--mono) }
+.CodeMirror { height: 100%; font-family: var(--mono); font-size: var(--efs, 13.5px); line-height: 1.6 }
+/* 暗色主题：变量换一套，写死的浅色单独盖掉；编辑器用 material-darker */
+body.dark { --bg: #1a1a1a; --panel: #262626; --line: #3a3a3a; --ink: #e5e5e5; --sub: #a3a3a3; --faint: #737373;
+  --blue: #5b9bff; --blue-bg: #1e2a40; --green: #22c55e; --green-bg: #12291b; --red: #f87171; --red-bg: #2d1717; --amber: #fbbf24; --amber-bg: #2b230f; color-scheme: dark }
+body.dark .btn:hover, body.dark .deck .bar, body.dark .cases button, body.dark .tag, body.dark .ccase button.on { background: #333 }
+body.dark td { border-bottom-color: #303030 } body.dark tr:nth-child(even) td { background: #222 }
+body.dark .gut:hover, body.dark .gutr:hover { background: #3b4658 }
+body.dark .CodeMirror-gutters { border-right-color: #333 }
+body.dark .CodeMirror-hints { background: #2b2b2b; border-color: #444 } body.dark .CodeMirror-hint { color: #e5e5e5 }
+body.dark pre.code .kw { color: #c792ea } body.dark pre.code .st { color: #c3e88d } body.dark pre.code .cm { color: #7a7a7a }
+body.dark pre.code .nu { color: #f78c6c } body.dark pre.code .fn { color: #82aaff } body.dark pre.code .bi { color: #ffcb6b } body.dark pre.code .dc { color: #c792ea }
+body.dark th, body.dark .tabs, body.dark .bar2, body.dark .CodeMirror-gutters { background: #222 }
+body.dark .kv .v, body.dark pre.code { background: #1f1f1f } body.dark .kv .v.bad { color: #fca5a5 }
+body.dark td.a span { background: #333 } body.dark .toast { background: #e5e5e5; color: #1a1a1a }
+body.dark .logo b { background: #e5e5e5; color: #1a1a1a }
+body.dark input, body.dark select, body.dark textarea { background: #1f1f1f; color: var(--ink); border-color: var(--line) }
+/* 编辑器全屏：藏掉左边题目栏 */
+body.edfull #prob { grid-template-columns: 1fr !important } body.edfull .pane.left, body.edfull .gut { display: none }
+/* 快捷键面板（页内浮层，不是弹窗） */
+#keys { position: fixed; right: 18px; top: 58px; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 12px 16px; font-size: 13px; width: 420px; display: none }
+#keys td:first-child { white-space: nowrap; padding-right: 14px }
+#keys.on { display: block } #keys table { width: 100% } #keys td { padding: 4px 0; border: 0; background: none !important }
+#keys kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg) }
+#daily.done { border-color: var(--green); color: var(--green) }
 .CodeMirror-gutters { background: #fafafa; border-right: 1px solid #f0f0f0 }
 .CodeMirror-activeline-background { background: #f5f8ff }
 .CodeMirror-hints { font: 13px/1.5 var(--mono); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); border: 1px solid #e5e7eb; padding: 3px 0; max-height: 16em; z-index: 50 }
@@ -183,9 +207,25 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
   <span id="sync"></span>
   <span id="io" style="display:none;gap:6px"><button class="btn" id="expP" style="height:28px;font-size:12px">导出进度</button><label class="btn" style="height:28px;font-size:12px;line-height:26px">导入进度<input type="file" id="impP" accept=".json" hidden></label></span>
   <button class="btn" id="lang" style="height:28px;font-size:12px" title="题目切换中文 / 英文">EN</button>
+  <button class="btn" id="theme" style="height:28px;font-size:12px" title="切换暗色 / 亮色">🌙</button>
+  <button class="btn" id="keysb" style="height:28px;font-size:12px" title="快捷键（按 ? 也能打开）">⌨️ 快捷键</button>
   <span class="me" id="me"></span>
 </div>
 
+<div id="keys"><b>快捷键</b>
+  <table>
+  <tr><td><kbd>⌘</kbd> <kbd>'</kbd></td><td>运行（示例 / 你的用例）</td></tr>
+  <tr><td><kbd>⌘</kbd> <kbd>Enter</kbd></td><td>提交</td></tr>
+  <tr><td><kbd>Tab</kbd> / <kbd>Enter</kbd></td><td>补全弹出时选中</td></tr>
+  <tr><td><kbd>Ctrl</kbd> <kbd>Space</kbd></td><td>手动弹出补全</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>关掉补全 / 退出全屏 / 关这个面板</td></tr>
+  <tr><td><kbd>⌘</kbd> <kbd>/</kbd></td><td>注释 / 取消注释</td></tr>
+  <tr><td><kbd>Tab</kbd> / <kbd>⇧</kbd> <kbd>Tab</kbd></td><td>缩进 / 反缩进</td></tr>
+  <tr><td><kbd>⌫</kbd>（行首）</td><td>一次退一整级缩进</td></tr>
+  <tr><td><kbd>⌘</kbd> <kbd>=</kbd> / <kbd>⌘</kbd> <kbd>-</kbd></td><td>编辑器字号大 / 小（也可点 A+ A−）</td></tr>
+  <tr><td><kbd>⌥</kbd> <kbd>←</kbd> / <kbd>⌥</kbd> <kbd>→</kbd></td><td>上一题 / 下一题（不在编辑器里时）</td></tr>
+  <tr><td><kbd>?</kbd></td><td>打开 / 关掉这个面板</td></tr>
+  </table></div>
 <div id="list">
   <div class="decks" id="decks"></div>
   <div class="tools">
@@ -193,6 +233,7 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
     <select id="grp"><option value="">全部章节</option></select>
     <select id="stf"><option value="">全部状态</option><option value="todo">没做过</option><option value="try">尝试过</option><option value="ac">已通过</option><option value="fav">★ 收藏</option></select>
     <select id="lvf"><option value="">全部难度</option><option value="E">简单</option><option value="M">中等</option><option value="H">困难</option></select>
+    <button class="btn" id="daily" title="每天固定一道，所有设备同一道">📅 每日一题</button>
     <button class="btn" id="rand">🎲 随机一题</button>
     <button class="btn blue" id="cont" style="display:none">继续上次</button>
   </div>
@@ -217,6 +258,8 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
         <span id="env">判题环境：未加载</span>
         <button class="mini" id="timer" title="计时：点一下开始 / 暂停">⏱ 计时</button><button class="mini" id="tmreset" title="计时清零" style="display:none">⟲</button>
         <button class="mini" id="fav" title="收藏这题">☆ 收藏</button>
+        <button class="mini" id="fsm" title="编辑器字号调小（⌘-）">A−</button><button class="mini" id="fsp" title="编辑器字号调大（⌘=）">A+</button>
+        <button class="mini" id="full" title="编辑器全屏（藏掉题目栏），Esc 退出">⛶ 全屏</button>
         <button class="mini" id="reset" title="恢复起手代码">↺ 重置</button>
         <button class="mini" id="prev" title="上一题">‹ 上一题</button>
         <button class="mini" id="next" title="下一题">下一题 ›</button>
@@ -296,7 +339,7 @@ function filtered() {
   });
 }
 function renderList() {
-  deckCards(); meLine();
+  deckCards(); meLine(); dailyPaint();
   const groups = [...new Set(inDeck().map(e => e.g))];
   $('grp').innerHTML = '<option value="">全部章节（' + groups.length + '）</option>' + groups.map(g => `<option ${g === VIEW.grp ? 'selected' : ''}>${esc(g)}</option>`).join('');
   const cnt = {}; inDeck().forEach(e => (e.a || []).forEach(a => cnt[a] = (cnt[a] || 0) + 1));
@@ -369,6 +412,7 @@ function initEditor() {
     }),
   }));
   PyRun.attach(ED);
+  ED.setOption('theme', document.body.classList.contains('dark') ? 'material-darker' : 'default');
   let t = null;
   ED.on('change', () => { clearTimeout(t); t = setTimeout(() => { if (!CUR) return; const v = ED.getValue(); if (v !== starterOf(CUR) || (P[CUR.id] && P[CUR.id].code)) { const p = P[CUR.id] = P[CUR.id] || {}; p.code = v; p.last = Date.now(); save() } }, 600) });
 }
@@ -580,6 +624,46 @@ document.addEventListener('keydown', e => {
   if (!document.body.classList.contains('inprob') || !(e.metaKey || e.ctrlKey)) return;
   if (e.key === 'Enter') { e.preventDefault(); doSubmit() } else if (e.key === "'") { e.preventDefault(); doRun() }
 });
+
+/* ----- 暗色 / 字号 / 全屏 / 快捷键面板 / 每日一题 ----- */
+function setTheme(t) {
+  document.body.classList.toggle('dark', t === 'dark'); localStorage.setItem('oj.theme', t);
+  $('theme').textContent = t === 'dark' ? '☀️' : '🌙';
+  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#262626' : '#ffffff';
+  if (ED) { ED.setOption('theme', t === 'dark' ? 'material-darker' : 'default'); ED.refresh() }
+}
+setTheme(localStorage.getItem('oj.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('theme').onclick = () => setTheme(document.body.classList.contains('dark') ? 'light' : 'dark');
+let EFS = +localStorage.getItem('oj.fs') || 13.5;
+function setFs(v) { EFS = Math.min(24, Math.max(11, v)); localStorage.setItem('oj.fs', EFS); document.body.style.setProperty('--efs', EFS + 'px'); if (ED) ED.refresh() }
+setFs(EFS);
+$('fsm').onclick = () => { setFs(EFS - 1); toast('编辑器字号 ' + EFS) };
+$('fsp').onclick = () => { setFs(EFS + 1); toast('编辑器字号 ' + EFS) };
+function setFull(on) { document.body.classList.toggle('edfull', on); $('full').textContent = on ? '⛶ 退出全屏' : '⛶ 全屏'; if (ED) { ED.refresh(); ED.focus() } }
+$('full').onclick = () => setFull(!document.body.classList.contains('edfull'));
+$('keysb').onclick = () => $('keys').classList.toggle('on');
+// 每日一题：按日期固定挑一道（同一天所有设备一样），优先挑你还没通过的
+function dailyPick() {
+  const d = new Date(), key = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  let h = key; for (let i = 0; i < 4; i++) h = (h * 2654435761 + 12345) >>> 0;
+  const ids = IDX.map(e => e.id).sort();
+  for (let k = 0; k < ids.length; k++) { const id = ids[(h + k * 7919) % ids.length]; const t0 = new Date(d.toDateString()).getTime(); if (!((P[id] && P[id].subs) || []).some(x => x.ok && x.t < t0)) return id }   // 今天以前就通过过的跳过；今天做掉的保持不变
+  return ids[h % ids.length];
+}
+function dailyPaint() {
+  if (!IDX.length) return; const id = dailyPick(), e = BYID[id], done = P[id] && P[id].s === 'ac';
+  $('daily').textContent = (done ? '✓ ' : '📅 ') + '每日一题：' + (LANG === 'en' && e.te ? e.te : e.t);
+  $('daily').classList.toggle('done', !!done); $('daily').onclick = () => location.hash = '#/p/' + id;
+}
+document.addEventListener('keydown', e => {
+  const inEd = e.target.closest && e.target.closest('.CodeMirror, input, textarea, select');
+  if (e.key === 'Escape') { if ($('keys').classList.contains('on')) $('keys').classList.remove('on'); else if (document.body.classList.contains('edfull') && !document.querySelector('.CodeMirror-hints')) setFull(false) }
+  else if (e.key === '?' && !inEd) $('keys').classList.toggle('on');
+  else if ((e.metaKey || e.ctrlKey) && (e.key === '=' || e.key === '+') && document.body.classList.contains('inprob')) { e.preventDefault(); setFs(EFS + 1) }
+  else if ((e.metaKey || e.ctrlKey) && e.key === '-' && document.body.classList.contains('inprob')) { e.preventDefault(); setFs(EFS - 1) }
+  else if (e.altKey && !inEd && document.body.classList.contains('inprob') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); $(e.key === 'ArrowLeft' ? 'prev' : 'next').click() }
+});
+document.addEventListener('click', e => { if ($('keys').classList.contains('on') && !e.target.closest('#keys, #keysb')) $('keys').classList.remove('on') });
 
 /* 分栏拖动 */
 (() => {
