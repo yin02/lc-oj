@@ -47,6 +47,7 @@ h1{font-size:19px;margin:0 0 2px;letter-spacing:.5px}
 .filter{margin:10px 0 0;display:flex;gap:8px;align-items:center}
 .filter select{flex:1;min-width:0}
 .filter .pill{flex:none;white-space:nowrap}
+button.lang{flex:none;cursor:pointer;font:inherit;font-weight:800;color:var(--ink);align-self:flex-start}
 select{font:inherit;font-size:14px;border:2px solid var(--line);border-radius:12px;padding:6px 10px;background:#fff;color:var(--ink);max-width:100%}
 .stage{perspective:1400px;margin:14px 0 10px;touch-action:pan-y}
 .card{position:relative;min-height:300px;transition:transform .55s cubic-bezier(.3,1.4,.5,1),height .35s ease;transform-style:preserve-3d;cursor:pointer}
@@ -125,32 +126,33 @@ pre .st{color:#c3e88d} pre .nu{color:#f78c6c} pre .dc{color:#f07178} pre .cm{col
       <g id="mouth"></g>
       <path d="M12 58 L26 60 M12 66 L26 64 M88 58 L74 60 M88 66 L74 64" stroke="var(--catd)" stroke-width="2" stroke-linecap="round"/>
     </svg>
-    <div class="bubble"><h1>刷过的题 · 翻翻卡</h1><span id="say">点卡片翻面，看完给自己打个分</span></div>
+    <div class="bubble"><h1 data-zh="刷过的题 · 翻翻卡" data-en="Solved Problems · Review Cards">刷过的题 · 翻翻卡</h1><span id="say">点卡片翻面，看完给自己打个分</span></div>
+    <button class="pill lang" id="lang" title="中文 / English">EN</button>
   </header>
 
-  <a href="flip.html" style="display:block;margin:12px 0 0;padding:12px 14px;border-radius:18px;background:#fff;border:2.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700">📚 刷题翻页卡 · 算法速过 <span style="font-weight:500;color:var(--soft);font-size:13px">谷歌 / 最近刷的 / labuladong / 灵茶：题目 → 一句话 → 三句话 → 步骤 → 伪代码 → 代码</span></a>
-  <a href="oj.html" style="display:block;margin:12px 0 0;padding:12px 14px;border-radius:18px;background:#fff;border:2.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700">💻 刷题站 · 像力扣一样写代码判题 <span style="font-weight:500;color:var(--soft);font-size:13px">谷歌 51 / labuladong 440 / 灵茶 1730：编辑器 + 运行 + 提交 + 做题记录</span></a>
-  <a href="notebook.html" style="display:block;margin:10px 0 0;padding:12px 14px;border-radius:18px;background:#fff;border:2.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700">📒 复习本 · 今天学了什么 <span style="font-weight:500;color:var(--soft);font-size:13px">交过的题自动记进来，每晚再整理当天的知识点；点开就是一句话 + 精简代码，一键复制 Markdown</span></a>
+  <a href="flip.html" style="display:block;margin:12px 0 0;padding:12px 14px;border-radius:18px;background:#fff;border:2.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700"><span data-zh="📚 刷题翻页卡 · 算法速过" data-en="📚 Flip Cards · quick algorithm pass">📚 刷题翻页卡 · 算法速过</span> <span style="font-weight:500;color:var(--soft);font-size:13px" data-zh="谷歌 / 最近刷的 / labuladong / 灵茶：题目 → 一句话 → 三句话 → 步骤 → 伪代码 → 代码" data-en="Google / recent / labuladong / Lingcha: problem → one-liner → three lines → steps → pseudocode → code">谷歌 / 最近刷的 / labuladong / 灵茶：题目 → 一句话 → 三句话 → 步骤 → 伪代码 → 代码</span></a>
+  <a href="oj.html" style="display:block;margin:12px 0 0;padding:12px 14px;border-radius:18px;background:#fff;border:2.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700"><span data-zh="💻 刷题站 · 像力扣一样写代码判题" data-en="💻 Practice · write and judge code like LeetCode">💻 刷题站 · 像力扣一样写代码判题</span> <span style="font-weight:500;color:var(--soft);font-size:13px" data-zh="谷歌 51 / labuladong 440 / 灵茶 1730：编辑器 + 运行 + 提交 + 做题记录" data-en="Google 51 / labuladong 440 / Lingcha 1730: editor + run + submit + history">谷歌 51 / labuladong 440 / 灵茶 1730：编辑器 + 运行 + 提交 + 做题记录</span></a>
+  <a href="notebook.html" style="display:block;margin:10px 0 0;padding:12px 14px;border-radius:18px;background:#fff;border:2.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700"><span data-zh="📒 复习本 · 今天学了什么" data-en="📒 Notebook · what I learned today">📒 复习本 · 今天学了什么</span> <span style="font-weight:500;color:var(--soft);font-size:13px" data-zh="交过的题自动记进来，每晚再整理当天的知识点；点开就是一句话 + 精简代码，一键复制 Markdown" data-en="Submitted problems are logged automatically and the day's notes are tidied each night; each entry is a one-liner + minimal code, copy as Markdown in one click">交过的题自动记进来，每晚再整理当天的知识点；点开就是一句话 + 精简代码，一键复制 Markdown</span></a>
   <div class="stats" id="stats"></div>
   <div class="bar"><i id="barfill"></i></div>
 
   <div class="tabs" id="tabs">
-    <button class="tab on" data-m="today">今日复习</button>
-    <button class="tab" data-m="doubt">我的疑惑</button>
-    <button class="tab" data-m="think">思路卡</button>
-    <button class="tab" data-m="quiz">Quiz 卡</button>
-    <button class="tab" data-m="debug">Debug 卡</button>
-    <button class="tab" data-m="weak">总忘的</button>
-    <button class="tab" data-m="list">题单</button>
+    <button class="tab on" data-m="today" data-zh="今日复习" data-en="Today">今日复习</button>
+    <button class="tab" data-m="doubt" data-zh="我的疑惑" data-en="My doubts">我的疑惑</button>
+    <button class="tab" data-m="think" data-zh="思路卡" data-en="Approach">思路卡</button>
+    <button class="tab" data-m="quiz" data-zh="Quiz 卡" data-en="Quiz">Quiz 卡</button>
+    <button class="tab" data-m="debug" data-zh="Debug 卡" data-en="Debug">Debug 卡</button>
+    <button class="tab" data-m="weak" data-zh="总忘的" data-en="Weak spots">总忘的</button>
+    <button class="tab" data-m="list" data-zh="题单" data-en="Problems">题单</button>
   </div>
-  <div class="filter" id="filter"><select id="prob"></select><label class="pill"><input type="checkbox" id="shuffle"> 打乱</label></div>
+  <div class="filter" id="filter"><select id="prob"></select><label class="pill"><input type="checkbox" id="shuffle"> <span data-zh="打乱" data-en="Shuffle">打乱</span></label></div>
 
   <div id="main"></div>
 
   <div class="foot">
     <span id="syncst">进度存在这台设备，联网时自动同步到云端</span><br>
-    每天新卡 <select id="newper"><option>10</option><option>15</option><option>20</option><option>30</option><option>50</option></select> 张 ·
-    <button id="exp">导出进度</button> · <button id="imp">导入进度</button> · <button id="reset">清空本机进度</button>
+    <span data-zh="每天新卡" data-en="New cards per day">每天新卡</span> <select id="newper"><option>10</option><option>15</option><option>20</option><option>30</option><option>50</option></select> <span data-zh="张" data-en="">张</span> ·
+    <button id="exp" data-zh="导出进度" data-en="Export progress">导出进度</button> · <button id="imp" data-zh="导入进度" data-en="Import progress">导入进度</button> · <button id="reset" data-zh="清空本机进度" data-en="Clear this device">清空本机进度</button>
   </div>
 </div>
 
@@ -162,6 +164,30 @@ const KEY = 'lccards.v1', DAYMS = 864e5;
 const DAY = (t = Date.now()) => Math.floor((t - new Date(t).getTimezoneOffset() * 6e4 - 4 * 36e5) / DAYMS);
 const endOfToday = () => (DAY() + 1) * DAYMS + new Date().getTimezoneOffset() * 6e4 + 4 * 36e5 - 1;
 let DATA = [], CARDS = [], BYID = {}, S = load(), mode = 'today', queue = [], pos = 0, flipped = false;
+// 中英切换：和刷题站、翻页卡共用 oj.lang；英文 = cards_en.json 覆盖层（代码不翻），没翻到的题退回中文
+let LANG = localStorage.getItem('oj.lang') === 'en' ? 'en' : 'zh', RAW = [], EN = null;
+const T = (zh, en) => LANG === 'en' ? en : zh;
+async function loadEn() { if (EN) return EN; try { const r = await fetch('cards_en.json', { cache: 'no-cache' }); EN = r.ok ? (await r.json()).problems : {} } catch (e) { EN = {} } return EN }
+function localize(p) {   // 题的当前语言版本
+  if (LANG !== 'en') return p;
+  const e = (EN || {})[p.id], q = Object.assign({}, p, { no: String(p.no).replace(/^谷歌/, 'Google ') });
+  if (!e) return q;
+  for (const k of ['title', 'source', 'quiz', 'debug', 'doubts']) if (e[k] != null && e[k] !== '') q[k] = e[k];
+  if (e.think) q.think = Object.assign({}, p.think, e.think);
+  if (p.url) q.url = p.url.replace(/^https?:\/\/leetcode\.cn\/problems\//, 'https://leetcode.com/problems/');
+  return q;
+}
+function applyStatic() {
+  document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-CN';
+  document.querySelectorAll('[data-zh]').forEach(el => el.textContent = LANG === 'en' ? el.dataset.en : el.dataset.zh);
+  $('lang').textContent = LANG === 'en' ? '中' : 'EN';
+}
+function setData() {
+  DATA = RAW.map(localize); CARDS = DATA.flatMap(explode); BYID = {}; CARDS.forEach(c => BYID[c.id] = c);
+  const v = $('prob').value;
+  $('prob').innerHTML = '<option value="">' + T('全部 ' + DATA.length + ' 题', 'All ' + DATA.length + ' problems') + '</option>' + DATA.map(p => '<option value="' + p.id + '">' + p.no + '. ' + esc(p.title) + T('（', ' (') + p.date.slice(5) + T('）', ')') + '</option>').join('');
+  $('prob').value = v;
+}
 
 function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {} } catch (e) { return {} } }
 function save() { S.updated = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); pushSoon() }
@@ -190,7 +216,13 @@ const LINES = {
   think: ['有点吃力也算记得，间隔会短一点', '想了一会儿才出来，没关系', '慢慢就熟了'],
   oops: ['没事，10 分钟后再来一次', '忘了才是复习的意义嘛', '记下来啦，等会儿再考你']
 };
-function say(k) { const a = LINES[k]; $('say').textContent = a[Math.floor(Math.random() * a.length)]; face(k);
+const LINES_EN = {
+  calm: ['Tap the card to flip it, then rate yourself', 'Answer in your head first, then flip to check', 'One card at a time, no rush'],
+  happy: ['Got it! Xiaolan is clapping for you', 'Solid. See it again in a few days', 'Nice, next card'],
+  think: ['A struggle still counts; the interval will be a bit shorter', 'Took a while to come back, that is fine', 'It will stick with practice'],
+  oops: ['No worries, again in 10 minutes', 'Forgetting is what review is for', 'Noted, I will quiz you again soon']
+};
+function say(k) { const a = (LANG === 'en' ? LINES_EN : LINES)[k]; $('say').textContent = a[Math.floor(Math.random() * a.length)]; face(k);
   const c = $('pet'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop') }
 function hearts(color) {
   for (let i = 0; i < 7; i++) { const h = document.createElement('div'); h.className = 'heart';
@@ -216,7 +248,7 @@ function schedule(c, g, now) {   // c 为空 = 第一次见
   if (g === 2 || g === 4) { const good = schedule(c, 3, now).ivl; ivl = g === 2 ? Math.max(1, Math.min(ivl, good - 1)) : Math.max(ivl, good + 1) }
   return { s, d, ivl, due: g === 1 ? now + 10 * 60e3 : dueAt(now, ivl) };
 }
-function ivlLabel(ivl) { return ivl === 0 ? '10 分钟' : ivl < 30 ? ivl + ' 天' : ivl < 365 ? Math.round(ivl / 30) + ' 个月' : (ivl / 365).toFixed(1) + ' 年' }
+function ivlLabel(ivl) { return ivl === 0 ? T('10 分钟', '10 min') : ivl < 30 ? ivl + T(' 天', 'd') : ivl < 365 ? Math.round(ivl / 30) + T(' 个月', ' mo') : (ivl / 365).toFixed(1) + T(' 年', ' y') }
 
 /* ---------- 卡片数据 ---------- */
 function explode(p) {
@@ -227,63 +259,63 @@ function explode(p) {
   (p.doubts || []).forEach((q, i) => out.push(Object.assign({ id: p.id + '-m' + (i + 1), type: 'doubt', d: q }, base)));   // 他在 Notion 里的改动 / 提问 = 重点卡
   return out;
 }
-const TYPE = { think: '思路卡', quiz: 'Quiz', debug: 'Debug', doubt: '我的疑惑' };
-const cnURL = u => String(u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\/problems\//, 'https://leetcode.cn/problems/');   // 力扣一律跳中文版
+const TYPE_ZH = { think: '思路卡', quiz: 'Quiz', debug: 'Debug', doubt: '我的疑惑' }, TYPE_EN = { think: 'Approach', quiz: 'Quiz', debug: 'Debug', doubt: 'My doubt' };
+const cnURL = u => LANG === 'en' ? String(u || '') : String(u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\/problems\//, 'https://leetcode.cn/problems/');   // 力扣一律跳中文版
 const REV_STATIC = /\.github\.io$/.test(location.hostname);
 let LINKS = { rev2oj: {}, flip: {} };
 fetch('oj/links.json').then(r => r.json()).then(d => LINKS = d).catch(() => {});
 function xlinks(pid) {   // 同一道题在刷题站 / 翻页卡里的深链接
   const oj = LINKS.rev2oj[pid], fl = (LINKS.flip.recent || []).includes(pid);
-  return (oj ? '<a class="xl" href="oj.html#/p/' + encodeURIComponent(oj) + '" onclick="event.stopPropagation()">💻 去刷这题</a>' : '') +
-    (fl ? '<a class="xl" href="flip.html#recent/' + encodeURIComponent(pid) + '" onclick="event.stopPropagation()">📚 翻页卡</a>' : '');
+  return (oj ? '<a class="xl" href="oj.html#/p/' + encodeURIComponent(oj) + '" onclick="event.stopPropagation()">' + T('💻 去刷这题', '💻 Solve it') + '</a>' : '') +
+    (fl ? '<a class="xl" href="flip.html#recent/' + encodeURIComponent(pid) + '" onclick="event.stopPropagation()">' + T('📚 翻页卡', '📚 Flip card') + '</a>' : '');
 }
 // 深链接 #p=<题号>：只刷这一题
 function jumpHash() { const m = location.hash.match(/^#p=(.+)$/); if (!m || !BYID[decodeURIComponent(m[1]) + '-t']) return false; $('prob').value = decodeURIComponent(m[1]); setMode('all'); return true }
 addEventListener('hashchange', jumpHash);
 function topBar(c) {
-  return '<div class="top"><span class="badge">' + TYPE[c.type] + '</span><span class="chip">' + c.no + '. ' + esc(c.title) + '</span>' + xlinks(c.pid) +
-    (c.type === 'quiz' ? '<span class="kind">' + esc(c.d.kind) + '</span>' : c.type === 'doubt' ? '<span class="kind">重点</span>' : '<span class="kind">' + c.date.slice(5).replace('-', '/') + ' 做过</span>') + '</div>';
+  return '<div class="top"><span class="badge">' + T(TYPE_ZH, TYPE_EN)[c.type] + '</span><span class="chip">' + c.no + '. ' + esc(c.title) + '</span>' + xlinks(c.pid) +
+    (c.type === 'quiz' ? '<span class="kind">' + esc(c.d.kind) + '</span>' : c.type === 'doubt' ? '<span class="kind">' + T('重点', 'Key') + '</span>' : '<span class="kind">' + T('', 'solved ') + c.date.slice(5).replace('-', '/') + T(' 做过', '') + '</span>') + '</div>';
 }
 function frontHTML(c) {
   let body;
-  if (c.type === 'think') body = '<div class="front-text">' + rich(c.d.front) + '</div><div class="hint">先说出：骨架是什么？怎么想到？复杂度？ · 点一下翻面</div>';
-  else if (c.type === 'quiz') body = '<div class="front-text">' + rich(c.d.q) + '</div><div class="hint">点一下看答案</div>';
-  else if (c.type === 'doubt') body = '<div class="sec"><h3>你在 Notion 里写的</h3><p class="big">' + rich(c.d.mine) + '</p></div><div class="hint">先自己答一遍，现在能讲清吗？ · 点一下翻面</div><div class="from">' + esc(c.d.from) + '</div>';
-  else body = '<div class="sec"><h3>现象</h3><p class="big">' + rich(c.d.symptom) + '</p></div><div class="front-text">' + rich(c.d.q) + '</div><div class="hint">先想：机制是什么？先打印什么？ · 点一下翻面</div>';
+  if (c.type === 'think') body = '<div class="front-text">' + rich(c.d.front) + '</div><div class="hint">' + T('先说出：骨架是什么？怎么想到？复杂度？ · 点一下翻面', 'Say it first: the skeleton? how would you get there? complexity? · tap to flip') + '</div>';
+  else if (c.type === 'quiz') body = '<div class="front-text">' + rich(c.d.q) + '</div><div class="hint">' + T('点一下看答案', 'Tap to see the answer') + '</div>';
+  else if (c.type === 'doubt') body = '<div class="sec"><h3>' + T('你在 Notion 里写的', 'What you wrote in Notion') + '</h3><p class="big">' + rich(c.d.mine) + '</p></div><div class="hint">' + T('先自己答一遍，现在能讲清吗？ · 点一下翻面', 'Answer it yourself first: can you explain it now? · tap to flip') + '</div><div class="from">' + esc(c.d.from) + '</div>';
+  else body = '<div class="sec"><h3>' + T('现象', 'Symptom') + '</h3><p class="big">' + rich(c.d.symptom) + '</p></div><div class="front-text">' + rich(c.d.q) + '</div><div class="hint">' + T('先想：机制是什么？先打印什么？ · 点一下翻面', 'Think first: what is the mechanism? what would you print first? · tap to flip') + '</div>';
   return topBar(c) + body;
 }
 function dedent(t) { const ls = t.split('\n'), n = Math.min(...ls.filter(l => l.trim()).map(l => l.match(/^ */)[0].length)); return ls.map(l => l.slice(n)).join('\n') }
 function sec(h, inner, cls) { return '<div class="sec ' + (cls || '') + '"><h3>' + h + '</h3>' + inner + '</div>' }
 function codeBlock(c) {
-  return '<details class="code"><summary>' + (c.mine ? '我当时写的完整代码' : '完整代码（参考解：' + esc(c.source.replace(/^参考解（?|）$/g, '') || '网页交过，本地没存') + '）') + '</summary><pre>' + pyHL(c.code).join('\n') + '</pre></details>';
+  return '<details class="code"><summary>' + (c.mine ? T('我当时写的完整代码', 'My full code from back then') : LANG === 'en' ? 'Full code (' + esc(c.source || 'submitted on the site, not saved locally') + ')' : '完整代码（参考解：' + esc(c.source.replace(/^参考解（?|）$/g, '') || '网页交过，本地没存') + '）') + '</summary><pre>' + pyHL(c.code).join('\n') + '</pre></details>';
 }
 function backHTML(c) {
   const d = c.d; let h = topBar(c);
   if (c.type === 'think') {
-    h += sec('骨架', '<p class="big">' + rich(d.pattern) + '</p>');
-    h += sec('怎么想到', '<ul>' + d.how.map(x => '<li>' + rich(x) + '</li>').join('') + '</ul>');
-    h += sec('为什么能解', '<p>' + rich(d.why) + '</p>');
-    h += sec('步骤', '<ol>' + d.steps.map(x => '<li>' + rich(x) + '</li>').join('') + '</ol>');
-    h += sec('时空复杂度', '<p>' + rich(d.complexity) + '</p>');
-    h += sec('关键代码', '<pre>' + pyHL(dedent(d.key_code)).join('\n') + '</pre>');
-    h += sec('一句话记住', '<p class="big">' + rich(d.remember) + '</p>', 'remember');
+    h += sec(T('骨架', 'Skeleton'), '<p class="big">' + rich(d.pattern) + '</p>');
+    h += sec(T('怎么想到', 'How to get there'), '<ul>' + d.how.map(x => '<li>' + rich(x) + '</li>').join('') + '</ul>');
+    h += sec(T('为什么能解', 'Why it works'), '<p>' + rich(d.why) + '</p>');
+    h += sec(T('步骤', 'Steps'), '<ol>' + d.steps.map(x => '<li>' + rich(x) + '</li>').join('') + '</ol>');
+    h += sec(T('时空复杂度', 'Complexity'), '<p>' + rich(d.complexity) + '</p>');
+    h += sec(T('关键代码', 'Key code'), '<pre>' + pyHL(dedent(d.key_code)).join('\n') + '</pre>');
+    h += sec(T('一句话记住', 'Remember in one line'), '<p class="big">' + rich(d.remember) + '</p>', 'remember');
     h += codeBlock(c);
   } else if (c.type === 'doubt') {
-    h += sec('你写的', '<p>' + rich(d.mine) + '</p>');
-    if (d.mine_note) h += sec('你当时的理解', '<p>' + rich(d.mine_note) + '</p>');
-    h += sec('答案', '<p class="big">' + rich(d.a) + '</p>', 'remember');
+    h += sec(T('你写的', 'What you wrote'), '<p>' + rich(d.mine) + '</p>');
+    if (d.mine_note) h += sec(T('你当时的理解', 'What you thought then'), '<p>' + rich(d.mine_note) + '</p>');
+    h += sec(T('答案', 'Answer'), '<p class="big">' + rich(d.a) + '</p>', 'remember');
     h += codeBlock(c);
   } else if (c.type === 'quiz') {
-    h += sec('问题', '<p>' + rich(d.q) + '</p>');
-    h += sec('答案', '<p class="big">' + rich(d.a) + '</p>', 'remember');
+    h += sec(T('问题', 'Question'), '<p>' + rich(d.q) + '</p>');
+    h += sec(T('答案', 'Answer'), '<p class="big">' + rich(d.a) + '</p>', 'remember');
   } else {
-    h += sec('现象', '<p>' + rich(d.symptom) + '</p>');
-    h += sec('为什么会这样', '<p>' + rich(d.cause) + '</p>');
-    h += sec('最快怎么定位', '<p>' + rich(d.locate) + '</p>');
-    h += sec('怎么修 + 防再犯', '<p>' + rich(d.fix) + '</p>', 'remember');
+    h += sec(T('现象', 'Symptom'), '<p>' + rich(d.symptom) + '</p>');
+    h += sec(T('为什么会这样', 'Why it happens'), '<p>' + rich(d.cause) + '</p>');
+    h += sec(T('最快怎么定位', 'Fastest way to locate'), '<p>' + rich(d.locate) + '</p>');
+    h += sec(T('怎么修 + 防再犯', 'Fix + prevent it'), '<p>' + rich(d.fix) + '</p>', 'remember');
     h += codeBlock(c);
   }
-  h += '<div class="links"><a href="' + cnURL(c.url) + '" target="_blank" rel="noopener">' + (c.url.includes('leetcode') ? '力扣原题' : '原题') + '</a></div>';
+  h += '<div class="links"><a href="' + cnURL(c.url) + '" target="_blank" rel="noopener">' + (c.url.includes('leetcode') ? T('力扣原题', 'LeetCode problem') : T('原题', 'Original problem')) + '</a></div>';
   return h;
 }
 
@@ -323,8 +355,8 @@ function streak() { let d = DAY(), n = 0; if (!(S.days[d] && S.days[d].done)) d-
 /* ---------- 画面 ---------- */
 function statsBar() {
   const done = todayRec().done || 0, due = dueList(CARDS).length, firm = CARDS.filter(c => st(c.id) && st(c.id).s >= 21).length;
-  $('stats').innerHTML = '<span class="pill">今天翻了 <b>' + done + '</b> 张</span><span class="pill">连续 <b>' + streak() + '</b> 天</span>' +
-    '<span class="pill">待复习 <b>' + due + '</b></span><span class="pill">记牢 <b>' + firm + '</b> / ' + CARDS.length + '</span>';
+  $('stats').innerHTML = '<span class="pill">' + T('今天翻了 <b>' + done + '</b> 张', 'Today <b>' + done + '</b>') + '</span><span class="pill">' + T('连续 <b>' + streak() + '</b> 天', 'Streak <b>' + streak() + '</b> d') + '</span>' +
+    '<span class="pill">' + T('待复习', 'Due') + ' <b>' + due + '</b></span><span class="pill">' + T('记牢', 'Mastered') + ' <b>' + firm + '</b> / ' + CARDS.length + '</span>';
 }
 function render() {
   statsBar(); $('filter').style.display = '';
@@ -333,9 +365,9 @@ function render() {
   if (!c) {
     const more = mode === 'today' && freshList(CARDS).length;
     $('main').innerHTML = '<div class="done"><svg viewBox="0 0 24 24" width="56" height="56"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z" fill="#FF8FAB"/></svg>' +
-      '<h2>' + (mode === 'today' ? '今天的卡都翻完啦' : '这一组翻完啦') + '</h2><p style="color:var(--soft)">' +
-      (mode === 'today' ? '明天小蓝再把该复习的卡叫回来。' : '可以换一组，或者点「打乱」再来一遍。') + '</p>' +
-      (more ? '<button class="go" id="extra">再来 10 张新卡<small>还有 ' + more + ' 张没见过</small></button>' : '') + '</div>';
+      '<h2>' + (mode === 'today' ? T('今天的卡都翻完啦', 'All done for today') : T('这一组翻完啦', 'This set is done')) + '</h2><p style="color:var(--soft)">' +
+      (mode === 'today' ? T('明天小蓝再把该复习的卡叫回来。', 'Xiaolan will bring back the due cards tomorrow.') : T('可以换一组，或者点「打乱」再来一遍。', 'Pick another set, or tick Shuffle and go again.')) + '</p>' +
+      (more ? '<button class="go" id="extra">' + T('再来 10 张新卡', '10 more new cards') + '<small>' + T('还有 ' + more + ' 张没见过', more + ' not seen yet') + '</small></button>' : '') + '</div>';
     if (more) $('extra').onclick = () => { S.newPer += 10; save(); buildQueue() };
     face('happy'); return;
   }
@@ -343,11 +375,11 @@ function render() {
   const lab = g => ivlLabel(schedule(o, g, now).ivl);
   $('main').innerHTML =
     '<div class="stage"><div class="card ' + c.type + '" id="card"><div class="face front">' + frontHTML(c) + '</div><div class="face back">' + backHTML(c) + '</div></div></div>' +
-    '<div class="rate" id="rate"><button class="btn b1" data-g="1">忘了<small>' + lab(1) + '</small></button>' +
-    '<button class="btn b2" data-g="2">吃力<small>' + lab(2) + '</small></button>' +
-    '<button class="btn b3" data-g="3">记得<small>' + lab(3) + '</small></button>' +
-    '<button class="btn b4" data-g="4">简单<small>' + lab(4) + '</small></button></div>' +
-    '<div class="nav"><button id="prev">上一张</button><span>' + (pos + 1) + ' / ' + queue.length + (o ? '' : ' · 新卡') + '</span><button id="next">跳过</button></div>';
+    '<div class="rate" id="rate"><button class="btn b1" data-g="1">' + T('忘了', 'Again') + '<small>' + lab(1) + '</small></button>' +
+    '<button class="btn b2" data-g="2">' + T('吃力', 'Hard') + '<small>' + lab(2) + '</small></button>' +
+    '<button class="btn b3" data-g="3">' + T('记得', 'Good') + '<small>' + lab(3) + '</small></button>' +
+    '<button class="btn b4" data-g="4">' + T('简单', 'Easy') + '<small>' + lab(4) + '</small></button></div>' +
+    '<div class="nav"><button id="prev">' + T('上一张', 'Prev') + '</button><span>' + (pos + 1) + ' / ' + queue.length + (o ? '' : T(' · 新卡', ' · new')) + '</span><button id="next">' + T('跳过', 'Skip') + '</button></div>';
   fit();
   $('card').onclick = e => { if (e.target.closest('details,a,pre')) return; flip() };
   document.querySelectorAll('#card details').forEach(d => d.addEventListener('toggle', fit));
@@ -361,10 +393,10 @@ function renderList() {
   const rows = DATA.map(p => {
     const cs = CARDS.filter(c => c.pid === p.id);
     const dots = cs.map(c => { const o = st(c.id); return '<i class="' + (!o ? '' : o.lapses > 0 && o.s < 7 ? 'r' : o.s >= 7 ? 'g' : 'y') + '"></i>' }).join('');
-    return '<div class="row" data-p="' + p.id + '"><span class="no">' + p.no + '</span><span class="t">' + esc(p.title) + '<br><span class="when">' + p.date + (p.mine ? ' · 有我的代码' : '') + '</span></span>' +
-      '<span class="meta">' + cs.length + ' 张<div class="dots">' + dots + '</div></span></div>';
+    return '<div class="row" data-p="' + p.id + '"><span class="no">' + p.no + '</span><span class="t">' + esc(p.title) + '<br><span class="when">' + p.date + (p.mine ? T(' · 有我的代码', ' · has my code') : '') + '</span></span>' +
+      '<span class="meta">' + cs.length + T(' 张', ' cards') + '<div class="dots">' + dots + '</div></span></div>';
   }).join('');
-  $('main').innerHTML = '<p class="when" style="margin:10px 2px 0">点一题只刷这一题。圆点：绿 = 记牢，黄 = 在学，红 = 总忘，灰 = 没见过。</p><div class="list">' + rows + '</div>';
+  $('main').innerHTML = '<p class="when" style="margin:10px 2px 0">' + T('点一题只刷这一题。圆点：绿 = 记牢，黄 = 在学，红 = 总忘，灰 = 没见过。', 'Tap a problem to review only it. Dots: green = mastered, yellow = learning, red = keeps slipping, grey = not seen.') + '</p><div class="list">' + rows + '</div>';
   document.querySelectorAll('.row').forEach(r => r.onclick = () => { $('prob').value = r.dataset.p; setMode('all') });
 }
 function setMode(m) {
@@ -378,7 +410,7 @@ function fit() {
   card.style.height = Math.max(300, h + 36) + 'px';
 }
 function flip() { const c = $('card'); if (!c) return; flipped = !flipped; c.classList.toggle('flip', flipped); $('rate').classList.toggle('on', flipped); fit();
-  if (flipped) { const t = c.getBoundingClientRect().top; if (t < 0) window.scrollBy({ top: t - 12, behavior: 'smooth' }); $('say').textContent = '对得上吗？给自己打个分'; face('think') } }
+  if (flipped) { const t = c.getBoundingClientRect().top; if (t < 0) window.scrollBy({ top: t - 12, behavior: 'smooth' }); $('say').textContent = T('对得上吗？给自己打个分', 'Did it match? Rate yourself'); face('think') } }
 
 /* ---------- 云端同步：每张卡 last 新的赢 ---------- */
 function mergeIn(o) {
@@ -416,16 +448,16 @@ async function getConfig() {
 let pushT = null, syncing = false;
 function pushSoon() { clearTimeout(pushT); pushT = setTimeout(sync, 1500) }
 async function sync() {
-  if (REV_STATIC) { $('syncst').textContent = '这是 GitHub 公开版：进度只存在这台设备的浏览器里（页底能导出/导入）'; return }
+  if (REV_STATIC) { $('syncst').textContent = T('这是 GitHub 公开版：进度只存在这台设备的浏览器里（页底能导出/导入）', 'Public GitHub version: progress lives only in this browser (export / import below)'); return }
   if (syncing) return pushSoon(); syncing = true;
   try {
     const r = await tfetch('api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cards: S.cards, days: S.days }) }, 8000);
     if (!r.ok) throw new Error(r.status);
     const o = await r.json();
     if (mergeIn(o)) { localStorage.setItem(KEY, JSON.stringify(S)); if (!queue[pos] || mode === 'list') { mode === 'list' ? renderList() : buildQueue() } else statsBar() }
-    const where = served ? 'Mac 兜底（云端暂时连不上，Mac 会把进度转给云端）' : CFG.where === 'mac' ? 'Mac' : '云端';
-    $('syncst').textContent = '已同步到' + where + ' ' + new Date().toTimeString().slice(0, 5) + (served ? '' : '（换手机/电脑打开同一个网址，进度自动接上）');
-  } catch (e) { $('syncst').textContent = '云端和 Mac 暂时都连不上，进度先存在这台设备，联网后自动补传' }
+    const where = served ? T('Mac 兜底（云端暂时连不上，Mac 会把进度转给云端）', 'the Mac fallback (cloud unreachable; the Mac forwards it)') : CFG.where === 'mac' ? 'Mac' : T('云端', 'the cloud');
+    $('syncst').textContent = T('已同步到', 'Synced to ') + where + ' ' + new Date().toTimeString().slice(0, 5) + (served ? '' : T('（换手机/电脑打开同一个网址，进度自动接上）', ' (open the same URL on another device to continue)'));
+  } catch (e) { $('syncst').textContent = T('云端和 Mac 暂时都连不上，进度先存在这台设备，联网后自动补传', 'Cloud and Mac both unreachable; progress is kept on this device and uploads when online') }
   finally { syncing = false }
 }
 
@@ -445,9 +477,9 @@ $('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) setMode(b.
 $('prob').onchange = buildQueue; $('shuffle').onchange = buildQueue;
 $('newper').value = String(S.newPer); if (!$('newper').value) $('newper').value = '15';
 $('newper').onchange = () => { S.newPer = +$('newper').value; save(); buildQueue() };
-$('exp').onclick = async () => { const t = JSON.stringify({ cards: S.cards, days: S.days }); try { await navigator.clipboard.writeText(t); alertish('进度已复制') } catch (e) { prompt('复制这段：', t) } };
-$('imp').onclick = () => { const t = prompt('粘贴导出的进度：'); if (!t) return; try { mergeIn(JSON.parse(t)); save(); buildQueue(); alertish('导入好了') } catch (e) { alertish('格式不对') } };
-$('reset').onclick = () => { if (prompt('只清这台设备；云端那份还在，下次同步会拉回来。输入「清空」确认') === '清空') { S = { cards: {}, days: {}, newPer: S.newPer }; localStorage.setItem(KEY, JSON.stringify(S)); buildQueue() } };
+$('exp').onclick = async () => { const t = JSON.stringify({ cards: S.cards, days: S.days }); try { await navigator.clipboard.writeText(t); alertish(T('进度已复制', 'Progress copied')) } catch (e) { prompt(T('复制这段：', 'Copy this:'), t) } };
+$('imp').onclick = () => { const t = prompt(T('粘贴导出的进度：', 'Paste exported progress:')); if (!t) return; try { mergeIn(JSON.parse(t)); save(); buildQueue(); alertish(T('导入好了', 'Imported')) } catch (e) { alertish(T('格式不对', 'Wrong format')) } };
+$('reset').onclick = () => { if (['清空', 'clear'].includes(prompt(T('只清这台设备；云端那份还在，下次同步会拉回来。输入「清空」确认', 'Clears this device only; the cloud copy stays and syncs back. Type "clear" to confirm')))) { S = { cards: {}, days: {}, newPer: S.newPer }; localStorage.setItem(KEY, JSON.stringify(S)); buildQueue() } };
 function alertish(t) { $('say').textContent = t; face('happy') }
 window.addEventListener('resize', fit);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync() });
@@ -455,10 +487,18 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // 卡片：先走页面自己的地址（service worker 有缓存兜着），拿不到再找 Mac
 fetch('cards.json', { cache: 'no-cache' }).then(r => { if (!r.ok || siteDown(r)) throw r.status; return r.json() })
   .catch(() => tfetch('cards.json', {}, 8000).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() })).then(d => {
-  DATA = d.problems; CARDS = DATA.flatMap(explode); CARDS.forEach(c => BYID[c.id] = c);
-  $('prob').innerHTML = '<option value="">全部 ' + DATA.length + ' 题</option>' + DATA.map(p => '<option value="' + p.id + '">' + p.no + '. ' + esc(p.title) + '（' + p.date.slice(5) + '）</option>').join('');
+  RAW = d.problems; return LANG === 'en' ? loadEn() : null }).then(() => {
+  setData();
   if (!jumpHash()) buildQueue(); getConfig().then(sync);
-}).catch(e => { $('main').innerHTML = '<p>卡片没加载出来：' + esc(e) + '</p>' });
+}).catch(e => { $('main').innerHTML = '<p>' + T('卡片没加载出来：', 'Cards failed to load: ') + esc(e) + '</p>' });
+$('lang').onclick = async () => {
+  LANG = LANG === 'en' ? 'zh' : 'en'; localStorage.setItem('oj.lang', LANG);
+  if (LANG === 'en') await loadEn();
+  applyStatic(); const keep = queue.map(c => c.id), p = pos, f = flipped;
+  setData(); if (mode === 'list') return renderList();
+  queue = keep.map(id => BYID[id]).filter(Boolean); pos = p; render(); if (f) flip();
+};
+applyStatic();
 face('calm');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
