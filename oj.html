@@ -503,7 +503,7 @@ function ctab(t) {
       b.innerHTML = `<div class="ccase">${C.map((c, i) => `<button data-i="${i}" class="${i === CUR.ci ? 'on' : ''}">用例 ${i + 1}${C.length > 1 ? `<span class="x" data-x="${i}" title="删掉这组">×</span>` : ''}</button>`).join('')}${C.length < 8 ? '<button id="addcase" title="加一组（复制当前这组，改成你想测的）">＋</button>' : ''}</div>
         <div class="kv"><div class="k">输入（可以改、可以加好几组；改过或多组时，「运行」会用参考解现场算期望答案来对拍）</div><textarea class="setup" id="setup" spellcheck="false">${esc(C[CUR.ci])}</textarea></div>
         <div class="kv"><div class="k">调用</div><div class="v">${esc(T.call || 'ops = ' + JSON.stringify(T.ops))}</div></div>
-        ${T.desc ? `<div class="kv"><div class="k">说明</div><div class="v">${esc(T.desc)}</div></div>` : ''}
+        ${T.desc ? `<div class="kv"><div class="k">说明</div><div class="v">${esc(LANG === 'en' && T.desc_en || T.desc)}</div></div>` : ''}
         <button class="btn" id="rstcase" style="height:28px;font-size:12px">恢复默认用例</button>`;
       $('setup').oninput = e => { C[CUR.ci] = e.target.value; casesSave() };
       b.querySelectorAll('.ccase button[data-i]').forEach(x => x.onclick = ev => {
@@ -558,7 +558,7 @@ function resultHTML(R) {
   const x = r.results[R.sel];
   if (x) {
     const T = CUR.judge === 'spec' && R.kind === 'submit' ? CUR.tests[x.i] : null;
-    if (T && T.hidden && T.desc) h += `<div class="kv"><div class="k">这条边界用例测的是</div><div class="v warn">${esc(T.desc)}</div></div>`;
+    if (T && T.hidden && T.desc) h += `<div class="kv"><div class="k">这条边界用例测的是</div><div class="v warn">${esc(LANG === 'en' && T.desc_en || T.desc)}</div></div>`;
     if (x.input) h += `<div class="kv"><div class="k">输入</div><div class="v">${esc(x.input.replace(/,\s*$/, ''))}</div></div>`;
     if (x.got !== undefined && x.got !== '') h += `<div class="kv"><div class="k">输出</div><div class="v ${x.ok ? 'good' : x.order ? 'warn' : 'bad'}">${esc(x.got)}</div></div>`;
     if (x.exp) h += `<div class="kv"><div class="k">预期结果</div><div class="v">${esc(x.exp)}</div></div>`;
