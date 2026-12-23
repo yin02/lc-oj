@@ -18,6 +18,7 @@
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/hint/show-hint.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/material-darker.min.css">
 <script src="runner.js"></script>
+<script src="oj-i18n.js"></script>
 <script src="pyhl.js"></script>
 <script src="note.js"></script>
 <style>
@@ -206,7 +207,7 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
   <span class="sp"></span>
   <span id="sync"></span>
   <span id="io" style="display:none;gap:6px"><button class="btn" id="expP" style="height:28px;font-size:12px">导出进度</button><label class="btn" style="height:28px;font-size:12px;line-height:26px">导入进度<input type="file" id="impP" accept=".json" hidden></label></span>
-  <button class="btn" id="lang" style="height:28px;font-size:12px" title="题目切换中文 / 英文">EN</button>
+  <button class="btn" id="lang" style="height:28px;font-size:12px" title="中文 / English">EN</button>
   <button class="btn" id="theme" style="height:28px;font-size:12px" title="切换暗色 / 亮色">🌙</button>
   <button class="btn" id="keysb" style="height:28px;font-size:12px" title="快捷键（按 ? 也能打开）">⌨️ 快捷键</button>
   <span class="me" id="me"></span>
@@ -381,7 +382,8 @@ function hl(src) { try { return pyHL(src).join('\n') } catch (e) { return esc(sr
 let LANG = localStorage.getItem('oj.lang') === 'en' ? 'en' : 'zh';
 function setLang(l) {
   LANG = l; localStorage.setItem('oj.lang', l);
-  $('lang').textContent = l === 'en' ? '中' : 'EN'; $('lang').title = l === 'en' ? '题目切回中文' : 'Switch problems to English';
+  if (window.OJI18N) OJI18N.set(l);   // 界面文字也跟着换（oj-i18n.js）
+  $('lang').textContent = l === 'en' ? '中' : 'EN'; $('lang').title = l === 'en' ? '切回中文' : 'Switch to English';
   if (CUR) { if (LT === 'desc') ltab('desc'); document.title = (l === 'en' && CUR.en ? CUR.en.title : CUR.title) + ' · 刷题' } else renderList();
 }
 $('lang').onclick = () => setLang(LANG === 'en' ? 'zh' : 'en');
