@@ -130,6 +130,7 @@ pre .st{color:#c3e88d} pre .nu{color:#f78c6c} pre .dc{color:#f07178} pre .cm{col
 
   <a href="flip.html" style="display:block;margin:12px 0 0;padding:12px 14px;border-radius:18px;background:#fff;border:2.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700">📚 刷题翻页卡 · 算法速过 <span style="font-weight:500;color:var(--soft);font-size:13px">谷歌 / 最近刷的 / labuladong / 灵茶：题目 → 一句话 → 三句话 → 步骤 → 伪代码 → 代码</span></a>
   <a href="oj.html" style="display:block;margin:12px 0 0;padding:12px 14px;border-radius:18px;background:#fff;border:2.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700">💻 刷题站 · 像力扣一样写代码判题 <span style="font-weight:500;color:var(--soft);font-size:13px">谷歌 51 / labuladong 440 / 灵茶 1730：编辑器 + 运行 + 提交 + 做题记录</span></a>
+  <a href="notebook.html" style="display:block;margin:10px 0 0;padding:12px 14px;border-radius:18px;background:#fff;border:2.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700">📒 复习本 · 今天学了什么 <span style="font-weight:500;color:var(--soft);font-size:13px">交过的题自动记进来，每晚再整理当天的知识点；点开就是一句话 + 精简代码，一键复制 Markdown</span></a>
   <div class="stats" id="stats"></div>
   <div class="bar"><i id="barfill"></i></div>
 
@@ -227,6 +228,7 @@ function explode(p) {
   return out;
 }
 const TYPE = { think: '思路卡', quiz: 'Quiz', debug: 'Debug', doubt: '我的疑惑' };
+const cnURL = u => String(u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\/problems\//, 'https://leetcode.cn/problems/');   // 力扣一律跳中文版
 const REV_STATIC = /\.github\.io$/.test(location.hostname);
 let LINKS = { rev2oj: {}, flip: {} };
 fetch('oj/links.json').then(r => r.json()).then(d => LINKS = d).catch(() => {});
@@ -281,7 +283,7 @@ function backHTML(c) {
     h += sec('怎么修 + 防再犯', '<p>' + rich(d.fix) + '</p>', 'remember');
     h += codeBlock(c);
   }
-  h += '<div class="links"><a href="' + c.url + '" target="_blank" rel="noopener">' + (c.url.includes('leetcode') ? '力扣原题' : '原题') + '</a></div>';
+  h += '<div class="links"><a href="' + cnURL(c.url) + '" target="_blank" rel="noopener">' + (c.url.includes('leetcode') ? '力扣原题' : '原题') + '</a></div>';
   return h;
 }
 

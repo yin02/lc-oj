@@ -1,0 +1,98 @@
+/* 复习本公用：精简 Markdown 笔记 + 复习本条目（存本机 + 走 api/sync，键名 nb:<条目 id>）。
+   oj.html（做题页的「笔记」tab、提交时自动记一条）和 notebook.html（复习本）共用。 */
+const NB_LS = 'lc.nb';
+const NB_STATIC = /\.github\.io$/.test(location.hostname);
+const NB_DAY = 864e5;
+const nbToday = (t = Date.now()) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
+const nbCN = u => (u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\//, 'https://leetcode.cn/');
+let NB = (() => { try { return JSON.parse(localStorage.getItem(NB_LS)) || {} } catch (e) { return {} } })();
+
+/* ---------- 笔记：题号 + 一句话 + 完整精简代码，不带 follow-up ---------- */
+function noteMD(d) {
+  const H = d.hint || {}, url = nbCN(d.url);
+  const meta = [url ? `[${/leetcode/.test(url) ? '力扣' : '原题'}](${url})` : '', (H.algo || []).join(' / '), (H.cx || '').split('；')[0]].filter(Boolean).join(' · ');
+  return `### ${d.title}\n${meta ? meta + '\n' : ''}${H.one ? '\n> ' + H.one + '\n' : ''}\n\`\`\`python\n${(d.nc || d.ref || '').trim()}\n\`\`\`\n`;
+}
+// 只渲染笔记里会出现的几种 Markdown：标题、引用、代码块、链接、行内代码、加粗、列表
+function mdHTML(md) {
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, (m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`);
+  const out = []; const L = md.split('\n'); let i = 0, list = null;
+  const flush = () => { if (list) { out.push('<ul>' + list.map(x => '<li>' + inline(x) + '</li>').join('') + '</ul>'); list = null } };
+  while (i < L.length) {
+    const l = L[i];
+    if (/^```/.test(l)) {
+      flush(); const lang = l.slice(3).trim(); const buf = []; i++;
+      while (i < L.length && !/^```/.test(L[i])) buf.push(L[i++]);
+      i++; const src = buf.join('\n');
+      out.push(`<pre class="code">${lang === 'python' && typeof pyHL === 'function' ? pyHL(src).join('\n') : esc(src)}</pre>`); continue;
+    }
+    let m;
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { flush(); out.push(`<h${m[1].length + 1}>${inline(m[2])}</h${m[1].length + 1}>`) }
+    else if ((m = l.match(/^>\s?(.*)/))) { flush(); out.push(`<blockquote>${inline(m[1])}</blockquote>`) }
+    else if ((m = l.match(/^\s*[-*]\s+(.*)/))) { (list = list || []).push(m[1]) }
+    else if (l.trim()) { flush(); out.push(`<p>${inline(l)}</p>`) }
+    else flush();
+    i++;
+  }
+  flush(); return out.join('');
+}
+async function nbCopy(text) {
+  try { await navigator.clipboard.writeText(text); return true } catch (e) {
+    const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
+    let ok = false; try { ok = document.execCommand('copy') } catch (e2) { } t.remove(); return ok;
+  }
+}
+
+/* ---------- 条目 ----------
+   { kind: 'p'（题）| 'c'（知识点）, pid, t, src, url, md, day: 'YYYY-MM-DD' 第一次学的那天,
+     m: 0 新学 / 1 不会 / 2 模糊 / 3 会了, due, streak, n 复习次数, del, last } */
+function nbSave() { localStorage.setItem(NB_LS, JSON.stringify(NB)); nbPushSoon() }
+function nbTouchProblem(d, how) {   // 做题页提交时调用：没记过就记进今天
+  const id = 'p:' + d.id, old = NB[id], now = Date.now();
+  if (old && !old.del) { old.seen = now; old.how = how || old.how; old.last = now }
+  else NB[id] = { kind: 'p', pid: d.id, t: d.title, src: '刷题站', url: nbCN(d.url), day: nbToday(), m: 0, due: now + NB_DAY, streak: 0, n: 0, how, seen: now, last: now };
+  nbSave(); return NB[id];
+}
+const NB_LEVELS = [, { k: 1, name: '不会', icon: '😵' }, { k: 2, name: '模糊', icon: '🤔' }, { k: 3, name: '会了', icon: '✅' }];
+function nbMark(id, m) {   // 不会→明天，模糊→2 天后，会了→3/7/14/30/60 天递增
+  const it = NB[id]; if (!it) return; const now = Date.now();
+  it.m = m; it.n = (it.n || 0) + 1; it.last = now; it.marked = now;
+  if (m === 3) { it.streak = (it.streak || 0) + 1; it.due = now + [3, 7, 14, 30, 60][Math.min(it.streak - 1, 4)] * NB_DAY }
+  else { it.streak = 0; it.due = now + (m === 1 ? 1 : 2) * NB_DAY }
+  nbSave();
+}
+function nbNextLabel(it) {
+  if (!it.due) return ''; const d = Math.round((it.due - Date.now()) / NB_DAY);
+  return d <= 0 ? '该复习了' : d === 1 ? '明天复习' : d + ' 天后复习';
+}
+
+/* ---------- 同步：只推/收 nb: 开头的键 ---------- */
+let nbT = null, nbBusy = false, nbOnChange = null;
+function nbPushSoon() { if (NB_STATIC) return; clearTimeout(nbT); nbT = setTimeout(nbSync, 1200) }
+async function nbSync() {
+  if (NB_STATIC) return 'local';
+  if (nbBusy) return nbPushSoon(); nbBusy = true;
+  try {
+    const cfg = (() => { try { return JSON.parse(localStorage.getItem('lc.cfg')) || {} } catch (e) { return {} } })();
+    const bases = ['']; if (cfg.fallback && location.href.indexOf(cfg.fallback) !== 0) bases.push(cfg.fallback);
+    const cards = {}; for (const [k, v] of Object.entries(NB)) cards['nb:' + k] = v;
+    let r = null;
+    for (const b of bases) {
+      try {
+        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 8000);
+        r = await fetch(b + 'api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cards, days: {} }), signal: ac.signal, cache: 'no-store' });
+        clearTimeout(tm); if (r.ok && !r.headers.get('x-railway-fallback')) break;
+      } catch (e) { r = null }
+    }
+    if (!r || !r.ok) throw new Error('sync');
+    const o = await r.json(); let changed = false;
+    for (const [k, v] of Object.entries(o.cards || {})) {
+      if (!k.startsWith('nb:')) continue; const id = k.slice(3);
+      if (!NB[id] || (v.last || 0) > (NB[id].last || 0)) { NB[id] = v; changed = true }
+    }
+    if (changed) { localStorage.setItem(NB_LS, JSON.stringify(NB)); nbOnChange && nbOnChange() }
+    return 'ok';
+  } catch (e) { return 'fail' } finally { nbBusy = false }
+}

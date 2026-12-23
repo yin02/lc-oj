@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>复习本</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script src="pyhl.js"></script>
+<script src="note.js"></script>
+<style>
+:root {
+  --bg: #f7f8fa; --panel: #fff; --line: #e6e8eb; --ink: #262626; --sub: #6b7280; --faint: #9ca3af;
+  --blue: #2f6fec; --blue-bg: #eef4ff; --green: #16a34a; --green-bg: #ecfdf3; --red: #dc2626; --red-bg: #fef2f2;
+  --amber: #b45309; --amber-bg: #fffbeb; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif }
+button { font: inherit; cursor: pointer }
+a { color: var(--blue); text-decoration: none } a:hover { text-decoration: underline }
+.top { height: 48px; display: flex; align-items: center; gap: 18px; padding: 0 18px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5 }
+.logo { font-weight: 700; color: var(--ink) } .logo:hover { text-decoration: none }
+nav { display: flex; gap: 14px } nav a { color: var(--sub) } nav a.on { color: var(--ink); font-weight: 600 }
+.sp { flex: 1 } #sync { font-size: 12px; color: var(--faint) }
+main { max-width: 920px; margin: 0 auto; padding: 18px 16px 80px }
+.stats { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; min-width: 120px }
+.stat b { display: block; font-size: 22px; line-height: 1.2 } .stat span { color: var(--sub); font-size: 12px }
+.stat.due b { color: var(--amber) }
+h2 { font-size: 15px; margin: 22px 0 8px; display: flex; align-items: center; gap: 10px }
+h2 small { color: var(--sub); font-weight: 400; font-size: 12px }
+.days { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px }
+.days button { border: 1px solid var(--line); background: var(--panel); border-radius: 16px; padding: 3px 12px; white-space: nowrap; color: var(--sub) }
+.days button.on { background: var(--ink); color: #fff; border-color: var(--ink) }
+.bar { display: flex; gap: 8px; align-items: center; margin: 10px 0; flex-wrap: wrap }
+.btn { height: 30px; padding: 0 12px; border: 1px solid var(--line); background: var(--panel); border-radius: 7px; color: var(--ink) }
+.btn:hover { border-color: #cfd3d8 } .btn.pri { background: var(--ink); color: #fff; border-color: var(--ink) }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden }
+.seg button { border: 0; background: var(--panel); padding: 4px 10px; color: var(--sub) } .seg button.on { background: var(--blue-bg); color: var(--blue) }
+.list { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden }
+.item + .item { border-top: 1px solid var(--line) }
+.row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer }
+.row:hover { background: #fafbfc }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #d1d5db; flex: none }
+.dot.m1 { background: var(--red) } .dot.m2 { background: #f59e0b } .dot.m3 { background: var(--green) }
+.row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.chip { font-size: 11px; padding: 1px 7px; border-radius: 10px; background: #f3f4f6; color: var(--sub); white-space: nowrap }
+.chip.c { background: #f5f3ff; color: #7c3aed } .chip.p { background: var(--blue-bg); color: var(--blue) }
+.next { font-size: 12px; color: var(--faint); white-space: nowrap } .next.due { color: var(--amber) }
+.open { padding: 4px 16px 16px 33px; border-top: 1px dashed var(--line); background: #fcfcfd }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 10px 0 }
+.acts .lv button { border: 1px solid var(--line); background: var(--panel); border-radius: 7px; height: 30px; padding: 0 10px }
+.acts .lv button.on { border-color: var(--ink); font-weight: 600 }
+.acts .del { margin-left: auto; color: var(--faint); border: 0; background: none }
+.md h4 { margin: 8px 0 4px; font-size: 16px } .md p { margin: 4px 0; color: var(--sub) }
+.md blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--blue); background: var(--blue-bg); border-radius: 0 6px 6px 0 }
+.md code { font: 12.5px var(--mono); background: #f3f4f6; padding: 1px 4px; border-radius: 4px }
+pre.code { background: #f7f8fa; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font: 13px/1.55 var(--mono); overflow: auto; white-space: pre; margin: 8px 0 }
+pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { color: #a0a1a7; font-style: italic } pre.code .nu { color: #986801 } pre.code .fn { color: #4078f2 } pre.code .bi { color: #c18401 } pre.code .dc { color: #a626a4 }
+.empty { padding: 26px; text-align: center; color: var(--sub) }
+#add { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0 }
+#add input, #add textarea { width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; margin-bottom: 8px }
+#add textarea { font: 13px/1.5 var(--mono); min-height: 140px }
+.tip { color: var(--faint); font-size: 12px }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #111; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9 }
+.toast.on { opacity: .92 }
+@media (max-width: 640px) { nav a:not(.on):not(.keep) { display: none } .open { padding-left: 14px } #sync { display: none }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px } .stat { min-width: 0; padding: 8px 8px } .stat b { font-size: 18px } .stat span { font-size: 11px }
+  h2 small { display: none } .row { padding: 10px 10px; gap: 8px } .row .next { display: none } }
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="logo" href="notebook.html">📒 复习本</a>
+  <nav><a class="keep" href="oj.html">刷题站</a><a href="flip.html">翻页卡</a><a href="./" id="navrev">复习卡</a><a class="on" href="notebook.html">复习本</a></nav>
+  <span class="sp"></span><span id="sync"></span>
+</div>
+<main>
+  <div class="stats" id="stats"></div>
+  <div id="dueBox"></div>
+  <h2>学过的 <small>点一条展开笔记；😵 不会 / 🤔 模糊 / ✅ 会了 决定下次什么时候再出现</small></h2>
+  <div class="days" id="days"></div>
+  <div class="bar">
+    <button class="btn" id="cpday">📋 复制这天全部 Markdown</button>
+    <button class="btn" id="addbtn">＋ 记一条</button>
+    <span class="sp"></span>
+    <span class="seg" id="kind"><button data-k="" class="on">全部</button><button data-k="p">题</button><button data-k="c">知识点</button></span>
+  </div>
+  <div id="add">
+    <input id="addT" placeholder="标题，比如：LRU cache 为什么用 OrderedDict">
+    <textarea id="addM" placeholder="Markdown 笔记，越短越好：一句话 + 代码"></textarea>
+    <div class="bar" style="margin:0"><button class="btn pri" id="addOK">保存到今天</button><button class="btn" id="addNo">取消</button><span class="tip">每晚的定时任务也会自动把当天学的东西整理进来</span></div>
+  </div>
+  <div class="list" id="list"></div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let tt; function toast(m) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2200) }
+if (NB_STATIC) $('navrev').href = 'review.html';
+let DAY = nbToday(), KIND = '', OPEN = null;
+const PROB = {};   // pid -> 题目数据（拿来生成笔记）
+async function probOf(pid) {
+  if (!PROB[pid]) PROB[pid] = fetch('oj/p/' + encodeURIComponent(pid) + '.json').then(r => r.ok ? r.json() : null).catch(() => null);
+  return PROB[pid];
+}
+async function mdOf(id) { const it = NB[id]; if (!it) return ''; if (it.md) return it.md; if (it.kind === 'p' && it.pid) { const d = await probOf(it.pid); return d ? noteMD(d) : `### ${it.t}\n` } return `### ${it.t}\n` }
+const live = () => Object.entries(NB).filter(([, v]) => v && !v.del);
+const isDue = it => it.due && it.due <= Date.now() && it.day < nbToday();
+const fmtDay = d => { const t = nbToday(), y = nbToday(Date.now() - NB_DAY); return d === t ? '今天' : d === y ? '昨天' : d.slice(5) };
+
+function render() {
+  const all = live(), today = nbToday();
+  const due = all.filter(([, v]) => isDue(v)).sort((a, b) => a[1].due - b[1].due);
+  const nToday = all.filter(([, v]) => v.day === today).length;
+  $('stats').innerHTML = `<div class="stat"><b>${nToday}</b><span>今天学的</span></div><div class="stat due"><b>${due.length}</b><span>该复习了</span></div><div class="stat"><b>${all.filter(([, v]) => v.m === 3).length}</b><span>标了会了</span></div><div class="stat"><b>${all.length}</b><span>复习本一共</span></div>`;
+  $('dueBox').innerHTML = due.length ? `<h2>该复习了 <small>以前学过、到了该再看一眼的</small></h2><div class="list">${due.map(([id, v]) => itemHTML(id, v, true)).join('')}</div>` : '';
+  const days = [...new Set(all.map(([, v]) => v.day))].sort().reverse(); if (!days.includes(today)) days.unshift(today);
+  if (!days.includes(DAY)) DAY = today;
+  $('days').innerHTML = days.map(d => `<button data-d="${d}" class="${d === DAY ? 'on' : ''}">${fmtDay(d)} · ${all.filter(([, v]) => v.day === d).length}</button>`).join('');
+  $('days').querySelectorAll('button').forEach(b => b.onclick = () => { DAY = b.dataset.d; OPEN = null; render() });
+  const rows = all.filter(([, v]) => v.day === DAY && (!KIND || v.kind === KIND)).sort((a, b) => (a[1].seen || a[1].last || 0) - (b[1].seen || b[1].last || 0));
+  $('list').innerHTML = rows.length ? rows.map(([id, v]) => itemHTML(id, v, false)).join('') : `<div class="empty">${DAY === today ? '今天还没记东西。去刷题站交一道题会自动记进来；也可以点「＋ 记一条」。' : '这天没有记录'}</div>`;
+  document.querySelectorAll('.item').forEach(bindItem);
+  if (OPEN) fillOpen(OPEN);
+}
+function itemHTML(id, v, inDue) {
+  const nl = nbNextLabel(v);
+  return `<div class="item" data-id="${esc(id)}" data-due="${inDue ? 1 : ''}"><div class="row"><span class="dot m${v.m || 0}"></span><span class="t">${esc(v.t)}</span>
+    <span class="chip ${v.kind}">${v.kind === 'p' ? '题' : '知识点'} · ${esc(v.src || '')}</span>${inDue ? `<span class="chip">${fmtDay(v.day)}学的</span>` : ''}<span class="next ${isDue(v) ? 'due' : ''}">${esc(nl)}</span></div>
+    ${OPEN === id && (!!inDue) === !!OPEN_DUE ? '<div class="open"></div>' : ''}</div>`;
+}
+let OPEN_DUE = false;
+function bindItem(el) { el.querySelector('.row').onclick = () => { const id = el.dataset.id; if (OPEN === id && OPEN_DUE === !!el.dataset.due) OPEN = null; else { OPEN = id; OPEN_DUE = !!el.dataset.due; history.replaceState(null, '', '#' + id) } render() } }
+async function fillOpen(id) {
+  const box = document.querySelector(`.item[data-id="${CSS.escape(id)}"] .open`); if (!box) return;
+  const v = NB[id]; const md = await mdOf(id);
+  const go = v.kind === 'p' && v.pid ? `<a class="btn" style="line-height:28px" href="oj.html#/p/${encodeURIComponent(v.pid)}">💻 去刷这题</a>` : '';
+  const src = v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${v.kind === 'p' && /leetcode/.test(v.url) ? '力扣原题 ↗' : '原文 ↗'}</a>` : '';
+  box.innerHTML = `<div class="acts"><button class="btn" data-a="cp">📋 复制 Markdown</button><span class="lv">${NB_LEVELS.filter(Boolean).map(L => `<button data-m="${L.k}" class="${v.m === L.k ? 'on' : ''}">${L.icon} ${L.name}</button>`).join(' ')}</span>${go}${src}<button class="del" data-a="del">删除</button></div><div class="md">${mdHTML(md)}</div>`;
+  box.querySelector('[data-a=cp]').onclick = async () => toast(await nbCopy(md) ? '已复制，贴进你的笔记本就行' : '复制失败，手动选中复制吧');
+  box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { nbMark(id, +b.dataset.m); const L = NB_LEVELS[+b.dataset.m]; toast(L.icon + ' ' + L.name + '：' + nbNextLabel(NB[id])); render() });
+  box.querySelector('[data-a=del]').onclick = () => { if (confirmLike('从复习本删掉这条')) { NB[id].del = true; NB[id].last = Date.now(); nbSave(); OPEN = null; render(); toast('已删除') } };
+}
+let armed = 0; function confirmLike(msg) { if (Date.now() - armed < 3000) { armed = 0; return true } armed = Date.now(); toast(msg + '？再点一次确认'); return false }
+$('kind').querySelectorAll('button').forEach(b => b.onclick = () => { KIND = b.dataset.k; $('kind').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render() });
+$('cpday').onclick = async () => {
+  const rows = live().filter(([, v]) => v.day === DAY && (!KIND || v.kind === KIND)).sort((a, b) => (a[1].seen || a[1].last || 0) - (b[1].seen || b[1].last || 0));
+  if (!rows.length) return toast('这天没有可复制的');
+  const parts = []; for (const [id] of rows) parts.push((await mdOf(id)).trim());
+  toast(await nbCopy(`## ${DAY} 复习本\n\n` + parts.join('\n\n') + '\n') ? `已复制 ${rows.length} 条` : '复制失败');
+};
+$('addbtn').onclick = () => { $('add').style.display = 'block'; $('addT').focus() };
+$('addNo').onclick = () => { $('add').style.display = 'none' };
+$('addOK').onclick = () => {
+  const t = $('addT').value.trim(), m = $('addM').value.trim(); if (!t) return toast('写个标题');
+  const id = 'c:' + nbToday() + ':' + Date.now().toString(36), now = Date.now();
+  NB[id] = { kind: 'c', t, src: '自己记的', md: m.startsWith('#') ? m : `### ${t}\n\n${m}`, day: nbToday(), m: 0, due: now + NB_DAY, streak: 0, n: 0, seen: now, last: now };
+  nbSave(); $('addT').value = $('addM').value = ''; $('add').style.display = 'none'; DAY = nbToday(); OPEN = id; OPEN_DUE = false; render(); toast('已记进今天');
+};
+// #p:<题号> 从做题页跳过来：打开那一条；还没记过就先给看笔记、可以一键记进来
+async function fromHash() {
+  const h = decodeURIComponent(location.hash.slice(1)); if (!h) return;
+  if (NB[h] && !NB[h].del) { DAY = NB[h].day; OPEN = h; OPEN_DUE = false; render(); setTimeout(() => { const e = document.querySelector(`.item[data-id="${CSS.escape(h)}"]`); e && e.scrollIntoView({ block: 'center' }) }, 50); return }
+  const m = h.match(/^p:(.+)$/); if (!m) return;
+  const d = await probOf(m[1]); if (!d) return;
+  nbTouchProblem(d, 'view'); DAY = nbToday(); OPEN = h; OPEN_DUE = false; render(); toast('这题还没记过，已记进今天的复习本');
+}
+nbOnChange = render;
+render(); fromHash();
+(async () => { $('sync').textContent = NB_STATIC ? '复习本存在这台设备的浏览器里' : '同步中…'; const r = await nbSync(); if (!NB_STATIC) $('sync').textContent = r === 'ok' ? '已同步 ' + new Date().toTimeString().slice(0, 5) : '本地保存（没连上同步）'; render(); fromHash() })();
+</script>
+</body>
+</html>

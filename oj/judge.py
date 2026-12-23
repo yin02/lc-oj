@@ -117,6 +117,20 @@ def run_spec(user_src, ref_src, tests, custom_setup=None):
         r['exp'] = _short(ev)
         if err:
             r['why'] = err
+        elif t.get('checker'):   # 答案不唯一的题：检查函数判合法性，不和参考答案逐字比
+            r['got'] = _short(got)
+            try:
+                ck = {}
+                exec(PRELUDE, ck)   # noqa: F821
+                exec(t['checker'], ck)
+                inp = _base()
+                if t.get('helpers'): exec(t['helpers'], inp)
+                exec(t.get('setup') or '', inp)    # 重新造一份没被改过的输入
+                why = ck['check'](inp, got, ev)
+            except Exception as e:
+                why = '检查函数出错：%s: %s' % (type(e).__name__, e)
+            if why: r['why'] = why
+            else: r['ok'] = True; r['note'] = '本题答案不唯一：检查的是你的答案是否合法，不要求和参考答案一样'
         elif t.get('random'):   # 随机题没有唯一答案：只查能跑通、返回的形状一样
             r['got'] = _short(got)
             shape = lambda v: [shape(x) for x in v] if isinstance(v, (list, tuple)) else type(v).__name__

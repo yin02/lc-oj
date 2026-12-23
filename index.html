@@ -15,6 +15,7 @@
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/comment/comment.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/selection/active-line.min.js"></script>
 <script src="pyhl.js"></script>
+<script src="note.js"></script>
 <style>
 :root {
   --bg: #f7f8fa; --panel: #fff; --line: #e6e8eb; --ink: #262626; --sub: #6b7280; --faint: #9ca3af;
@@ -105,6 +106,10 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
 .hint[open] summary::before { transform: rotate(90deg) }
 .hint .in { padding: 0 14px 12px; white-space: pre-wrap }
 .lock { text-align: center; padding: 30px 10px; color: var(--sub) }
+.nbbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px }
+.nbbar .faint { color: var(--sub); font-size: 13px }
+.md h4 { margin: 4px 0 6px; font-size: 17px } .md blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--blue); background: var(--blue-bg); border-radius: 0 6px 6px 0 }
+.md p { margin: 4px 0; color: var(--sub) }
 .subs td { font-size: 13px }
 .gut { cursor: col-resize; border-radius: 3px } .gut:hover { background: #dbe3f0 }
 .right { display: grid; grid-template-rows: 1fr 6px minmax(120px, 36%); gap: 0; min-height: 0 }
@@ -152,7 +157,7 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
 <body>
 <div class="top">
   <a class="logo" href="#/"><b>LC</b>刷题</a>
-  <nav><a href="#/" class="on">题库</a><a href="flip.html">翻页卡</a><a href="./" id="navrev">复习卡</a></nav>
+  <nav><a href="#/" class="on">题库</a><a href="flip.html">翻页卡</a><a href="./" id="navrev">复习卡</a><a href="notebook.html">📒 复习本</a></nav>
   <span class="sp"></span>
   <span id="sync"></span>
   <span id="io" style="display:none;gap:6px"><button class="btn" id="expP" style="height:28px;font-size:12px">导出进度</button><label class="btn" style="height:28px;font-size:12px;line-height:26px">导入进度<input type="file" id="impP" accept=".json" hidden></label></span>
@@ -176,7 +181,7 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
 <div id="prob">
   <div class="pane left">
     <div class="tabs" id="ltabs">
-      <button data-t="desc" class="on">📄 题目描述</button><button data-t="hint">💡 提示</button><button data-t="sol">🔑 题解</button><button data-t="subs">🕘 提交记录</button>
+      <button data-t="desc" class="on">📄 题目描述</button><button data-t="hint">💡 提示</button><button data-t="sol">🔑 题解</button><button data-t="note">📝 笔记</button><button data-t="subs">🕘 提交记录</button>
     </div>
     <div class="body" id="lbody"></div>
   </div>
@@ -215,6 +220,7 @@ const DECKS = { google: '谷歌近期面经', labuladong: 'labuladong', lingcha:
 const LS = 'oj.v1';
 // GitHub Pages 是纯静态：没有 api/sync，进度只存在这台设备的浏览器里，用导出/导入搬
 const STATIC = /\.github\.io$/.test(location.hostname);
+const cnURL = u => String(u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\/problems\//, 'https://leetcode.cn/problems/');   // 力扣一律跳中文版
 const REV = STATIC ? 'review.html' : './';   // 复习卡：Railway 上是站点首页，Pages 上叫 review.html
 let LINKS = { rev2oj: {}, oj2rev: {}, flip: {} };
 function xlinks(id, deck) {   // 同一道题在翻页卡 / 复习卡里的深链接
@@ -357,7 +363,7 @@ function ltab(t) {
     const st = P[d.id] && P[d.id].s;
     let h = `<h1>${esc(d.title)}</h1><div class="meta"><span class="badge ${d.deck}">${DECKS[d.deck]}</span><span>${esc(d.group)}</span>
       ${st ? `<span class="st ${st === 'ac' ? 'ok' : 'try'}">${st === 'ac' ? '✓ 已通过' : '◐ 尝试过'}</span>` : ''}
-      ${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${d.deck === 'google' ? '相近力扣题 ↗' : '力扣原题 ↗'}</a>` : ''}${d.sub ? `<span>${esc(d.sub)}</span>` : ''}${xlinks(d.id, d.deck)}</div>`;
+      ${d.url ? `<a href="${esc(cnURL(d.url))}" target="_blank" rel="noopener">${/leetcode/.test(d.url) ? (d.deck === 'google' ? '相近力扣题（中文版）↗' : '力扣原题 ↗') : /1point3acres/.test(d.url) ? '一亩三分地原题 ↗' : '原题 ↗'}</a>` : ''}${d.sub ? `<span>${esc(d.sub)}</span>` : ''}${xlinks(d.id, d.deck)}</div>`;
     h += `<div class="q">${richText(d.q || '（这题没有题面，看样例和力扣原题链接）')}</div>`;
     if (d.plain) h += `<div class="note">题面是按代码和样例写的白话转述，细节以力扣原题为准</div>`;
     if (d.understand && d.understand.plain) h += '<h3>题意拆解</h3><ul class="plain">' + d.understand.plain.map(x => `<li>${richText(x)}</li>`).join('') + '</ul>';
@@ -386,6 +392,13 @@ function ltab(t) {
     if (!CUR.showSol) { b.innerHTML = `<div class="lock">🔒 先自己写一会儿。<br><br><button class="btn" id="showsol">我想好了，看题解</button></div>`; $('showsol').onclick = () => { CUR.showSol = true; ltab('sol') }; return }
     b.innerHTML = `<div class="meta">${d.deck === 'lingcha' ? '灵茶山艾府题解代码（原样）' : d.deck === 'labuladong' ? 'labuladong 讲题用的参考代码' : '参考解'}<button class="mini" id="cpsol" style="border:1px solid var(--line);background:#fff;border-radius:6px">复制到编辑器</button></div><pre class="code">${hl(d.ref)}</pre>`;
     $('cpsol').onclick = () => { if (confirmLike('会覆盖你编辑器里的代码')) { ED.setValue(d.ref); toast('已复制到编辑器') } };
+  } else if (t === 'note') {
+    const solved = P[d.id] && P[d.id].s === 'ac';
+    if (!CUR.showSol && !solved) { b.innerHTML = `<div class="lock">🔒 笔记里有完整代码，先自己写一会儿。<br><br><button class="btn" id="shownote">我想好了，看笔记</button></div>`; $('shownote').onclick = () => { CUR.showSol = true; ltab('note') }; return }
+    const md = noteMD(d), it = NB['p:' + d.id];
+    b.innerHTML = `<div class="nbbar"><button class="btn" id="cpnote">📋 复制 Markdown</button>${it && !it.del ? `<span class="faint">已在复习本 · ${esc(nbNextLabel(it))}</span>` : `<button class="btn" id="addnb">＋ 记进今天的复习本</button>`}<a href="notebook.html#p:${encodeURIComponent(d.id)}">打开复习本 ›</a></div><div class="md">${mdHTML(md)}</div>`;
+    $('cpnote').onclick = async () => toast(await nbCopy(md) ? '已复制，可以直接贴进你的笔记本' : '复制失败，手动选中复制吧');
+    if ($('addnb')) $('addnb').onclick = () => { nbTouchProblem(d, P[d.id] && P[d.id].s); toast('已记进今天的复习本'); ltab('note') };
   } else if (t === 'subs') {
     const subs = (P[d.id] && P[d.id].subs) || [];
     b.innerHTML = subs.length ? `<table class="subs"><thead><tr><th>时间</th><th>结果</th><th>用例</th><th>耗时</th><th></th></tr></thead><tbody>${subs.slice().reverse().map((s, i) => `<tr><td>${new Date(s.t).toLocaleString('zh-CN', { hour12: false })}</td><td class="${s.ok ? 'ok' : ''}" style="${s.ok ? '' : 'color:var(--red)'}">${esc(s.v)}</td><td>${s.pass}/${s.total}</td><td>${s.ms ?? '-'} ms</td><td>${s.code ? `<a href="#" data-i="${subs.length - 1 - i}">载入代码</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="lock">还没提交过</div>';
@@ -484,6 +497,7 @@ async function go(kind) {
     const p = P[d.id] = P[d.id] || {};
     p.subs = (p.subs || []).concat([{ t: Date.now(), ok, v, pass: res.results.filter(x => x.ok).length, total: d.judge === 'mock' ? (d.mock.n_cases || res.results.length) : res.results.length, ms: res.seconds != null ? Math.round(res.seconds * 1000) : (res.results[0] || {}).ms, code: code.length < 20000 ? code : '' }]).slice(-20);
     if (ok) p.s = 'ac'; else if (p.s !== 'ac') p.s = 'try';
+    nbTouchProblem(d, p.s);   // 提交过的题自动进今天的复习本
     p.code = code; p.last = Date.now(); save(); meLine();
     if (ok) toast('🎉 通过！');
     if (LT === 'desc' || LT === 'subs') ltab(LT);
@@ -552,15 +566,15 @@ addEventListener('hashchange', route);
   if (STATIC) {
     $('navrev').href = REV;
     $('io').style.display = 'inline-flex';
-    $('expP').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(P)], { type: 'application/json' })); a.download = 'oj-progress-' + new Date().toISOString().slice(0, 10) + '.json'; a.click() };
+    $('expP').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(Object.assign({}, P, { __nb: NB }))], { type: 'application/json' })); a.download = 'oj-progress-' + new Date().toISOString().slice(0, 10) + '.json'; a.click() };
     $('impP').onchange = async e => {
-      try { const o = JSON.parse(await e.target.files[0].text()); let n = 0; for (const [k, v] of Object.entries(o)) if (v && (!P[k] || (v.last || 0) > (P[k].last || 0))) { P[k] = v; n++ } save(); renderList(); toast('导入了 ' + n + ' 题的记录') }
+      try { const o = JSON.parse(await e.target.files[0].text()); let n = 0; for (const [k, v] of Object.entries(o)) { if (k === '__nb') { for (const [i, x] of Object.entries(v || {})) if (!NB[i] || (x.last || 0) > (NB[i].last || 0)) NB[i] = x; nbSave(); continue } if (v && (!P[k] || (v.last || 0) > (P[k].last || 0))) { P[k] = v; n++ } } save(); renderList(); toast('导入了 ' + n + ' 题的记录') }
       catch (err) { toast('导入失败：不是导出的进度文件') }
       e.target.value = '';
     };
   }
   if (!STATIC) try { const r = await tf('', 'api/config', {}, 1500); if (r.ok) { CFG = await r.json(); localStorage.setItem('lc.cfg', JSON.stringify(CFG)) } } catch (e) {}
-  sync();
+  sync(); nbSync();
 })();
 </script>
 </body>

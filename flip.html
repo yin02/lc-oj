@@ -98,7 +98,7 @@ pre .st{color:#c3e88d} pre .nu{color:#f78c6c} pre .dc{color:#f07178} pre .cm{col
 <div class="wrap">
   <header>
     <h1>刷题翻页卡<small>一页一层，随时下一题</small></h1>
-    <a class="home" href="./">← 复习卡</a> <a class="home" href="oj.html">💻 刷题站</a>
+    <a class="home" href="./">← 复习卡</a> <a class="home" href="oj.html">💻 刷题站</a> <a class="home" href="notebook.html">📒 复习本</a>
   </header>
   <div class="tabs" id="tabs"></div>
   <div class="row">
@@ -136,6 +136,7 @@ const PAGES = [
   {n:'步骤', c:'var(--p4)'}, {n:'伪代码', c:'var(--p5)'}, {n:'代码', c:'var(--p6)'},
 ];
 const LS = 'flip-v1';
+const cnURL = u => String(u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\/problems\//, 'https://leetcode.cn/problems/');   // 力扣一律跳中文版
 const REV = /\.github\.io$/.test(location.hostname) ? 'review.html' : './';
 let LINKS = { rev2oj: {}, oj2rev: {}, flip: {} }, OJ = new Set();
 fetch('oj/links.json').then(r => r.json()).then(d => LINKS = d).catch(() => {});
@@ -234,7 +235,7 @@ function render() {
   $('dots').querySelectorAll('.dot').forEach(d => d.onclick = e => { e.stopPropagation(); go(+d.dataset.p) });
   const chips = (page >= 1 ? (x.algo || []).map(a => `<span class="chip algo">${esc(a)}</span>`).join('') : '') + `<span class="chip">${esc(x.g)}</span>`;
   $('stage').innerHTML = `<div class="card ${anim}" id="card">
-    <div class="head"><div><div class="title">${x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>` : esc(x.t)}</div>${x.s ? `<div class="sub">${esc(x.s)}</div>` : ''}</div>
+    <div class="head"><div><div class="title">${x.u ? `<a href="${esc(cnURL(x.u))}" target="_blank" rel="noopener">${esc(x.t)}</a>` : esc(x.t)}</div>${x.s ? `<div class="sub">${esc(x.s)}</div>` : ''}</div>
     <button class="star ${st.stars[sk] ? 'on' : ''}" id="star" title="星标">⭐</button></div>
     <div class="chips">${chips}${xlinks(x)}</div>${body(x, page)}</div>`;
   anim = '';
