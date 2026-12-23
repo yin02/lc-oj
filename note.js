@@ -7,6 +7,9 @@ const nbToday = (t = Date.now()) => { const d = new Date(t); return d.getFullYea
 const nbCN = u => (u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\//, 'https://leetcode.cn/');
 let NB = (() => { try { return JSON.parse(localStorage.getItem(NB_LS)) || {} } catch (e) { return {} } })();
 
+// 界面语言：和刷题站 / 翻页卡 / 复习卡共用 oj.lang
+const NB_EN = () => localStorage.getItem('oj.lang') === 'en';
+const NBT = (zh, en) => NB_EN() ? en : zh;
 /* ---------- 笔记：题号 + 一句话 + 完整精简代码，不带 follow-up ---------- */
 function noteMD(d) {
   const H = d.hint || {}, url = nbCN(d.url);
@@ -55,7 +58,7 @@ function nbTouchProblem(d, how) {   // 做题页提交时调用：没记过就�
   else NB[id] = { kind: 'p', pid: d.id, t: d.title, src: '刷题站', url: nbCN(d.url), day: nbToday(), m: 0, due: now + NB_DAY, streak: 0, n: 0, how, seen: now, last: now };
   nbSave(); return NB[id];
 }
-const NB_LEVELS = [, { k: 1, name: '不会', icon: '😵' }, { k: 2, name: '模糊', icon: '🤔' }, { k: 3, name: '会了', icon: '✅' }];
+const NB_LEVELS = [, { k: 1, name: '不会', en: 'Lost', icon: '😵' }, { k: 2, name: '模糊', en: 'Fuzzy', icon: '🤔' }, { k: 3, name: '会了', en: 'Got it', icon: '✅' }];
 function nbMark(id, m) {   // 不会→明天，模糊→2 天后，会了→3/7/14/30/60 天递增
   const it = NB[id]; if (!it) return; const now = Date.now();
   it.m = m; it.n = (it.n || 0) + 1; it.last = now; it.marked = now;
@@ -65,7 +68,7 @@ function nbMark(id, m) {   // 不会→明天，模糊→2 天后，会了→3/7
 }
 function nbNextLabel(it) {
   if (!it.due) return ''; const d = Math.round((it.due - Date.now()) / NB_DAY);
-  return d <= 0 ? '该复习了' : d === 1 ? '明天复习' : d + ' 天后复习';
+  return d <= 0 ? NBT('该复习了', 'Due now') : d === 1 ? NBT('明天复习', 'Due tomorrow') : NBT(d + ' 天后复习', 'Due in ' + d + ' days');
 }
 
 /* ---------- 同步：只推/收 nb: 开头的键 ---------- */
