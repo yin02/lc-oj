@@ -179,6 +179,15 @@ li.CodeMirror-hint-active i { color: #dbeafe }
 textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: 13px/1.5 var(--mono); resize: vertical; background: #fbfbfc }
 .bar2 { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); flex: none; background: #fafafa }
 .bar2 .sp { flex: 1 }
+.fu { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 14px }
+.fu-j { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: var(--ink) }
+.fu-j:hover { border-color: var(--accent, #2563eb) }
+.fu-k { font-size: 12px; color: var(--faint); white-space: nowrap }
+.fu-go { margin-left: auto; font-size: 12px; color: var(--accent, #2563eb); white-space: nowrap }
+.fu-t { border: 1px dashed var(--line); border-radius: 8px; padding: 6px 12px }
+.fu-t summary { cursor: pointer }
+.fu-t .in { margin-top: 6px; color: var(--sub); white-space: pre-wrap }
+small.fub { color: #7c3aed }
 .bar2 .tip { font-size: 12px; color: var(--faint) }
 #env { font-size: 12px; color: var(--faint) }
 .toast { position: fixed; left: 50%; top: 60px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none }
@@ -234,6 +243,7 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
     <select id="grp"><option value="">全部章节</option></select>
     <select id="stf"><option value="">全部状态</option><option value="todo">没做过</option><option value="try">尝试过</option><option value="ac">已通过</option><option value="fav">★ 收藏</option></select>
     <select id="lvf"><option value="">全部难度</option><option value="E">简单</option><option value="M">中等</option><option value="H">困难</option></select>
+    <select id="fuf" title="追问题：每道题配的面试追问，能写代码判题"><option value="">原题</option><option value="fu">💬 追问题</option><option value="all">原题 + 追问题</option></select>
     <button class="btn" id="daily" title="每天固定一道，所有设备同一道">📅 每日一题</button>
     <button class="btn" id="rand">🎲 随机一题</button>
     <button class="btn blue" id="cont" style="display:none">继续上次</button>
@@ -302,20 +312,21 @@ function xlinks(id, deck) {   // 同一道题在翻页卡 / 复习卡里的深�
 let P = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {} } catch (e) { return {} } })();
 const save = () => { localStorage.setItem(LS, JSON.stringify(P)); pushSoon() };
 let IDX = [], BYID = {}, CUR = null, ED = null;
-const VIEW = { deck: localStorage.getItem('oj.deck') || 'all', q: '', grp: '', st: '', tag: '', lv: '', limit: 200 };
+const VIEW = { deck: localStorage.getItem('oj.deck') || 'all', q: '', grp: '', st: '', tag: '', lv: '', fu: '', limit: 200 };
+const ORIG = () => IDX.filter(e => !e.p);   // 原题（不含追问题）
 const LVN = { E: ['简单', 'Easy'], M: ['中等', 'Medium'], H: ['困难', 'Hard'] };
 const lvTag = (lv, en) => lv ? `<span class="lv${lv}">${LVN[lv][en ? 1 : 0]}</span>` : '';
 
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 1800) }
 function stIcon(id) { const s = P[id] && P[id].s; return s === 'ac' ? '<span class="ok" title="已通过">✓</span>' : s === 'try' ? '<span class="try" title="尝试过">◐</span>' : '' }
 function meLine() {
-  const ac = IDX.filter(e => P[e.id] && P[e.id].s === 'ac').length;
-  $('me').innerHTML = `已通过 <b>${ac}</b> / ${IDX.length}`;
+  const ac = ORIG().filter(e => P[e.id] && P[e.id].s === 'ac').length;
+  $('me').innerHTML = `已通过 <b>${ac}</b> / ${ORIG().length}`;
 }
 
 /* ================= 题库列表 ================= */
 function deckCards() {
-  const all = [['all', '全部题目', IDX]].concat(Object.keys(DECKS).map(d => [d, DECKS[d], IDX.filter(e => e.d === d)]));
+  const all = [['all', '全部题目', ORIG()]].concat(Object.keys(DECKS).map(d => [d, DECKS[d], ORIG().filter(e => e.d === d)]));
   $('decks').innerHTML = all.map(([k, nm, arr]) => {
     const ac = arr.filter(e => P[e.id] && P[e.id].s === 'ac').length;
     return `<button class="deck ${VIEW.deck === k ? 'on' : ''}" data-d="${k}"><div class="nm">${k !== 'all' ? `<span class="badge ${k}">${k === 'google' ? 'G' : k === 'labuladong' ? 'L' : '灵'}</span>` : ''}${nm}</div>
@@ -323,7 +334,10 @@ function deckCards() {
   }).join('');
   $('decks').querySelectorAll('.deck').forEach(b => b.onclick = () => { VIEW.deck = b.dataset.d; VIEW.grp = ''; VIEW.tag = ''; VIEW.limit = 200; localStorage.setItem('oj.deck', VIEW.deck); renderList() });
 }
-function inDeck() { return VIEW.deck === 'all' ? IDX : IDX.filter(e => e.d === VIEW.deck) }
+function inDeck() {
+  const base = VIEW.fu === 'fu' ? IDX.filter(e => e.p) : VIEW.fu === 'all' ? IDX : ORIG();
+  return VIEW.deck === 'all' ? base : base.filter(e => e.d === VIEW.deck);
+}
 function filtered() {
   const q = VIEW.q.trim().toLowerCase();
   return inDeck().filter(e => {
@@ -349,7 +363,7 @@ function renderList() {
   $('tags').querySelectorAll('.tag').forEach(b => b.onclick = () => { VIEW.tag = VIEW.tag === b.dataset.a ? '' : b.dataset.a; VIEW.limit = 200; renderList() });
   const arr = filtered();
   $('rows').innerHTML = arr.slice(0, VIEW.limit).map(e => `<tr class="row" data-id="${e.id}"><td class="st">${stIcon(e.id)}</td>
-    <td class="t"><span class="badge ${e.d}">${e.d === 'google' ? 'G' : e.d === 'labuladong' ? 'L' : '灵'}</span>${esc(LANG === 'en' && e.te ? e.te : e.t)}${P[e.id] && P[e.id].fav ? ' <span class="star" title="已收藏">★</span>' : ''}${e.mine ? '<small>你写过</small>' : ''}${e.n > 1 ? `<small>${e.n} 个用例</small>` : ''}</td>
+    <td class="t"><span class="badge ${e.d}">${e.d === 'google' ? 'G' : e.d === 'labuladong' ? 'L' : '灵'}</span>${esc(LANG === 'en' && e.te ? e.te : e.t)}${P[e.id] && P[e.id].fav ? ' <span class="star" title="已收藏">★</span>' : ''}${e.mine ? '<small>你写过</small>' : ''}${e.fu ? `<small class="fub">💬 追问 ${e.fu}</small>` : ''}${e.n > 1 ? `<small>${e.n} 个用例</small>` : ''}</td>
     <td class="lv">${lvTag(e.lv, LANG === 'en')}</td><td class="g">${esc(e.g)}</td><td class="a">${(e.a || []).map(a => `<span>${esc(a)}</span>`).join('')}</td></tr>`).join('') || '';
   $('more').innerHTML = !arr.length ? '<div class="empty">没有符合条件的题</div>' : arr.length > VIEW.limit ? `<button class="btn" id="mbtn">再显示 ${Math.min(500, arr.length - VIEW.limit)} 题（共 ${arr.length}）</button>` : `共 ${arr.length} 题`;
   if ($('mbtn')) $('mbtn').onclick = () => { VIEW.limit += 500; renderList() };
@@ -362,6 +376,7 @@ $('q').oninput = e => { VIEW.q = e.target.value; VIEW.limit = 200; renderList() 
 $('grp').onchange = e => { VIEW.grp = e.target.value; VIEW.limit = 200; renderList() };
 $('stf').onchange = e => { VIEW.st = e.target.value; VIEW.limit = 200; renderList() };
 $('lvf').onchange = e => { VIEW.lv = e.target.value; VIEW.limit = 200; renderList() };
+$('fuf').onchange = e => { VIEW.fu = e.target.value; VIEW.grp = ''; VIEW.limit = 200; renderList() };
 $('rand').onclick = () => { const arr = filtered().filter(e => !(P[e.id] && P[e.id].s === 'ac')); const pool = arr.length ? arr : filtered(); if (pool.length) location.hash = '#/p/' + pool[Math.floor(Math.random() * pool.length)].id };
 $('cont').onclick = () => location.hash = '#/p/' + localStorage.getItem('oj.last');
 
@@ -428,11 +443,12 @@ function ltab(t) {
     const st = P[d.id] && P[d.id].s;
     const E = LANG === 'en' && d.en, L = (zh, en) => E ? en : zh;
     const v = E ? Object.assign({}, d, { title: d.en.title, q: d.en.q, ex_in: d.en.ex_in, ex_out: d.en.ex_out, understand: d.en.u || d.understand }) : d;
-    const link = E ? d.en.url : cnURL(d.url);
+    const link = d.parent ? '' : E ? d.en.url : cnURL(d.url);   // 追问题没有力扣原题链接（上面有回原题的链接）
     const linkName = /leetcode/.test(link || '') ? (d.deck === 'google' ? L('相近力扣题（中文版）↗', 'Similar LeetCode problem ↗') : L('力扣原题 ↗', /leetcode\.cn/.test(link) ? 'LeetCode (CN only) ↗' : 'LeetCode ↗')) : /1point3acres/.test(link || '') ? L('一亩三分地原题 ↗', 'Original post (1point3acres) ↗') : L('原题 ↗', 'Original ↗');
     let h = `<h1>${esc(v.title)}</h1><div class="meta"><span class="badge ${d.deck}">${DECKS[d.deck]}</span>${lvTag(d.lv, !!E)}<span>${esc(d.group)}</span>
       ${st ? `<span class="st ${st === 'ac' ? 'ok' : 'try'}">${st === 'ac' ? L('✓ 已通过', '✓ Accepted') : L('◐ 尝试过', '◐ Attempted')}</span>` : ''}
       ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">${linkName}</a>` : ''}${d.sub ? `<span>${esc(d.sub)}</span>` : ''}${xlinks(d.id, d.deck)}</div>`;
+    if (d.parent) h += `<div class="note fu-back">${L('这是一道追问题，原题：', 'A follow-up to: ')}<a href="#/p/${esc(d.parent)}">${esc(E ? (d.en.parent_title || d.parent_title) : d.parent_title)}</a></div>`;
     h += `<div class="q">${richText(v.q || L('（这题没有题面，看样例和力扣原题链接）', '(No statement for this one — see the example and the original problem.)'))}</div>`;
     if (E && !d.en.done) h += `<div class="note">English translation for this problem isn't ready yet — showing the Chinese text.</div>`;
     if (d.plain) h += `<div class="note">${L('题面是按代码和样例写的白话转述，细节以力扣原题为准', 'This statement is paraphrased from the reference code and examples; check the original problem for exact details.')}</div>`;
@@ -440,6 +456,12 @@ function ltab(t) {
     h += `<h3>${L('示例', 'Example')}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(v.ex_in)}\n<b>${L('输出：', 'Output: ')}</b>${esc(v.ex_out)}</div>`;
     if (v.understand && v.understand.examples) v.understand.examples.forEach(x => { if (x.why) h += `<div class="ex" style="margin-top:8px"><b>${esc(x.name || L('说明', 'Note'))}${L('：', ': ')}</b>${esc(x.why)}</div>` });
     if (v.understand && v.understand.ask && v.understand.ask.length) h += `<h3>${L('面试时先问清楚', 'Clarify with the interviewer first')}</h3><ul class="plain">` + v.understand.ask.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
+    if (d.fu && (d.fu.judge.length || d.fu.talk.length)) {
+      h += `<h3>${L('面试追问', 'Interview follow-ups')}</h3><div class="fu">`;
+      d.fu.judge.forEach((x, i) => { const s2 = P[x.id] && P[x.id].s; h += `<a class="fu-j" href="#/p/${esc(x.id)}"><span class="fu-k">${L('追问', 'Follow-up')} ${i + 1}</span>${esc(E ? x.te : x.t)}<span class="fu-go">${s2 === 'ac' ? L('✓ 已通过', '✓ Accepted') : L('去写代码 →', 'Solve it →')}</span></a>` });
+      d.fu.talk.forEach(x => { h += `<details class="fu-t"><summary>💬 ${esc(E ? x.q_en : x.q)}</summary><div class="in">${esc(E ? x.a_en : x.a)}</div></details>` });
+      h += '</div>';
+    }
     if (d.judge === 'mock') {
       h += `<h3>${L('要写的签名', 'Signature to implement')}</h3><pre class="code">${hl(d.mock.signature)}</pre>`;
       if (d.mock.provided_src) h += `<h3>${L('题目给定的接口（直接用）', 'Provided interface (use as-is)')}</h3><pre class="code">${hl(d.mock.provided_src.split('# ---- 判题用')[0].trim())}</pre>`;
@@ -658,7 +680,7 @@ $('keysb').onclick = () => $('keys').classList.toggle('on');
 function dailyPick() {
   const d = new Date(), key = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
   let h = key; for (let i = 0; i < 4; i++) h = (h * 2654435761 + 12345) >>> 0;
-  const ids = IDX.map(e => e.id).sort();
+  const ids = ORIG().map(e => e.id).sort();
   for (let k = 0; k < ids.length; k++) { const id = ids[(h + k * 7919) % ids.length]; const t0 = new Date(d.toDateString()).getTime(); if (!((P[id] && P[id].subs) || []).some(x => x.ok && x.t < t0)) return id }   // 今天以前就通过过的跳过；今天做掉的保持不变
   return ids[h % ids.length];
 }

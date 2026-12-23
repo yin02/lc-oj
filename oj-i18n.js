@@ -51,6 +51,8 @@
     '这条边界用例测的是': 'This edge case tests',
     '元素都对，但顺序不同（本题按顺序比；如果题目说「任意顺序」，这其实算对）': 'Right elements, different order (this problem compares order; if the problem says "any order", this is actually correct)',
     '随机题：只检查能跑通、返回格式对，数值本身没法逐个比': 'Randomized problem: only checks that it runs and the format is right',
+    '原题': 'Original problems', '💬 追问题': '💬 Follow-ups', '原题 + 追问题': 'Originals + follow-ups', '追问题': 'Follow-ups',
+    '追问题：每道题配的面试追问，能写代码判题': 'Follow-ups: interview follow-up questions for each problem, with code judging',
     '随机题：逐次检查每个结果是否合法；抽样次数多的用例还会看各结果出现的比例是否符合题意，不要求和参考答案一样': 'Randomized problem: every result is checked for validity, and cases with many draws also check that each outcome appears at the expected rate. Matching the reference output is not required.',
     '这道题的参数要经过转换，暂时不支持自定义用例。': "This problem's arguments need conversion; custom cases aren't supported yet.",
     // 提示条（toast）
@@ -68,6 +70,7 @@
     '题目切回中文': 'Switch problems back to Chinese',
   };
   const RX = [
+    [/^💬 追问 (\d+)$/, '💬 $1 follow-up(s)'],
     [/^(\d+) \/ (\d+) 已通过$/, '$1 / $2 solved'], [/^已通过 (\d+) \/ (\d+)$/, 'Solved $1 / $2'],
     [/^(\d+) 个用例$/, '$1 cases'], [/^共 (\d+) 题$/, '$1 problems'], [/^再显示 (\d+) 题（共 (\d+)）$/, 'Show $1 more ($2 total)'],
     [/^全部章节（(\d+)）$/, 'All chapters ($1)'], [/^已同步 (\S+)$/, 'Synced $1'], [/^继续上次：(.*)$/, 'Resume: $1'],
