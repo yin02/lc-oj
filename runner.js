@@ -70,7 +70,57 @@
     if (!c.ch || /[^ ]/.test(before)) return CodeMirror.Pass;
     cm.replaceRange('', CodeMirror.Pos(c.line, (Math.ceil(c.ch / 4) - 1) * 4), c, '+delete');
   }
+  // 同名高亮：光标停在一个名字上（变量、函数、参数），代码里所有同名的地方都标出来，换到新名字时闪一下。
+  // 只认整词，跳过字符串和注释里的；关键字（if / for / return …）不标。
+  const OCC_KW = new Set('False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield self'.split(' '));
+  (function css() {
+    if (document.getElementById('occ-css')) return;
+    const st = document.createElement('style'); st.id = 'occ-css';
+    st.textContent = `.cm-occ { background: rgba(255, 196, 0, .28); border-radius: 2px }
+.cm-occ-cur { background: rgba(255, 196, 0, .45); box-shadow: 0 0 0 1px rgba(214, 150, 0, .55) }
+.cm-s-material-darker .cm-occ, body.dark .cm-occ { background: rgba(255, 210, 80, .22) }
+.cm-s-material-darker .cm-occ-cur, body.dark .cm-occ-cur { background: rgba(255, 210, 80, .38); box-shadow: 0 0 0 1px rgba(255, 210, 80, .5) }
+.occ-flash .cm-occ { animation: occflash .7s ease-out }
+@keyframes occflash { 0% { background: rgba(255, 170, 0, .95); box-shadow: 0 0 0 2px rgba(255, 170, 0, .9) } 100% { } }`;
+    document.head.appendChild(st);
+  })();
+  function occurrences(cm) {
+    let marks = [], word = null, timer = null, flashT = null;
+    const clear = () => { marks.forEach(m => m.clear()); marks = [] };
+    const update = () => {
+      if (cm.somethingSelected()) { clear(); word = null; return }
+      const cur = cm.getCursor(), line = cm.getLine(cur.line) || '';
+      let a = cur.ch, b = cur.ch;
+      while (a > 0 && /\w/.test(line[a - 1])) a--;
+      while (b < line.length && /\w/.test(line[b])) b++;
+      const w = line.slice(a, b);
+      const tk = cm.getTokenAt({ line: cur.line, ch: Math.max(a + 1, 1) });
+      if (!/^[A-Za-z_]\w*$/.test(w) || OCC_KW.has(w) || /^(comment|string)/.test(tk.type || '')) { clear(); word = null; return }
+      clear();
+      const re = new RegExp('\\b' + w + '\\b', 'g');
+      let n = 0;
+      for (let i = 0, L = cm.lineCount(); i < L && n < 500; i++) {
+        const t = cm.getLine(i); let m; re.lastIndex = 0;
+        while ((m = re.exec(t)) && n < 500) {
+          const ty = cm.getTokenTypeAt({ line: i, ch: m.index + 1 }) || '';
+          if (/comment|string/.test(ty)) continue;
+          const here = i === cur.line && m.index === a;
+          marks.push(cm.markText({ line: i, ch: m.index }, { line: i, ch: m.index + w.length }, { className: here ? 'cm-occ cm-occ-cur' : 'cm-occ' }));
+          n++;
+        }
+      }
+      if (n < 2) { clear() }   // 只有它自己一处就不标
+      else if (w !== word) {
+        const wr = cm.getWrapperElement(); wr.classList.remove('occ-flash'); void wr.offsetWidth; wr.classList.add('occ-flash');
+        clearTimeout(flashT); flashT = setTimeout(() => wr.classList.remove('occ-flash'), 750);
+      }
+      word = n < 2 ? null : w;
+    };
+    cm.on('cursorActivity', () => { clearTimeout(timer); timer = setTimeout(update, 60) });
+    cm.on('change', () => { clearTimeout(timer); timer = setTimeout(update, 200) });
+  }
   function attach(cm) {   // 打字时自动弹：标识符打到 2 个字母，或刚打了「.」
+    occurrences(cm);
     cm.on('inputRead', (cm, ch) => {
       if (cm.state.completionActive || !ch.text || ch.text.length !== 1) return;
       const c = ch.text[0].slice(-1), tk = cm.getTokenAt(cm.getCursor());
