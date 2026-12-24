@@ -1,12 +1,12 @@
 // 刷题站「⏺ 录屏」：录整个屏幕（+ 麦克风），边录边存到 Mac 上的录屏服务（127.0.0.1:8868），
 // 结束后由服务转成 mp4 并传进 Notion「近期自己刷题的录屏」页。
-// 只有能连上这台 Mac 的录屏服务时才显示按钮（手机、别的电脑上不显示）。
+// 电脑浏览器上显示按钮（手机不显示）；第一次点时才连本机服务，连不上会提示。
 (function () {
   const SRV = 'http://127.0.0.1:8868';
   const zh = () => (typeof LANG === 'undefined' || LANG !== 'en');
   const say = (a, b) => (zh() ? a : b);
   const tip = t => { try { toast(t) } catch (_) {} };
-  let fr = null, ready = false, waiters = [], btn = null;
+  let fr = null, ready = false, waiters = [], btn = null, readyQ = [];
   let rec = null, streams = [], id = null, seq = -1, t0 = 0, tick = null, probs = [], probT = null, ac = null;
 
   function send(op, extra) {
@@ -21,7 +21,7 @@
   window.addEventListener('message', e => {
     if (e.origin !== SRV) return;
     const d = e.data || {}; if (!d.__rec) return;
-    if (d.op === 'ready') { if (!ready) { ready = true; mount() } return }
+    if (d.op === 'ready') { ready = true; const q = readyQ; readyQ = []; q.forEach(f => f()); return }
     const w = waiters.find(x => x.op === d.op && x.id === d.id && x.seq === d.seq);
     if (!w) return;
     clearTimeout(w.t); drop(w);
@@ -64,6 +64,8 @@
         monitorTypeSurfaces: 'include', selfBrowserSurface: 'include', surfaceSwitching: 'include'
       });
     } catch (e) { tip(say('没有开始录屏（没选屏幕或没给权限）', 'Recording not started')); return }
+    try { await connect() }
+    catch (e) { scr.getTracks().forEach(t => t.stop()); tip(e.message); return }
     let mic = null;
     try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }) } catch (_) {}
     streams = [scr, mic].filter(Boolean);
@@ -120,11 +122,29 @@
     setTimeout(poll, 5000);
   }
 
+  // 连 Mac 上的录屏服务。公网页面连 127.0.0.1 要过 Chrome 的「本地网络访问」：
+  // iframe 要声明 allow，第一次会弹浏览器自己的权限询问（点允许，之后不再问）。
+  function connect() {
+    if (ready) return Promise.resolve();
+    return new Promise((res, rej) => {
+      readyQ.push(res);
+      if (!fr) {
+        fr = document.createElement('iframe');
+        fr.setAttribute('allow', 'local-network-access; local-network; loopback-network');
+        fr.style.display = 'none'; fr.src = SRV + '/relay.html';
+        document.body.appendChild(fr);
+      }
+      setTimeout(() => {
+        if (ready) return;
+        readyQ = readyQ.filter(f => f !== res);
+        if (fr) { fr.remove(); fr = null }   // 下次点再试（比如刚点了「允许」、或者服务刚起来）
+        rej(new Error(say('连不上这台 Mac 上的录屏服务：浏览器问「访问本地网络」时要点允许；不是在自己的 Mac 上就用不了录屏', 'Cannot reach the recorder on this Mac: allow "local network access" when the browser asks; recording only works on your own Mac')));
+      }, 20000);
+    });
+  }
   function boot() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) return;
-    fr = document.createElement('iframe');
-    fr.style.display = 'none'; fr.src = SRV + '/relay.html';
-    document.body.appendChild(fr);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) return;   // 手机上没有录屏，不显示按钮
+    mount();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   // 语言切换后更新按钮文字
