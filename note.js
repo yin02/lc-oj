@@ -86,7 +86,7 @@ async function nbSync() {
       try {
         const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 8000);
         r = await fetch(b + 'api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cards, days: {} }), signal: ac.signal, cache: 'no-store' });
-        clearTimeout(tm); if (r.ok && !r.headers.get('x-railway-fallback')) break;
+        clearTimeout(tm); if (r.status === 401 || (r.ok && !r.headers.get('x-railway-fallback'))) break;   // 没登录不要退到 Mac 兜底（那边是站长的进度）
       } catch (e) { r = null }
     }
     if (!r || !r.ok) throw new Error('sync');

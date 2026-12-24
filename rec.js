@@ -1,6 +1,7 @@
 // 刷题站「⏺ 录屏」：录整个屏幕（+ 麦克风），边录边存到 Mac 上的录屏服务（127.0.0.1:8868），
 // 结束后由服务转成 mp4 并传进 Notion「近期自己刷题的录屏」页。
 // 电脑浏览器上显示按钮（手机不显示）；第一次点时才连本机服务，连不上会提示。
+// 多人版里普通账号（不是管理员）不传 Notion：录完直接下载到自己电脑（LOCAL 模式）。
 (function () {
   const SRV = 'http://127.0.0.1:8868';
   const zh = () => (typeof LANG === 'undefined' || LANG !== 'en');
@@ -16,6 +17,7 @@
     localStorage.setItem('oj.rec.recent', JSON.stringify(r));
     label();
   }
+  let LOCAL = false, parts = [];
   let rec = null, streams = [], id = null, seq = -1, t0 = 0, tick = null, probs = [], probT = null, ac = null;
 
   function send(op, extra) {
@@ -44,6 +46,7 @@
     btn.style.cssText = 'height:28px;font-size:12px';
     at.parentNode.insertBefore(btn, at);
     btn.onclick = () => (rec ? stop() : start());
+    if (LOCAL) { label(); return }
     dbtn = document.createElement('button');
     dbtn.className = 'btn'; dbtn.id = 'recdst'; dbtn.textContent = '▾';
     dbtn.style.cssText = 'height:28px;font-size:12px;padding:0 7px;margin-left:-4px';
@@ -58,11 +61,12 @@
     if (rec) {
       btn.textContent = '⏹ ' + say('停止', 'Stop') + ' ' + fmt((Date.now() - t0) / 1000);
       btn.style.background = '#e5484d'; btn.style.color = '#fff'; btn.style.borderColor = '#e5484d';
-      btn.title = say('点一下结束录屏，录好的视频会自动传到 Notion', 'Stop recording; the video goes to Notion automatically');
+      btn.title = LOCAL ? say('点一下结束录屏，视频会下载到这台电脑', 'Stop recording; the video downloads to this computer') : say('点一下结束录屏，录好的视频会自动传到 Notion', 'Stop recording; the video goes to Notion automatically');
     } else {
       btn.textContent = extra || ('⏺ ' + say('录屏', 'Record'));
       btn.style.background = btn.style.color = btn.style.borderColor = '';
-      btn.title = say('录整个屏幕（含麦克风），结束后自动传到 Notion「' + getDest().title + '」', 'Record the whole screen (with mic); uploaded to Notion page "' + getDest().title + '" when you stop');
+      btn.title = LOCAL ? say('录整个屏幕（含麦克风），结束后视频直接下载到这台电脑', 'Record the whole screen (with mic); the video downloads to this computer when you stop')
+        : say('录整个屏幕（含麦克风），结束后自动传到 Notion「' + getDest().title + '」', 'Record the whole screen (with mic); uploaded to Notion page "' + getDest().title + '" when you stop');
     }
   }
   function curTitle() {
@@ -79,7 +83,7 @@
         monitorTypeSurfaces: 'include', selfBrowserSurface: 'include', surfaceSwitching: 'include'
       });
     } catch (e) { tip(say('没有开始录屏（没选屏幕或没给权限）', 'Recording not started')); return }
-    try { await connect() }
+    if (!LOCAL) try { await connect() }
     catch (e) { scr.getTracks().forEach(t => t.stop()); tip(e.message); return }
     let mic = null;
     try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }) } catch (_) {}
@@ -95,11 +99,12 @@
     id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); seq = -1; probs = []; t0 = Date.now();
     noteProb();
     const dest = getDest();
-    try { await send('start', { id, meta: { started: t0, problems: probs, page: dest.id, page_title: dest.title } }) }
+    parts = [];
+    if (!LOCAL) try { await send('start', { id, meta: { started: t0, problems: probs, page: dest.id, page_title: dest.title } }) }
     catch (e) { streams.forEach(s => s.getTracks().forEach(t => t.stop())); tip(say('连不上录屏服务：', 'Recorder service unreachable: ') + e.message); return }
     rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: 2000000, audioBitsPerSecond: 96000 });
     const myId = id;
-    rec.ondataavailable = ev => { if (ev.data && ev.data.size) { seq += 1; send('chunk', { id: myId, seq, blob: ev.data }).catch(e => tip(say('录屏片段没存上：', 'Chunk not saved: ') + e.message)) } };
+    rec.ondataavailable = ev => { if (LOCAL) { if (ev.data && ev.data.size) parts.push(ev.data); return } if (ev.data && ev.data.size) { seq += 1; send('chunk', { id: myId, seq, blob: ev.data }).catch(e => tip(say('录屏片段没存上：', 'Chunk not saved: ') + e.message)) } };
     rec.onstop = () => finish(myId);
     scr.getVideoTracks()[0].addEventListener('ended', () => { if (rec && rec.state !== 'inactive') rec.stop() });
     rec.start(5000);
@@ -107,6 +112,7 @@
     probT = setInterval(noteProb, 2000);
     label();
     tip(say('开始录屏了，再点一下按钮结束', 'Recording — click again to stop'));
+    if (LOCAL) window.addEventListener('beforeunload', warnUnload);
   }
   function stop() { if (rec && rec.state !== 'inactive') rec.stop() }
   async function finish(myId) {
@@ -115,6 +121,7 @@
     streams.forEach(s => s.getTracks().forEach(t => t.stop())); streams = [];
     if (ac) { try { ac.close() } catch (_) {} ac = null }
     rec = null;
+    if (LOCAL) { window.removeEventListener('beforeunload', warnUnload); return download(secs) }
     label('⏳ ' + say('传 Notion 中', 'Uploading'));
     try {
       // 最后一块 dataavailable 在 stop 之前已经发出；iframe 里按顺序处理，finish 一定排在它后面
@@ -122,6 +129,18 @@
       tip(say('录屏结束（' + fmt(secs) + '），正在转码并传到 Notion…', 'Stopped (' + fmt(secs) + '), uploading to Notion…'));
       watch(myId);
     } catch (e) { label(); tip(say('结束时出错：', 'Error: ') + e.message) }
+  }
+  function warnUnload(e) { if (rec) { e.preventDefault(); e.returnValue = '' } }
+  function download(secs) {
+    const blob = new Blob(parts, { type: 'video/webm' }); parts = [];
+    const d = new Date(t0), pad = n => String(n).padStart(2, '0');
+    const when = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + pad(d.getMinutes());
+    const name = ((probs[0] || say('刷题录屏', 'practice')) + (probs.length > 1 ? say(' 等' + probs.length + '题', ' +' + (probs.length - 1)) : '') + ' · ' + when).replace(/[\\/:*?"<>|]/g, ' ') + '.webm';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    label('✓ ' + say('已下载', 'Downloaded')); setTimeout(() => { if (!rec) label() }, 6000);
+    tip(say('录屏结束（' + fmt(secs) + '），已下载：', 'Stopped (' + fmt(secs) + '), downloaded: ') + name);
   }
   function watch(myId) {
     let n = 0;
@@ -186,8 +205,10 @@
       } catch (e) { msg('✕ ' + e.message) }
     };
   }
-  function boot() {
+  async function boot() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) return;   // 手机上没有录屏，不显示按钮
+    let me = null; try { me = window.ME_READY ? await window.ME_READY : null } catch (_) {}
+    LOCAL = !!(me && !me.noauth && me.role !== 'admin' && !me.owner);   // 站长本人和管理员传 Notion，其他账号下载
     mount();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
