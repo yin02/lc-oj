@@ -218,7 +218,7 @@ small.fub { color: #7c3aed }
 <body>
 <div class="top">
   <a class="logo" href="#/"><b>LC</b>刷题</a>
-  <nav><a href="#/" class="on">题库</a><a href="flip.html">翻页卡</a><a href="./" id="navrev">复习卡</a><a href="notebook.html">📒 复习本</a></nav>
+  <nav><a href="#/" class="on">题库</a><a href="flip.html">翻页卡</a><a href="./" id="navrev">复习卡</a><a href="notebook.html">📒 复习本</a><a href="mock.html" id="navmock">👥 一起 mock</a></nav>
   <span class="sp"></span>
   <span id="sync"></span>
   <span id="io" style="display:none;gap:6px"><button class="btn" id="expP" style="height:28px;font-size:12px">导出进度</button><label class="btn" style="height:28px;font-size:12px;line-height:26px">导入进度<input type="file" id="impP" accept=".json" hidden></label></span>
@@ -305,6 +305,7 @@ const DECKS = { google: '谷歌近期面经', labuladong: 'labuladong', lingcha:
 const LS = 'oj.v1';
 // GitHub Pages 是纯静态：没有 api/sync，进度只存在这台设备的浏览器里，用导出/导入搬
 const STATIC = /\.github\.io$/.test(location.hostname);
+if (STATIC) document.addEventListener('DOMContentLoaded', () => { const m = document.getElementById('navmock'); if (m) m.remove() });   // 纯静态没有实时服务
 const cnURL = u => String(u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\/problems\//, 'https://leetcode.cn/problems/');   // 力扣一律跳中文版
 const REV = STATIC ? 'review.html' : './';   // 复习卡：Railway 上是站点首页，Pages 上叫 review.html
 let LINKS = { rev2oj: {}, oj2rev: {}, flip: {} };

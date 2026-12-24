@@ -208,7 +208,7 @@
   async function boot() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) return;   // 手机上没有录屏，不显示按钮
     let me = null; try { me = window.ME_READY ? await window.ME_READY : null } catch (_) {}
-    LOCAL = !!(me && !me.noauth && me.role !== 'admin' && !me.owner);   // 站长本人和管理员传 Notion，其他账号下载
+    LOCAL = !!window.REC_LOCAL || !!(me && !me.noauth && me.role !== 'admin' && !me.owner);   // mock 页面一律下载到本机   // 站长本人和管理员传 Notion，其他账号下载
     mount();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
