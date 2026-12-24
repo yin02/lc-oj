@@ -21,6 +21,7 @@
 <script src="oj-i18n.js"></script>
 <script src="pyhl.js"></script>
 <script src="note.js"></script>
+<script src="rec.js" defer></script>
 <style>
 :root {
   --bg: #f7f8fa; --panel: #fff; --line: #e6e8eb; --ink: #262626; --sub: #6b7280; --faint: #9ca3af;
@@ -169,6 +170,9 @@ li.CodeMirror-hint-active i { color: #dbeafe }
 .verdict.ac { color: var(--green) } .verdict.wa { color: var(--red) } .verdict.pend { color: var(--sub) }
 .vsub { color: var(--sub); font-size: 12px; margin-bottom: 10px }
 .cases { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px }
+.allc { margin-top: 14px } .allc .ac { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-top: 6px }
+.allc .ach { font-size: 12px; color: var(--sub); display: flex; gap: 8px } .allc .ach .fillc { margin-left: auto; font-size: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--sub); border-radius: 6px; cursor: pointer }
+.allc .acio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px } .allc pre { margin: 2px 0 0; white-space: pre-wrap; word-break: break-all; font: 12px/1.45 ui-monospace, Menlo, monospace; max-height: 160px; overflow: auto }
 .cases button { border: 0; border-radius: 6px; padding: 3px 10px; background: #f0f1f3; font-size: 12px }
 .cases button.on { outline: 1.5px solid var(--ink) }
 .cases button.g::before { content: '● '; color: var(--green) } .cases button.r::before { content: '● '; color: var(--red) }
@@ -472,11 +476,11 @@ function ltab(t) {
     if (d.judge === 'mock') {
       h += `<h3>${L('要写的签名', 'Signature to implement')}</h3><pre class="code">${hl(d.mock.signature)}</pre>`;
       if (d.mock.provided_src) h += `<h3>${L('题目给定的接口（直接用）', 'Provided interface (use as-is)')}</h3><pre class="code">${hl(d.mock.provided_src.split('# ---- 判题用')[0].trim())}</pre>`;
-      h += `<h3>${L('判题', 'Judging')}</h3><div class="q" style="color:var(--sub)">${L(`提交会跑 ${d.mock.n_cases || '全部'} 个隐藏用例（面试写法：import 自己写）。`, `Submit runs ${d.mock.n_cases || 'all'} hidden test cases (interview style: write your own imports).`)}</div>`;
+      h += `<h3>${L('判题', 'Judging')}</h3><div class="q" style="color:var(--sub)">${L(`「运行」跑前 3 个用例，「提交」跑全部 ${d.mock.n_cases || ''} 个。每个用例的输入和预期结果都在右下「测试用例」里，提交后每个用例的输入、你的输出、预期结果也都能点开看。`, `Run uses the first 3 cases; Submit runs all ${d.mock.n_cases || ''}. Every case's input and expected output is listed under "Test cases", and after submitting you can open each case's input, your output and the expected output.`)}</div>`;
     } else {
       const nh = d.tests.filter(t => t.hidden).length;
-      h += `<h3>${L('判题', 'Judging')}</h3><div class="q" style="color:var(--sub)">${L(`「运行」跑上面的示例，「提交」跑示例${nh ? ` + ${nh} 条边界用例（空输入、重复、极端值这类）` : ''}。力扣环境同款：typing / collections / heapq / bisect / math / sortedcontainers 已经预先 import，ListNode、TreeNode 已定义。${d.tests[0].any ? '本题答案顺序不限。' : ''}${d.tests[0].random ? '本题是随机题，只检查能跑通、返回格式对。' : ''}${d.tests[0].checker ? '本题答案不唯一，任何合法答案都算对。' : ''}`,
-        `"Run" checks the example above; "Submit" runs the example${nh ? ` plus ${nh} edge cases (empty input, duplicates, extremes, …)` : ''}. Same environment as LeetCode: typing / collections / heapq / bisect / math / sortedcontainers are pre-imported, and ListNode / TreeNode are defined.${d.tests[0].any ? ' Any order of the answer is accepted.' : ''}${d.tests[0].random ? ' This is a randomized problem: only that it runs and the output shape are checked.' : ''}${d.tests[0].checker ? ' Multiple answers are valid; any correct one is accepted.' : ''}`)}</div>`;
+      h += `<h3>${L('判题', 'Judging')}</h3><div class="q" style="color:var(--sub)">${L(`「运行」跑上面的示例，「提交」跑示例${nh ? ` + ${nh} 条边界用例（空输入、重复、极端值这类）` : ''}，全部用例都列在右下「测试用例」里。力扣环境同款：typing / collections / heapq / bisect / math / sortedcontainers 已经预先 import，ListNode、TreeNode 已定义。${d.tests[0].any ? '本题答案顺序不限。' : ''}${d.tests[0].random ? '本题是随机题，只检查能跑通、返回格式对。' : ''}${d.tests[0].checker ? '本题答案不唯一，任何合法答案都算对。' : ''}`,
+        `"Run" checks the example above; "Submit" runs the example${nh ? ` plus ${nh} edge cases (empty input, duplicates, extremes, …)` : ''}; every case is listed under "Test cases". Same environment as LeetCode: typing / collections / heapq / bisect / math / sortedcontainers are pre-imported, and ListNode / TreeNode are defined.${d.tests[0].any ? ' Any order of the answer is accepted.' : ''}${d.tests[0].random ? ' This is a randomized problem: only that it runs and the output shape are checked.' : ''}${d.tests[0].checker ? ' Multiple answers are valid; any correct one is accepted.' : ''}`)}</div>`;
     }
     b.innerHTML = h;
   } else if (t === 'hint') {
@@ -489,12 +493,10 @@ function ltab(t) {
     if (H.cx) parts.push(['复杂度', H.cx]);
     b.innerHTML = parts.length ? '<div class="q" style="color:var(--sub);margin-bottom:12px">卡住了再一层层点开，先只看最上面的。</div>' + parts.map(([k, v, code]) => `<details class="hint"><summary>${k}</summary><div class="in">${code ? `<pre class="code">${esc(code)}</pre>` : esc(v)}</div></details>`).join('') : '<div class="lock">这题还没有提示卡</div>';
   } else if (t === 'sol') {
-    if (!CUR.showSol) { b.innerHTML = `<div class="lock">🔒 先自己写一会儿。<br><br><button class="btn" id="showsol">我想好了，看题解</button></div>`; $('showsol').onclick = () => { CUR.showSol = true; ltab('sol') }; return }
     b.innerHTML = `<div class="meta">${d.deck === 'lingcha' ? '灵茶山艾府题解代码（原样）' : d.deck === 'labuladong' ? 'labuladong 讲题用的参考代码' : '参考解'}<button class="mini" id="cpsol" style="border:1px solid var(--line);background:#fff;border-radius:6px">复制到编辑器</button></div><pre class="code">${hl(d.ref)}</pre>`;
     $('cpsol').onclick = () => { if (confirmLike('会覆盖你编辑器里的代码')) { ED.setValue(d.ref); toast('已复制到编辑器') } };
   } else if (t === 'note') {
     const solved = P[d.id] && P[d.id].s === 'ac';
-    if (!CUR.showSol && !solved) { b.innerHTML = `<div class="lock">🔒 笔记里有完整代码，先自己写一会儿。<br><br><button class="btn" id="shownote">我想好了，看笔记</button></div>`; $('shownote').onclick = () => { CUR.showSol = true; ltab('note') }; return }
     const md = noteMD(d), it = NB['p:' + d.id];
     b.innerHTML = `<div class="nbbar"><button class="btn" id="cpnote">📋 复制 Markdown</button>${it && !it.del ? `<span class="faint">已在复习本 · ${esc(nbNextLabel(it))}</span>` : `<button class="btn" id="addnb">＋ 记进今天的复习本</button>`}<a href="notebook.html#p:${encodeURIComponent(d.id)}">打开复习本 ›</a></div><div class="md">${mdHTML(md)}</div>`;
     $('cpnote').onclick = async () => toast(await nbCopy(md) ? '已复制，可以直接贴进你的笔记本' : '复制失败，手动选中复制吧');
@@ -519,12 +521,15 @@ function ctab(t) {
     if (d.judge === 'mock') {
       const M = d.mock, cls = M.is_class === true || M.is_class === 'True', canC = !/__decode_arg__/.test(M.provided_src || '');
       const txt = localStorage.getItem('oj.mcase.' + d.id) ?? (M.custom0 || '');
-      b.innerHTML = `<div class="q" style="color:var(--sub);margin-bottom:8px">「提交」跑全部 ${M.n_cases || ''} 个隐藏用例。「运行」：没改下面的输入时跑前 3 个隐藏用例；改过就跑你写的这组，期望答案用参考解现场算。</div>`
+      const V = M.view || [];
+      b.innerHTML = `<div class="q" style="color:var(--sub);margin-bottom:8px">「提交」跑全部 ${M.n_cases || V.length || ''} 个用例。「运行」：没改下面的输入时跑前 3 个用例；改过就跑你写的这组，期望答案用参考解现场算。</div>`
         + (canC ? `<div class="kv"><div class="k">${cls ? `自定义用例：一行一个调用，第一行先构造 ${esc(M.main)}(...)` : `自定义用例：写 ${esc(M.main)}(...) 括号里的参数，多个参数用逗号隔开`}</div><textarea class="setup" id="msetup" spellcheck="false" placeholder="${cls ? esc(M.main) + '()\nmethod(1, 2)' : '[1, 2, 3], 5'}">${esc(txt)}</textarea></div>
-          <button class="btn" id="mrst" style="height:28px;font-size:12px">恢复默认（第 1 个隐藏用例）</button>` : '<div class="q" style="color:var(--sub)">这道题的参数要经过转换，暂时不支持自定义用例。</div>');
+          <button class="btn" id="mrst" style="height:28px;font-size:12px">恢复默认（第 1 个用例）</button>` : '<div class="q" style="color:var(--sub)">这道题的参数要经过转换，暂时不支持自定义用例。</div>')
+        + allCasesHTML(V.map((c, i) => ({ n: i + 1, inp: c.in, exp: c.exp, run: i < 3 })), canC);
       if (canC) {
         $('msetup').oninput = e => { const v = e.target.value; if (v === (M.custom0 || '')) localStorage.removeItem('oj.mcase.' + d.id); else localStorage.setItem('oj.mcase.' + d.id, v) };
         $('mrst').onclick = () => { localStorage.removeItem('oj.mcase.' + d.id); ctab('case') };
+        b.querySelectorAll('[data-fill]').forEach(x => x.onclick = () => { const v = V[+x.dataset.fill].in; localStorage.setItem('oj.mcase.' + d.id, v); ctab('case'); toast('已填到上面的自定义用例，点「运行」就跑这组') });
       }
     } else {
       const T = d.tests[0], C = CUR.cases && CUR.cases.length ? CUR.cases : (CUR.cases = [T.setup || '']);
@@ -533,7 +538,9 @@ function ctab(t) {
         <div class="kv"><div class="k">输入（可以改、可以加好几组；改过或多组时，「运行」会用参考解现场算期望答案来对拍）</div><textarea class="setup" id="setup" spellcheck="false">${esc(C[CUR.ci])}</textarea></div>
         <div class="kv"><div class="k">调用</div><div class="v">${esc(T.call || 'ops = ' + JSON.stringify(T.ops))}</div></div>
         ${T.desc ? `<div class="kv"><div class="k">说明</div><div class="v">${esc(LANG === 'en' && T.desc_en || T.desc)}</div></div>` : ''}
-        <button class="btn" id="rstcase" style="height:28px;font-size:12px">恢复默认用例</button>`;
+        <button class="btn" id="rstcase" style="height:28px;font-size:12px">恢复默认用例</button>`
+        + allCasesHTML(d.tests.map((t, i) => ({ n: i + 1, inp: t.setup || ('ops = ' + JSON.stringify(t.ops)), exp: t.exp, desc: LANG === 'en' && t.desc_en || t.desc, run: i === 0 })), true);
+      b.querySelectorAll('[data-fill]').forEach(x => x.onclick = () => { const t = d.tests[+x.dataset.fill]; if (!t.setup) return; C[CUR.ci] = t.setup; casesSave(); ctab('case'); toast('已填到上面的输入框') });
       $('setup').oninput = e => { C[CUR.ci] = e.target.value; casesSave() };
       b.querySelectorAll('.ccase button[data-i]').forEach(x => x.onclick = ev => {
         if (ev.target.dataset.x != null) { C.splice(+ev.target.dataset.x, 1); if (CUR.ci >= C.length) CUR.ci = C.length - 1 } else CUR.ci = +x.dataset.i;
@@ -553,6 +560,12 @@ function ctab(t) {
 $('ctabs').querySelectorAll('button').forEach(b => b.onclick = () => ctab(b.dataset.t));
 
 // 自定义用例存在本机（不同步）：只有和默认那一组不一样时才存
+function allCasesHTML(list, canFill) {
+  if (!list.length) return '';
+  return `<div class="kv allc"><div class="k">全部用例（${list.length} 个，提交时都会跑；标 ▶ 的是「运行」会跑的）</div>`
+    + list.map((c, i) => `<div class="ac"><div class="ach">${c.run ? '▶ ' : ''}用例 ${c.n}${c.desc ? ` · <span class="faint">${esc(c.desc)}</span>` : ''}${canFill ? `<button class="mini fillc" data-fill="${i}">填到上面</button>` : ''}</div><div class="acio"><div><span class="faint">输入</span><pre>${esc(c.inp || '')}</pre></div><div><span class="faint">预期</span><pre>${esc(c.exp ?? '')}</pre></div></div></div>`).join('')
+    + '</div>';
+}
 function casesSave() {
   const def = CUR.tests[0].setup || '', C = CUR.cases, k = 'oj.cases.' + CUR.id;
   if (!C || (C.length === 1 && C[0] === def)) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(C));
@@ -578,16 +591,13 @@ function resultHTML(R) {
     + (r.stdout ? `<div class="kv"><div class="k">标准输出（print）</div><div class="v">${esc(r.stdout)}</div></div>` : '');
   // 默认选第一个错的用例
   if (R.sel == null) { const k = r.results.findIndex(x => !x.ok); R.sel = k < 0 ? 0 : k }
-  // 提交时用例多（谷歌题 60 个）：像力扣一样只给第一个没过的；全过就只给总结
-  if (R.kind === 'submit' && r.results.length > 5) {
-    const k = r.results.findIndex(x => !x.ok);
-    if (k < 0) return h + '<div class="kv"><div class="v good">全部隐藏用例都过了。</div></div>';
-    R.sel = k; h += `<div class="vsub">第 ${k + 1} 个用例没过：</div>`;
-  } else if (r.results.length > 1) h += '<div class="cases">' + r.results.map((x, i) => `<button data-i="${i}" class="${x.ok ? 'g' : 'r'} ${i === R.sel ? 'on' : ''}">用例 ${i + 1}</button>`).join('') + '</div>';
+  // 用例全部公开：提交也把每个用例列出来（谷歌题 60 个），点哪个看哪个的输入 / 输出 / 预期
+  if (r.results.length > 1) h += '<div class="cases">' + r.results.map((x, i) => `<button data-i="${i}" class="${x.ok ? 'g' : 'r'} ${i === R.sel ? 'on' : ''}">${r.results.length > 12 ? '' : '用例 '}${(x.i ?? i) + 1}</button>`).join('') + '</div>';
   const x = r.results[R.sel];
   if (x) {
     const T = CUR.judge === 'spec' && R.kind === 'submit' ? CUR.tests[x.i] : null;
     if (T && T.hidden && T.desc) h += `<div class="kv"><div class="k">这条边界用例测的是</div><div class="v warn">${esc(LANG === 'en' && T.desc_en || T.desc)}</div></div>`;
+    if (r.results.length > 1) h += `<div class="vsub">用例 ${(x.i ?? R.sel) + 1}${x.ok ? ' · 通过' : ' · 没过'}</div>`;
     if (x.input) h += `<div class="kv"><div class="k">输入</div><div class="v">${esc(x.input.replace(/,\s*$/, ''))}</div></div>`;
     if (x.got !== undefined && x.got !== '') h += `<div class="kv"><div class="k">输出</div><div class="v ${x.ok ? 'good' : x.order ? 'warn' : 'bad'}">${esc(x.got)}</div></div>`;
     if (x.exp) h += `<div class="kv"><div class="k">预期结果</div><div class="v">${esc(x.exp)}</div></div>`;
