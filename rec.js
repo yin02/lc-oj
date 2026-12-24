@@ -6,7 +6,16 @@
   const zh = () => (typeof LANG === 'undefined' || LANG !== 'en');
   const say = (a, b) => (zh() ? a : b);
   const tip = t => { try { toast(t) } catch (_) {} };
-  let fr = null, ready = false, waiters = [], btn = null, readyQ = [];
+  let fr = null, ready = false, waiters = [], btn = null, readyQ = [], dbtn = null, panel = null;
+  const DEF = { id: '44060382-c37f-8073-b692-d621b3ef5e90', title: '近期自己刷题的录屏' };
+  const getDest = () => { try { return JSON.parse(localStorage.getItem('oj.rec.dest')) || DEF } catch (_) { return DEF } };
+  const getRecent = () => { try { return JSON.parse(localStorage.getItem('oj.rec.recent')) || [] } catch (_) { return [] } };
+  function setDest(p) {
+    localStorage.setItem('oj.rec.dest', JSON.stringify(p));
+    const r = [p, DEF, ...getRecent()].filter((x, i, a) => a.findIndex(y => y.id === x.id) === i).slice(0, 6);
+    localStorage.setItem('oj.rec.recent', JSON.stringify(r));
+    label();
+  }
   let rec = null, streams = [], id = null, seq = -1, t0 = 0, tick = null, probs = [], probT = null, ac = null;
 
   function send(op, extra) {
@@ -35,6 +44,12 @@
     btn.style.cssText = 'height:28px;font-size:12px';
     at.parentNode.insertBefore(btn, at);
     btn.onclick = () => (rec ? stop() : start());
+    dbtn = document.createElement('button');
+    dbtn.className = 'btn'; dbtn.id = 'recdst'; dbtn.textContent = '▾';
+    dbtn.style.cssText = 'height:28px;font-size:12px;padding:0 7px;margin-left:-4px';
+    dbtn.title = say('选录屏传到哪个 Notion 页', 'Choose the Notion page for recordings');
+    at.parentNode.insertBefore(dbtn, at);
+    dbtn.onclick = e => { e.stopPropagation(); panel ? closePanel() : openPanel() };
     label();
   }
   function fmt(s) { s = Math.floor(s); return (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0') }
@@ -47,7 +62,7 @@
     } else {
       btn.textContent = extra || ('⏺ ' + say('录屏', 'Record'));
       btn.style.background = btn.style.color = btn.style.borderColor = '';
-      btn.title = say('录整个屏幕（含麦克风），结束后自动传到 Notion「近期自己刷题的录屏」', 'Record the whole screen (with mic); uploaded to Notion when you stop');
+      btn.title = say('录整个屏幕（含麦克风），结束后自动传到 Notion「' + getDest().title + '」', 'Record the whole screen (with mic); uploaded to Notion page "' + getDest().title + '" when you stop');
     }
   }
   function curTitle() {
@@ -79,7 +94,8 @@
     const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
     id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); seq = -1; probs = []; t0 = Date.now();
     noteProb();
-    try { await send('start', { id, meta: { started: t0, problems: probs } }) }
+    const dest = getDest();
+    try { await send('start', { id, meta: { started: t0, problems: probs, page: dest.id, page_title: dest.title } }) }
     catch (e) { streams.forEach(s => s.getTracks().forEach(t => t.stop())); tip(say('连不上录屏服务：', 'Recorder service unreachable: ') + e.message); return }
     rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: 2000000, audioBitsPerSecond: 96000 });
     const myId = id;
@@ -141,6 +157,34 @@
         rej(new Error(say('连不上这台 Mac 上的录屏服务：浏览器问「访问本地网络」时要点允许；不是在自己的 Mac 上就用不了录屏', 'Cannot reach the recorder on this Mac: allow "local network access" when the browser asks; recording only works on your own Mac')));
       }, 20000);
     });
+  }
+  // 选目标页的小面板（不用弹窗）：当前目标 + 最近用过的页 + 贴一个 Notion 链接
+  function closePanel() { if (panel) { panel.remove(); panel = null; document.removeEventListener('click', outside, true) } }
+  function outside(e) { if (panel && !panel.contains(e.target) && e.target !== dbtn) closePanel() }
+  function openPanel() {
+    const cur = getDest(), list = [cur, DEF, ...getRecent()].filter((x, i, a) => a.findIndex(y => y.id === x.id) === i);
+    const r = dbtn.getBoundingClientRect();
+    panel = document.createElement('div'); panel.id = 'recpanel';
+    panel.style.cssText = `position:fixed;top:${r.bottom + 6}px;right:${Math.max(8, innerWidth - r.right)}px;z-index:60;width:340px;background:var(--panel,#fff);color:var(--text,#222);border:1px solid var(--line,#ddd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px;font-size:13px`;
+    const esc2 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    panel.innerHTML = `<div style="font-weight:600;margin-bottom:8px">${say('录屏传到哪个 Notion 页', 'Upload recordings to')}</div>`
+      + list.map(p => `<label style="display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer"><input type="radio" name="recdest" value="${esc2(p.id)}" ${p.id === cur.id ? 'checked' : ''}><span>${esc2(p.title)}</span>${p.id === DEF.id ? `<small style="color:var(--faint,#999)">${say('默认', 'default')}</small>` : ''}</label>`).join('')
+      + `<div style="margin-top:10px;color:var(--sub,#666)">${say('或者贴一个 Notion 页面链接：', 'Or paste a Notion page link:')}</div>
+         <div style="display:flex;gap:6px;margin-top:6px"><input id="recurl" placeholder="https://www.notion.so/…" style="flex:1;min-width:0;height:28px;border:1px solid var(--line,#ddd);border-radius:6px;padding:0 8px;background:transparent;color:inherit"><button class="btn" id="recok" style="height:28px;font-size:12px">${say('用这页', 'Use')}</button></div>
+         <div id="recmsg" style="margin-top:6px;font-size:12px;color:var(--sub,#666)">${say('每次录屏会在这一页下面建一个「题目 · 日期」折叠列表，视频放在里面。', 'Each recording becomes a "problem · date" toggle on this page.')}</div>`;
+    document.body.appendChild(panel);
+    setTimeout(() => document.addEventListener('click', outside, true));
+    panel.querySelectorAll('input[name=recdest]').forEach(x => x.onchange = () => { const p = list.find(y => y.id === x.value); if (p) { setDest(p); tip(say('录屏会传到：', 'Recordings go to: ') + p.title) } });
+    const msg = t => { const m = panel && panel.querySelector('#recmsg'); if (m) m.textContent = t };
+    panel.querySelector('#recok').onclick = async () => {
+      const u = panel.querySelector('#recurl').value.trim(); if (!u) return;
+      msg(say('正在查这一页…', 'Looking up the page…'));
+      try {
+        await connect();
+        const p = await send('resolve', { u });
+        setDest({ id: p.id, title: p.title }); tip(say('录屏会传到：', 'Recordings go to: ') + p.title); closePanel(); openPanel();
+      } catch (e) { msg('✕ ' + e.message) }
+    };
   }
   function boot() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) return;   // 手机上没有录屏，不显示按钮
