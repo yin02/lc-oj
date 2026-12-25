@@ -7,7 +7,8 @@
   const zh = () => (typeof LANG === 'undefined' || LANG !== 'en');
   const say = (a, b) => (zh() ? a : b);
   const tip = t => { try { toast(t) } catch (_) {} };
-  let fr = null, ready = false, waiters = [], btn = null, readyQ = [], dbtn = null, panel = null;
+  let fr = null, ready = false, waiters = [], btn = null, readyQ = [], dbtn = null, panel = null, vlink = null;
+  const pageURL = id => 'https://www.notion.so/' + String(id).replace(/-/g, '');
   const DEF = { id: '44060382-c37f-8073-b692-d621b3ef5e90', title: '近期自己刷题的录屏' };
   const getDest = () => { try { return JSON.parse(localStorage.getItem('oj.rec.dest')) || DEF } catch (_) { return DEF } };
   const getRecent = () => { try { return JSON.parse(localStorage.getItem('oj.rec.recent')) || [] } catch (_) { return [] } };
@@ -53,10 +54,18 @@
     dbtn.title = say('选录屏传到哪个 Notion 页', 'Choose the Notion page for recordings');
     at.parentNode.insertBefore(dbtn, at);
     dbtn.onclick = e => { e.stopPropagation(); panel ? closePanel() : openPanel() };
+    // 「📹 我的录屏」：直接打开录屏要传去的那个 Notion 页（只对传 Notion 的账号显示；公开的 GitHub Pages 版不显示，免得把私人页地址挂到公网上）
+    if (!/github\.io$/.test(location.hostname)) {
+      vlink = document.createElement('a');
+      vlink.className = 'btn'; vlink.id = 'recvids'; vlink.target = '_blank'; vlink.rel = 'noopener';
+      vlink.style.cssText = 'height:28px;font-size:12px;display:inline-flex;align-items:center;text-decoration:none';
+      at.parentNode.insertBefore(vlink, at);
+    }
     label();
   }
   function fmt(s) { s = Math.floor(s); return (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0') }
   function label(extra) {
+    if (vlink) { const d = getDest(); vlink.href = pageURL(d.id); vlink.textContent = '📹 ' + say('我的录屏', 'My recordings'); vlink.title = say('打开 Notion「' + d.title + '」看录好的视频（要登录你的 Notion）', 'Open Notion page "' + d.title + '" (needs your Notion login)') }
     if (!btn) return;
     if (rec) {
       btn.textContent = '⏹ ' + say('停止', 'Stop') + ' ' + fmt((Date.now() - t0) / 1000);
