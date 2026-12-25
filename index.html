@@ -104,6 +104,8 @@ body.inprob #prob { display: grid } body.inprob #list { display: none }
 .tabs button { border: 0; background: none; padding: 8px 10px; color: var(--sub); border-bottom: 2px solid transparent; margin-bottom: -1px }
 .tabs button.on { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600 }
 .tabs .sp { flex: 1 }
+.savest { font-size: 12px; color: var(--sub); margin-left: 6px; white-space: nowrap }
+.savest.ok { color: #2e9d57 } .savest.warn { color: #d97706 }
 .tabs .mini { font-size: 12px; color: var(--sub); border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 2px 8px; margin-left: 4px }
 .body { overflow: auto; padding: 16px 20px 40px; flex: 1; min-height: 0 }
 .body h1 { font-size: 20px; margin: 0 0 6px }
@@ -196,6 +198,9 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
 small.fub { color: #7c3aed }
 .bar2 .tip { font-size: 12px; color: var(--faint) }
 #env { font-size: 12px; color: var(--faint) }
+/* 编辑器工具栏：按钮不拆字，放不下就整颗换到第二行 */
+.pane.ed .tabs { flex-wrap: wrap; row-gap: 4px; padding-top: 4px; padding-bottom: 4px }
+.pane.ed .tabs .mini, #env { white-space: nowrap }
 .toast { position: fixed; left: 50%; top: 60px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none }
 .toast.on { opacity: .92 }
 @media (max-width: 860px) {
@@ -233,6 +238,7 @@ small.fub { color: #7c3aed }
   <tr><td><kbd>⌘</kbd> <kbd>'</kbd></td><td>运行（示例 / 你的用例）</td></tr>
   <tr><td><kbd>⌘</kbd> <kbd>Enter</kbd></td><td>提交</td></tr>
   <tr><td><kbd>Tab</kbd> / <kbd>Enter</kbd></td><td>补全弹出时选中</td></tr>
+  <tr><td><kbd>⌘</kbd> <kbd>S</kbd></td><td>保存（存本机并马上同步到服务器；平时也会自动保存）</td></tr>
   <tr><td><kbd>Ctrl</kbd> <kbd>Space</kbd></td><td>手动弹出补全</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>关掉补全 / 退出全屏 / 关这个面板</td></tr>
   <tr><td><kbd>⌘</kbd> <kbd>/</kbd></td><td>注释 / 取消注释</td></tr>
@@ -273,6 +279,7 @@ small.fub { color: #7c3aed }
         <span class="lang">Python3</span>
         <span class="sp"></span>
         <span id="env">判题环境：未加载</span>
+        <button class="mini" id="savebtn" title="保存（⌘S）：存进这台浏览器，并马上同步到服务器">💾 保存</button><span id="savest" class="savest"></span>
         <button class="mini" id="timer" title="计时：点一下开始 / 暂停">⏱ 计时</button><button class="mini" id="tmreset" title="计时清零" style="display:none">⟲</button>
         <button class="mini" id="fav" title="收藏这题">☆ 收藏</button>
         <button class="mini" id="fsm" title="编辑器字号调小（⌘-）">A−</button><button class="mini" id="fsp" title="编辑器字号调大（⌘=）">A+</button>
@@ -317,7 +324,9 @@ function xlinks(id, deck) {   // 同一道题在翻页卡 / 复习卡里的深�
 }
 // 进度：P[id] = { s: 'ac' | 'try', last, code, subs: [{t, ok, pass, total, ms, v}] }
 let P = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {} } catch (e) { return {} } })();
-const save = () => { localStorage.setItem(LS, JSON.stringify(P)); pushSoon() };
+// 保存状态：LOCAL_AT 最近一次存进浏览器；DIRTY_AT 本机有、服务器还没有的改动（0 = 都同步了）
+let LOCAL_AT = 0, DIRTY_AT = 0, LAST_CHANGE = 0, SYNCED_AT = 0, SYNC_ERR = false, EDITING = false;
+const save = () => { localStorage.setItem(LS, JSON.stringify(P)); LOCAL_AT = LAST_CHANGE = Date.now(); if (!DIRTY_AT) DIRTY_AT = LOCAL_AT; pushSoon(); savePaint() };
 let IDX = [], BYID = {}, CUR = null, ED = null;
 const VIEW = { deck: localStorage.getItem('oj.deck') || 'all', q: '', grp: '', st: '', tag: '', lv: '', fu: '', limit: 200 };
 const ORIG = () => IDX.filter(e => !e.p);   // 原题（不含追问题）
@@ -425,7 +434,7 @@ async function openProb(id) {
   document.title = (LANG === 'en' && d.en ? d.en.title : d.title) + ' · 刷题';
   initEditor();
   const saved = P[id] && P[id].code;
-  ED.setValue(saved || starterOf(d)); ED.clearHistory();
+  LOADING_CODE = true; ED.setValue(saved || starterOf(d)); ED.clearHistory(); LOADING_CODE = false;
   ltab('desc'); ctab('case'); worker();
 }
 function initEditor() {
@@ -433,12 +442,50 @@ function initEditor() {
   ED = CodeMirror.fromTextArea($('code'), Object.assign(PyRun.editorOpts(), {
     extraKeys: PyRun.editorKeys({
       "Cmd-'": () => doRun(), "Ctrl-'": () => doRun(), 'Cmd-Enter': () => doSubmit(), 'Ctrl-Enter': () => doSubmit(),
+      'Cmd-S': () => saveNow(), 'Ctrl-S': () => saveNow(),
     }),
   }));
   PyRun.attach(ED);
   ED.setOption('theme', document.body.classList.contains('dark') ? 'material-darker' : 'default');
-  let t = null;
-  ED.on('change', () => { clearTimeout(t); t = setTimeout(() => { if (!CUR) return; const v = ED.getValue(); if (v !== starterOf(CUR) || (P[CUR.id] && P[CUR.id].code)) { const p = P[CUR.id] = P[CUR.id] || {}; p.code = v; p.last = Date.now(); save() } }, 600) });
+  ED.on('change', () => {
+    if (LOADING_CODE) return;   // 打开题目时填代码，不算改动（重置 / 载入题解这些照样保存）
+    EDITING = true; savePaint();
+    clearTimeout(EDT); EDT = setTimeout(flushCode, 600);
+  });
+}
+let EDT = null, LOADING_CODE = false;
+function flushCode() {   // 把编辑器里的代码存进进度（停手 0.6 秒自动调；⌘S / 离开页面时立刻调）
+  clearTimeout(EDT); EDT = null;
+  const was = EDITING; EDITING = false;
+  if (!CUR || !ED) { savePaint(); return }
+  const v = ED.getValue(), p0 = P[CUR.id];
+  if ((p0 && p0.code === v) || (!was && !(p0 && p0.code) )) { savePaint(); return }
+  if (v !== starterOf(CUR) || (p0 && p0.code)) { const p = P[CUR.id] = P[CUR.id] || {}; p.code = v; p.last = Date.now(); save() }
+  else savePaint();
+}
+function saveNow() {   // 💾 保存 / ⌘S：立刻存本机，并马上同步
+  flushCode();
+  if (STATIC) { toast(LANG === 'en' ? 'Saved in this browser' : '已存进这台浏览器'); return }
+  if (!DIRTY_AT) DIRTY_AT = LAST_CHANGE = Date.now();   // 没改动也同步一次，确认服务器上是最新的
+  clearTimeout(pushT); (async () => { if (syncP) await syncP; await sync() })().then(() => toast(SYNC_ERR ? (LANG === 'en' ? 'Saved locally; server not reachable, will retry' : '已存本机；服务器没连上，会自动重试') : (LANG === 'en' ? 'Saved' : '已保存')));
+}
+function agoText(ms) {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000)), en = LANG === 'en';
+  if (s < 5) return en ? 'just now' : '刚刚';
+  if (s < 60) return en ? s + 's ago' : s + ' 秒前';
+  const m = Math.floor(s / 60);
+  if (m < 60) return en ? m + ' min ago' : m + ' 分钟前';
+  return new Date(ms).toTimeString().slice(0, 5);
+}
+function savePaint() {
+  const el = $('savest'); if (!el) return;
+  const en = LANG === 'en'; let t = '', c = '', tip = '';
+  if (EDITING) t = en ? '● editing…' : '● 编辑中…';
+  else if (STATIC) { if (LOCAL_AT) { t = (en ? '✓ saved here · ' : '✓ 已存本机 · ') + agoText(LOCAL_AT); c = 'ok' } tip = en ? 'Pages version: progress lives in this browser only' : '公开版：进度只存在这台浏览器里' }
+  else if (DIRTY_AT && SYNC_ERR) { t = en ? 'saved locally · server offline' : '已存本机 · 服务器没连上'; c = 'warn'; tip = en ? 'Will retry every 15 seconds' : '每 15 秒自动重试' }
+  else if (DIRTY_AT) t = en ? 'saved locally · syncing soon' : '已存本机 · 等同步';
+  else if (SYNCED_AT) { t = (en ? '✓ saved · ' : '✓ 已保存 · ') + agoText(SYNCED_AT); c = 'ok'; tip = (en ? 'Synced to the server at ' : '已同步到服务器 ') + new Date(SYNCED_AT).toTimeString().slice(0, 8) }
+  el.textContent = t; el.className = 'savest ' + c; el.title = tip;
 }
 
 /* ----- 左边：描述 / 提示 / 题解 / 提交记录 ----- */
@@ -664,10 +711,11 @@ function tmPaint() {
   $('timer').classList.toggle('on', run); $('timer').title = run ? '点一下暂停' : t ? '点一下继续' : '点一下开始计时';
   $('tmreset').style.display = t && !run ? '' : 'none';
 }
-setInterval(() => { if (document.body.classList.contains('inprob')) tmPaint() }, 1000);
+setInterval(() => { if (document.body.classList.contains('inprob')) { tmPaint(); savePaint() } }, 1000);
 $('timer').onclick = () => { const t = TM[CUR.id] = TM[CUR.id] || { acc: 0, t0: 0 }; if (t.t0) { t.acc += Date.now() - t.t0; t.t0 = 0 } else t.t0 = Date.now(); tmSave(); tmPaint() };
 $('tmreset').onclick = () => { delete TM[CUR.id]; tmSave(); tmPaint(); toast('计时已清零') };
 $('run').onclick = doRun; $('submit').onclick = doSubmit;
+$('savebtn').onclick = () => saveNow();
 $('reset').onclick = () => { if (confirmLike('会清掉你写的代码')) { ED.setValue(starterOf(CUR)); toast('已恢复起手代码') } };
 function neighbor(dx) { const arr = filtered(); let i = arr.findIndex(e => e.id === CUR.id); if (i < 0) { i = IDX.findIndex(e => e.id === CUR.id); const n = IDX[i + dx]; return n && n.id } const n = arr[i + dx]; return n && n.id }
 $('prev').onclick = () => { const n = neighbor(-1); n ? location.hash = '#/p/' + n : toast('已经是第一题') };
@@ -676,6 +724,7 @@ $('back').onclick = () => location.hash = '#/';
 document.addEventListener('keydown', e => {
   if (!document.body.classList.contains('inprob') || !(e.metaKey || e.ctrlKey)) return;
   if (e.key === 'Enter') { e.preventDefault(); doSubmit() } else if (e.key === "'") { e.preventDefault(); doRun() }
+  else if (e.key === 's' || e.key === 'S') { e.preventDefault(); if (!(ED && ED.hasFocus())) saveNow() }
 });
 
 /* ----- 暗色 / 字号 / 全屏 / 快捷键面板 / 每日一题 ----- */
@@ -736,22 +785,46 @@ async function tfetch(url, opts, ms) {
 }
 let pushT = null, syncing = false;
 function pushSoon() { if (STATIC) return; clearTimeout(pushT); pushT = setTimeout(sync, 1500) }
-async function sync() {
-  if (STATIC) { $('sync').textContent = '进度存在这台设备的浏览器里'; return }
-  if (syncing) return pushSoon(); syncing = true;
+// 一直在打字时 1.5 秒的防抖会一直往后推：每 15 秒检查一次，有没同步的改动就同步
+// 不停打字时 0.6 秒的「停手再存」也不会触发，所以这里先把编辑器里的代码存下来
+setInterval(() => { if (EDITING) flushCode(); if (!STATIC && DIRTY_AT && !syncing) sync() }, 15000);
+// 切走标签页 / 关页面前：把手上的代码存好并同步
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (EDITING) flushCode(); if (!STATIC && DIRTY_AT) sync() } });
+addEventListener('pagehide', () => { if (EDITING) flushCode() });
+let syncP = null;
+function sync() {   // 同一时间只跑一个；正在跑时返回那一次的 promise，并排一次后续同步
+  if (STATIC) { $('sync').textContent = '进度存在这台设备的浏览器里'; return Promise.resolve() }
+  if (syncP) { pushSoon(); return syncP }
+  syncP = doSync().finally(() => { syncP = null });
+  return syncP;
+}
+async function doSync() {
+  syncing = true;
+  const startedAt = Date.now();
   try {
     const cards = {}; for (const [k, v] of Object.entries(P)) cards['oj:' + k] = v;
     const r = await tfetch('api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cards, days: {} }) }, 8000);
     if (!r.ok) throw new Error(r.status);
     const o = await r.json(); let changed = false;
+    const curId = CUR && CUR.id, curBefore = curId && P[curId] ? P[curId].code : undefined;
     for (const [k, v] of Object.entries(o.cards || {})) {
       if (!k.startsWith('oj:')) continue; const id = k.slice(3);
       if (!P[id] || (v.last || 0) > (P[id].last || 0)) { P[id] = v; changed = true }
     }
     if (changed) { localStorage.setItem(LS, JSON.stringify(P)); if (!document.body.classList.contains('inprob')) renderList(); else meLine() }
+    // 正开着的这题在别的设备上改过：编辑器里没有没存的改动时，换成服务器上的最新代码
+    if (curId && CUR && CUR.id === curId && ED && !EDITING) {
+      const nv = P[curId] && P[curId].code, ev = ED.getValue();
+      if (nv != null && nv !== ev && ev === (curBefore != null ? curBefore : starterOf(CUR))) {
+        const cur = ED.getCursor(); LOADING_CODE = true; ED.setValue(nv); LOADING_CODE = false; ED.setCursor(cur);
+        toast(LANG === 'en' ? 'Loaded your latest code from another device' : '已载入你在别的设备上写的最新代码');
+      }
+    }
     $('sync').textContent = '已同步 ' + new Date().toTimeString().slice(0, 5);
-  } catch (e) { $('sync').textContent = '本地保存（没连上同步）' }
-  finally { syncing = false }
+    SYNCED_AT = Date.now(); SYNC_ERR = false;
+    DIRTY_AT = LAST_CHANGE > startedAt ? LAST_CHANGE : 0;   // 同步途中又改了的，留到下一轮
+  } catch (e) { $('sync').textContent = '本地保存（没连上同步）'; SYNC_ERR = true }
+  finally { syncing = false; savePaint() }
 }
 
 /* ================= 路由 ================= */

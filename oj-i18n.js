@@ -64,7 +64,7 @@
     '题目切换中文 / 英文': 'Switch problems between Chinese / English', '切换暗色 / 亮色': 'Toggle dark / light', '快捷键（按 ? 也能打开）': 'Shortcuts (press ? too)',
     '搜索题号 / 题目 / 算法，比如 滑动窗口、239、二分': 'Search number / title / topic, e.g. sliding window, 239, binary search',
     '每天固定一道，所有设备同一道': 'One fixed problem per day, the same on every device', '计时：点一下开始 / 暂停': 'Timer: click to start / pause',
-    '点一下开始计时': 'Click to start the timer', '点一下暂停': 'Click to pause', '点一下继续': 'Click to resume', '计时清零': 'Reset timer', '收藏这题': 'Star this problem',
+    '💾 保存': '💾 Save', '保存（⌘S）：存进这台浏览器，并马上同步到服务器': 'Save (⌘S): store in this browser and sync to the server now', '保存（存本机并马上同步到服务器；平时也会自动保存）': 'Save (local + sync to the server now; it also autosaves)', '点一下开始计时': 'Click to start the timer', '点一下暂停': 'Click to pause', '点一下继续': 'Click to resume', '计时清零': 'Reset timer', '收藏这题': 'Star this problem',
     '编辑器字号调小（⌘-）': 'Smaller editor font (⌘-)', '编辑器字号调大（⌘=）': 'Larger editor font (⌘=)', '编辑器全屏（藏掉题目栏），Esc 退出': 'Full-screen editor (hides the problem); Esc to exit',
     '恢复起手代码': 'Restore starter code', '上一题': 'Previous problem', '下一题': 'Next problem', '回题库': 'Back to the list',
     '删掉这组': 'Delete this case', '加一组（复制当前这组，改成你想测的）': 'Add a case (copies the current one)', '已收藏': 'Starred',
