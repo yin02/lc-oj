@@ -56,16 +56,17 @@
     dbtn.onclick = e => { e.stopPropagation(); panel ? closePanel() : openPanel() };
     // 「📹 我的录屏」：直接打开录屏要传去的那个 Notion 页（只对传 Notion 的账号显示；公开的 GitHub Pages 版不显示，免得把私人页地址挂到公网上）
     if (!/github\.io$/.test(location.hostname)) {
-      vlink = document.createElement('a');
-      vlink.className = 'btn'; vlink.id = 'recvids'; vlink.target = '_blank'; vlink.rel = 'noopener';
-      vlink.style.cssText = 'height:28px;font-size:12px;display:inline-flex;align-items:center;text-decoration:none';
+      vlink = document.createElement('button');
+      vlink.className = 'btn'; vlink.id = 'recvids';
+      vlink.style.cssText = 'height:28px;font-size:12px';
       at.parentNode.insertBefore(vlink, at);
+      vlink.onclick = e => { e.stopPropagation(); vpanel ? closeV() : openV() };
     }
     label();
   }
   function fmt(s) { s = Math.floor(s); return (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0') }
   function label(extra) {
-    if (vlink) { const d = getDest(); vlink.href = pageURL(d.id); vlink.textContent = '📹 ' + say('我的录屏', 'My recordings'); vlink.title = say('打开 Notion「' + d.title + '」看录好的视频（要登录你的 Notion）', 'Open Notion page "' + d.title + '" (needs your Notion login)') }
+    if (vlink) { vlink.textContent = '📹 ' + say('我的录屏', 'My recordings'); vlink.title = say('录过的视频和谷歌面试讲解视频，点一条直接跳到 Notion 里那个视频', 'Your recordings and Google explainer videos; click one to jump to it in Notion') }
     if (!btn) return;
     if (rec) {
       btn.textContent = '⏹ ' + say('停止', 'Stop') + ' ' + fmt((Date.now() - t0) / 1000);
@@ -187,6 +188,44 @@
     });
   }
   // 选目标页的小面板（不用弹窗）：当前目标 + 最近用过的页 + 贴一个 Notion 链接
+  // ---- 「📹 我的录屏」列表：服务器上的 /api/myvideos（Mac 上的脚本每小时从 Notion 重建一次，Notion 里删掉的会自动消失） ----
+  let vpanel = null, vdata = null, vtab = 'rec', vq = '';
+  const escV = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function closeV() { if (vpanel) { vpanel.remove(); vpanel = null; document.removeEventListener('click', outsideV, true) } }
+  function outsideV(e) { if (vpanel && !vpanel.contains(e.target) && e.target !== vlink) closeV() }
+  async function openV() {
+    closePanel();
+    const r = vlink.getBoundingClientRect();
+    vpanel = document.createElement('div'); vpanel.id = 'recvpanel';
+    vpanel.style.cssText = `position:fixed;top:${r.bottom + 6}px;right:${Math.max(8, innerWidth - r.right)}px;z-index:60;width:400px;max-width:calc(100vw - 16px);background:var(--panel,#fff);color:var(--text,#222);border:1px solid var(--line,#ddd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px;font-size:13px`;
+    vpanel.innerHTML = `<div style="color:var(--sub,#666)">${say('加载中…', 'Loading…')}</div>`;
+    document.body.appendChild(vpanel);
+    setTimeout(() => document.addEventListener('click', outsideV, true));
+    if (!vdata) { try { const x = await fetch('api/myvideos', { cache: 'no-store' }); vdata = x.ok ? await x.json() : { groups: [], err: x.status } } catch (e) { vdata = { groups: [], err: 'net' } } }
+    if (!openV.picked) { openV.picked = 1; const gs = vdata.groups || [], rec = gs.find(x => x.k === 'rec'); if (!(rec && rec.items && rec.items.length) && gs.some(x => x.items && x.items.length)) vtab = gs.find(x => x.items && x.items.length).k }
+    if (vpanel) drawV();
+  }
+  function drawV() {
+    const gs = vdata.groups || [], g = gs.find(x => x.k === vtab) || gs[0] || { items: [] };
+    const q = vq.trim().toLowerCase(), its = (g.items || []).filter(it => !q || (it.t + ' ' + it.s).toLowerCase().includes(q));
+    const when = vdata.updated ? new Date(vdata.updated * 1000).toLocaleString() : '';
+    let last = '', list = '';
+    for (const it of its) {
+      if (g.k === 'gvid' && it.t !== last) { list += `<div style="margin:8px 0 2px;font-weight:600;font-size:12px">${escV(it.t)}</div>`; last = it.t }
+      const name = g.k === 'gvid' ? (it.s || say('视频', 'Video')) : it.t;
+      list += `<a href="${escV(it.u)}" target="_blank" rel="noopener" style="display:block;padding:5px 8px;border-radius:6px;color:inherit;text-decoration:none" onmouseover="this.style.background='var(--hover,rgba(0,0,0,.05))'" onmouseout="this.style.background=''">▶ ${escV(name)}${g.k !== 'gvid' && it.s ? `<small style="color:var(--faint,#999)"> · ${escV(it.s)}</small>` : ''}</a>`;
+    }
+    const empty = g.k === 'rec' ? say('还没有录屏。点「⏺ 录屏」录一段，传完一两分钟后这里会出现。', 'No recordings yet. Hit "⏺ Record"; it shows up here a minute or two after upload.') : say('没有视频', 'No videos');
+    vpanel.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1">📹 ${say('我的录屏 · 讲解视频', 'Recordings · explainers')}</b><a href="${pageURL(getDest().id)}" target="_blank" rel="noopener" style="font-size:12px">${say('打开录屏页 ↗', 'Open page ↗')}</a></div>`
+      + `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${gs.map(x => `<button class="btn" data-vt="${x.k}" style="height:26px;font-size:12px;${x.k === g.k ? 'background:var(--accent,#2f6fed);color:#fff;border-color:var(--accent,#2f6fed)' : ''}">${escV(say(x.zh, x.en))} ${(x.items || []).length}</button>`).join('')}</div>`
+      + `<input id="recvq" value="${escV(vq)}" placeholder="${say('搜题目 / follow-up…', 'Search…')}" style="width:100%;box-sizing:border-box;height:28px;border:1px solid var(--line,#ddd);border-radius:6px;padding:0 8px;background:transparent;color:inherit;margin-bottom:6px">`
+      + `<div id="recvlist" style="max-height:min(60vh,520px);overflow:auto">${list || `<div style="padding:10px 4px;color:var(--sub,#666)">${q ? say('没搜到', 'Nothing found') : (vdata.err ? say('列表没拿到（', 'Could not load the list (') + escV(vdata.err) + '）' : empty)}</div>`}</div>`
+      + `<div style="margin-top:8px;font-size:11px;color:var(--faint,#999)">${say('每小时从 Notion 同步一次，刚录完的也会马上补上；在 Notion 里删掉的视频会自动从这里消失。', 'Synced from Notion hourly and right after each recording; videos deleted in Notion disappear here automatically.')}${when ? ' · ' + say('更新于 ', 'updated ') + escV(when) : ''}</div>`;
+    vpanel.querySelectorAll('[data-vt]').forEach(b => b.onclick = () => { vtab = b.dataset.vt; drawV() });
+    const inp = vpanel.querySelector('#recvq');
+    inp.oninput = () => { vq = inp.value; const pos = inp.selectionStart; drawV(); const n = vpanel.querySelector('#recvq'); n.focus(); n.setSelectionRange(pos, pos) };
+    inp.onkeydown = e => { if (e.key === 'Escape') closeV(); e.stopPropagation() };
+  }
   function closePanel() { if (panel) { panel.remove(); panel = null; document.removeEventListener('click', outside, true) } }
   function outside(e) { if (panel && !panel.contains(e.target) && e.target !== dbtn) closePanel() }
   function openPanel() {
