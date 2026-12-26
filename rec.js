@@ -19,7 +19,7 @@
     label();
   }
   let LOCAL = false, parts = [];
-  let rec = null, streams = [], id = null, seq = -1, t0 = 0, tick = null, probs = [], probT = null, ac = null;
+  let rec = null, streams = [], id = null, seq = -1, t0 = 0, tick = null, probs = [], pids = [], probT = null, ac = null;
 
   function send(op, extra) {
     return new Promise((res, rej) => {
@@ -55,7 +55,7 @@
     at.parentNode.insertBefore(dbtn, at);
     dbtn.onclick = e => { e.stopPropagation(); panel ? closePanel() : openPanel() };
     // 「📹 我的录屏」：直接打开录屏要传去的那个 Notion 页（只对传 Notion 的账号显示；公开的 GitHub Pages 版不显示，免得把私人页地址挂到公网上）
-    if (!/github\.io$/.test(location.hostname)) {
+    if (false) {   // 12-25 起录屏列表挪到做题页「提交记录」右边的「🎬 录屏」tab（只列这道题的）
       vlink = document.createElement('button');
       vlink.className = 'btn'; vlink.id = 'recvids';
       vlink.style.cssText = 'height:28px;font-size:12px';
@@ -83,7 +83,10 @@
     try { if (typeof CUR !== 'undefined' && CUR && CUR.title) return CUR.title } catch (_) {}
     return null;
   }
-  function noteProb() { const t = curTitle(); if (t && !probs.includes(t)) probs.push(t) }
+  function noteProb() {
+    const t = curTitle(); if (t && !probs.includes(t)) probs.push(t);
+    try { if (typeof CUR !== 'undefined' && CUR && CUR.id && !pids.includes(CUR.id)) pids.push(CUR.id) } catch (_) {}   // 题目编号：做题页「🎬 录屏」tab 按它找这道题的录屏
+  }
 
   async function start() {
     let scr;
@@ -106,11 +109,11 @@
       dst.stream.getAudioTracks().forEach(t => out.addTrack(t));
     }
     const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
-    id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); seq = -1; probs = []; t0 = Date.now();
+    id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); seq = -1; probs = []; pids = []; t0 = Date.now();
     noteProb();
     const dest = getDest();
     parts = [];
-    if (!LOCAL) try { await send('start', { id, meta: { started: t0, problems: probs, page: dest.id, page_title: dest.title } }) }
+    if (!LOCAL) try { await send('start', { id, meta: { started: t0, problems: probs, pids, page: dest.id, page_title: dest.title } }) }
     catch (e) { streams.forEach(s => s.getTracks().forEach(t => t.stop())); tip(say('连不上录屏服务：', 'Recorder service unreachable: ') + e.message); return }
     rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: 2000000, audioBitsPerSecond: 96000 });
     const myId = id;
@@ -135,7 +138,7 @@
     label('⏳ ' + say('传 Notion 中', 'Uploading'));
     try {
       // 最后一块 dataavailable 在 stop 之前已经发出；iframe 里按顺序处理，finish 一定排在它后面
-      await send('finish', { id: myId, meta: { seconds: secs, problems: probs } });
+      await send('finish', { id: myId, meta: { seconds: secs, problems: probs, pids } });
       tip(say('录屏结束（' + fmt(secs) + '），正在转码并传到 Notion…', 'Stopped (' + fmt(secs) + '), uploading to Notion…'));
       watch(myId);
     } catch (e) { label(); tip(say('结束时出错：', 'Error: ') + e.message) }

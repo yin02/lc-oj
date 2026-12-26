@@ -126,6 +126,9 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
 .hint[open] summary::before { transform: rotate(90deg) }
 .hint .in { padding: 0 14px 12px; white-space: pre-wrap }
 .lock { text-align: center; padding: 30px 10px; color: var(--sub) }
+.recl { display: flex; flex-direction: column; gap: 6px } .recl h4 { margin: 10px 0 2px; font-size: 13px; color: var(--sub) }
+.recl a.it { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: inherit }
+.recl a.it:hover { border-color: var(--acc, #2f6feb) } .recl .when { color: var(--sub); font-size: 12px; white-space: nowrap }
 .nbbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px }
 .nbbar .faint { color: var(--sub); font-size: 13px }
 .md h4 { margin: 4px 0 6px; font-size: 17px } .md blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--blue); background: var(--blue-bg); border-radius: 0 6px 6px 0 }
@@ -268,7 +271,7 @@ small.fub { color: #7c3aed }
 <div id="prob">
   <div class="pane left">
     <div class="tabs" id="ltabs">
-      <button data-t="desc" class="on">📄 题目描述</button><button data-t="hint">💡 提示</button><button data-t="sol">🔑 题解</button><button data-t="note">📝 笔记</button><button data-t="subs">🕘 提交记录</button>
+      <button data-t="desc" class="on">📄 题目描述</button><button data-t="hint">💡 提示</button><button data-t="sol">🔑 题解</button><button data-t="note">📝 笔记</button><button data-t="subs">🕘 提交记录</button><button data-t="recs" id="recstab" hidden>🎬 录屏</button>
     </div>
     <div class="body" id="lbody"></div>
   </div>
@@ -415,7 +418,8 @@ function setLang(l) {
   LANG = l; localStorage.setItem('oj.lang', l);
   if (window.OJI18N) OJI18N.set(l);   // 界面文字也跟着换（oj-i18n.js）
   $('lang').textContent = l === 'en' ? '中' : 'EN'; $('lang').title = l === 'en' ? '切回中文' : 'Switch to English';
-  if (CUR) { if (LT === 'desc') ltab('desc'); document.title = (l === 'en' && CUR.en ? CUR.en.title : CUR.title) + ' · 刷题' } else renderList();
+  recsTabLabel();
+  if (CUR) { if (LT === 'desc' || LT === 'recs') ltab(LT); document.title = (l === 'en' && CUR.en ? CUR.en.title : CUR.title) + ' · 刷题' } else renderList();
 }
 $('lang').onclick = () => setLang(LANG === 'en' ? 'zh' : 'en');
 setTimeout(() => setLang(LANG));
@@ -430,7 +434,7 @@ async function openProb(id) {
   try { d = await (await fetch('oj/p/' + id + '.json')).json() } catch (err) { $('lbody').innerHTML = '<div class="lock">题目加载失败：' + esc(err) + '</div>'; return }
   CUR = d; CUR.last = null; CUR.showSol = false; CUR.ci = 0;
   try { CUR.cases = JSON.parse(localStorage.getItem('oj.cases.' + id)) } catch (err) { CUR.cases = null }
-  favPaint(); tmPaint();
+  favPaint(); tmPaint(); recsTabLabel();
   document.title = (LANG === 'en' && d.en ? d.en.title : d.title) + ' · 刷题';
   initEditor();
   const saved = P[id] && P[id].code;
@@ -550,11 +554,57 @@ function ltab(t) {
     b.innerHTML = `<div class="nbbar"><button class="btn" id="cpnote">📋 复制 Markdown</button>${it && !it.del ? `<span class="faint">已在复习本 · ${esc(nbNextLabel(it))}</span>` : `<button class="btn" id="addnb">＋ 记进今天的复习本</button>`}<a href="notebook.html#p:${encodeURIComponent(d.id)}">打开复习本 ›</a></div><div class="md">${mdHTML(md)}</div>`;
     $('cpnote').onclick = async () => toast(await nbCopy(md) ? '已复制，可以直接贴进你的笔记本' : '复制失败，手动选中复制吧');
     if ($('addnb')) $('addnb').onclick = () => { nbTouchProblem(d, P[d.id] && P[d.id].s); toast('已记进今天的复习本'); ltab('note') };
+  } else if (t === 'recs') {
+    recsRender(d, b);
   } else if (t === 'subs') {
     const subs = (P[d.id] && P[d.id].subs) || [];
     b.innerHTML = subs.length ? `<table class="subs"><thead><tr><th>时间</th><th>结果</th><th>用例</th><th>耗时</th><th>做题用时</th><th></th></tr></thead><tbody>${subs.slice().reverse().map((s, i) => `<tr><td>${new Date(s.t).toLocaleString('zh-CN', { hour12: false })}</td><td class="${s.ok ? 'ok' : ''}" style="${s.ok ? '' : 'color:var(--red)'}">${esc(s.v)}</td><td>${s.pass}/${s.total}</td><td>${s.ms ?? '-'} ms</td><td>${s.tm ? fmtT(s.tm * 1000) : '-'}</td><td>${s.code ? `<a href="#" data-i="${subs.length - 1 - i}">载入代码</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="lock">还没提交过</div>';
     b.querySelectorAll('a[data-i]').forEach(a => a.onclick = ev => { ev.preventDefault(); ED.setValue(subs[+a.dataset.i].code); toast('已载入那次提交的代码') });
   }
+}
+/* 「🎬 录屏」：只列这道题的录屏（站长 / 管理员才有；数据是 Mac 上的录屏服务从 Notion 重建的列表，点一条跳到 Notion 那个视频） */
+let VIDS = null, VIDS_AT = 0;
+async function vidsLoad(force) {
+  if (/github\.io$/.test(location.hostname)) return null;
+  if (VIDS && !force && Date.now() - VIDS_AT < 60000) return VIDS;
+  try { const r = await fetch('api/myvideos', { cache: 'no-store' }); if (!r.ok) return null; VIDS = await r.json(); VIDS_AT = Date.now() } catch (_) { return VIDS }
+  return VIDS;
+}
+function vidsFor(d) {
+  const ids = [d.id, d.parent].filter(Boolean), out = {};
+  for (const g of (VIDS && VIDS.groups) || []) out[g.k] = (g.items || []).filter(x => (x.p || []).some(p => ids.includes(p)));
+  return out;
+}
+function recsTabLabel() {
+  const tb = $('recstab'); if (!tb || !CUR) return;
+  const v = vidsFor(CUR), n = (v.rec || []).length;
+  tb.textContent = (LANG === 'en' ? '🎬 Recordings' : '🎬 录屏') + (n ? ' (' + n + ')' : '');
+}
+async function recsInit() {
+  if (!(await vidsLoad())) return;
+  $('recstab').hidden = false; recsTabLabel();
+}
+async function recsRender(d, b) {
+  const L = (zh, en) => LANG === 'en' ? en : zh;
+  b.innerHTML = '<div class="lock">' + L('读取中…', 'Loading…') + '</div>';
+  await vidsLoad(true); recsTabLabel();
+  if (CUR !== d || LT !== 'recs') return;
+  const v = vidsFor(d), when = c => c ? new Date(c).toLocaleString(LANG === 'en' ? 'en-US' : 'zh-CN', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  // 录屏标题是「题名 · 日期时间」：这页就是这道题，只显示日期时间；一段录屏里做了几道题（「… 等 3 题」）再把题名带上
+  const titles = [d.title, d.en && d.en.title].filter(Boolean).map(t => t.replace(/\s+\d{3,4}$/, ''));
+  const row = x => {
+    if (x.s) return `<a class="it" href="${esc(x.u)}" target="_blank" rel="noopener"><span>${esc(x.s)}</span><span class="when">↗</span></a>`;
+    const k = x.t.lastIndexOf(' · '), name = k > 0 ? x.t.slice(0, k) : '', at = k > 0 ? x.t.slice(k + 3) : when(x.c);
+    const other = name && !titles.includes(name) ? `<span class="faint" style="font-size:12px">${esc(name)}</span>` : '';
+    return `<a class="it" href="${esc(x.u)}" target="_blank" rel="noopener"><span>${esc(at)} ${other}</span><span class="when">${L('在 Notion 打开', 'Open in Notion')} ↗</span></a>`;
+  };
+  const rec = v.rec || [], gv = v.gvid || [];
+  let h = '<div class="recl">';
+  h += rec.length ? rec.map(row).join('') : `<div class="lock">${L('这道题还没有录屏。点右上角「⏺ 录屏」开始录，录完传进 Notion 后一两分钟会出现在这里。', 'No recordings for this problem yet. Use "⏺ Record" at the top right; it shows up here a minute or two after it reaches Notion.')}</div>`;
+  if (gv.length) h += `<h4>${L('谷歌面试讲解视频', 'Google interview explainer videos')}</h4>` + gv.map(row).join('');
+  const any = rec[0] || gv[0];
+  h += `<div class="faint" style="margin-top:8px;font-size:12px">${L('在 Notion 里删掉的录屏，这里过一阵会自动消失（每小时同步一次）。', 'Recordings deleted in Notion drop off here on the next hourly sync.')}${rec[0] ? ` <a href="${esc(rec[0].u.split('#')[0])}" target="_blank" rel="noopener">${L('打开录屏页 ↗', 'Open recordings page ↗')}</a>` : ''}</div></div>`;
+  b.innerHTML = h;
 }
 // 不弹 confirm：第一次点提示一下，3 秒内再点一次才执行
 let armed = 0;
@@ -835,6 +885,7 @@ function route() {
 }
 addEventListener('hashchange', route);
 (async () => {
+  recsInit();
   try { IDX = (await (await fetch('oj/index.json')).json()).items } catch (e) { $('rows').innerHTML = '<tr><td colspan=4 class="empty">题库加载失败：' + esc(e) + '</td></tr>'; return }
   IDX.forEach(e => BYID[e.id] = e);
   try { LINKS = await (await fetch('oj/links.json')).json() } catch (e) {}
