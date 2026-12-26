@@ -92,7 +92,8 @@ td.t small { color: var(--faint); font-weight: 400; margin-left: 6px }
 td.g { color: var(--sub); font-size: 12px; max-width: 360px }
 td.a span { display: inline-block; background: #f0f1f3; color: var(--sub); border-radius: 10px; padding: 0 8px; font-size: 12px; margin: 1px 4px 1px 0 }
 .badge { display: inline-block; font-size: 11px; border-radius: 4px; padding: 0 6px; color: #fff; vertical-align: 1px; margin-right: 6px; font-weight: 500 }
-.badge.google { background: var(--g) } .badge.labuladong { background: var(--l) } .badge.lingcha { background: var(--c) }
+.badge.google { background: var(--g) } .badge.labuladong { background: var(--l) } .badge.lingcha { background: var(--c) } .badge.extra { background: #8b5cf6 }
+.decks .deck.lst { border-style: dashed } .decks .lsep { grid-column: 1 / -1; flex-basis: 100%; font-size: 12px; color: var(--mut); margin: 2px 0 -6px } .t a.orig { font-size: 12px; margin-left: 6px; color: var(--mut); text-decoration: none } .t a.orig:hover { color: var(--acc) }
 .more { text-align: center; padding: 14px; color: var(--sub) }
 .empty { padding: 40px; text-align: center; color: var(--sub) }
 
@@ -311,7 +312,16 @@ small.fub { color: #7c3aed }
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const DECKS = { google: '谷歌近期面经', labuladong: 'labuladong', lingcha: '灵茶山艾府' };
+const DECKS = { google: '谷歌近期面经', labuladong: 'labuladong', lingcha: '灵茶山艾府', extra: '题单补充' };
+const BADGE = { google: 'G', labuladong: 'L', lingcha: '灵', extra: '补' };
+let LISTS = {};   // 题单（oj/lists.json）：NeetCode 150 / 面试经典 150（国内）/ Top Interview 150（国外）
+const isList = k => (k || '').startsWith('L:');
+function listItems(k) {   // 题单里的题按题单顺序排，章节换成题单自己的分组
+  const L = LISTS[k.slice(2)]; if (!L) return [];
+  const out = [];
+  L.groups.forEach(g => g.ids.forEach(([id, slug]) => { const e = BYID[id]; if (e) out.push(Object.assign({}, e, { g: LANG === 'en' ? g.ne : g.n, lsite: L.site, lslug: slug })) }));
+  return out;
+}
 const LS = 'oj.v1';
 // GitHub Pages 是纯静态：没有 api/sync，进度只存在这台设备的浏览器里，用导出/导入搬
 const STATIC = /\.github\.io$/.test(location.hostname);
@@ -345,16 +355,18 @@ function meLine() {
 
 /* ================= 题库列表 ================= */
 function deckCards() {
-  const all = [['all', '全部题目', ORIG()]].concat(Object.keys(DECKS).map(d => [d, DECKS[d], ORIG().filter(e => e.d === d)]));
+  const all = [['all', '全部题目', ORIG()]].concat(Object.keys(DECKS).filter(d => d !== 'extra').map(d => [d, DECKS[d], ORIG().filter(e => e.d === d)]))
+    .concat(Object.keys(LISTS).map(k => ['L:' + k, LANG === 'en' ? LISTS[k].name_en : LISTS[k].name, listItems('L:' + k)]));
   $('decks').innerHTML = all.map(([k, nm, arr]) => {
     const ac = arr.filter(e => P[e.id] && P[e.id].s === 'ac').length;
-    return `<button class="deck ${VIEW.deck === k ? 'on' : ''}" data-d="${k}"><div class="nm">${k !== 'all' ? `<span class="badge ${k}">${k === 'google' ? 'G' : k === 'labuladong' ? 'L' : '灵'}</span>` : ''}${nm}</div>
+    return (k === 'L:' + Object.keys(LISTS)[0] ? `<div class="lsep">${LANG === 'en' ? 'Study lists' : '题单'}</div>` : '') + `<button class="deck ${isList(k) ? 'lst' : ''} ${VIEW.deck === k ? 'on' : ''}" data-d="${k}"><div class="nm">${k !== 'all' && !isList(k) ? `<span class="badge ${k}">${BADGE[k]}</span>` : isList(k) ? '📋 ' : ''}${esc(nm)}</div>
       <div class="ct">${ac} / ${arr.length} 已通过</div><div class="bar"><i style="width:${arr.length ? ac / arr.length * 100 : 0}%"></i></div></button>`;
   }).join('');
   $('decks').querySelectorAll('.deck').forEach(b => b.onclick = () => { VIEW.deck = b.dataset.d; VIEW.grp = ''; VIEW.tag = ''; VIEW.limit = 200; localStorage.setItem('oj.deck', VIEW.deck); renderList() });
 }
 function inDeck() {
   const base = VIEW.fu === 'fu' ? IDX.filter(e => e.p) : VIEW.fu === 'all' ? IDX : ORIG();
+  if (isList(VIEW.deck)) return listItems(VIEW.deck);   // 题单只列原题
   return VIEW.deck === 'all' ? base : base.filter(e => e.d === VIEW.deck);
 }
 function filtered() {
@@ -382,11 +394,11 @@ function renderList() {
   $('tags').querySelectorAll('.tag').forEach(b => b.onclick = () => { VIEW.tag = VIEW.tag === b.dataset.a ? '' : b.dataset.a; VIEW.limit = 200; renderList() });
   const arr = filtered();
   $('rows').innerHTML = arr.slice(0, VIEW.limit).map(e => `<tr class="row" data-id="${e.id}"><td class="st">${stIcon(e.id)}</td>
-    <td class="t"><span class="badge ${e.d}">${e.d === 'google' ? 'G' : e.d === 'labuladong' ? 'L' : '灵'}</span>${esc(LANG === 'en' && e.te ? e.te : e.t)}${P[e.id] && P[e.id].fav ? ' <span class="star" title="已收藏">★</span>' : ''}${e.mine ? '<small>你写过</small>' : ''}${e.fu ? `<small class="fub">💬 追问 ${e.fu}</small>` : ''}${e.n > 1 ? `<small>${e.n} 个用例</small>` : ''}</td>
+    <td class="t"><span class="badge ${e.d}">${BADGE[e.d] || '?'}</span>${esc(LANG === 'en' && e.te ? e.te : e.t)}${e.lslug ? `<a class="orig" href="https://leetcode.${e.lsite === 'cn' ? 'cn' : 'com'}/problems/${e.lslug}/" target="_blank" rel="noopener" title="${LANG === 'en' ? 'Original problem' : '原题'}（leetcode.${e.lsite === 'cn' ? 'cn' : 'com'}）">↗</a>` : ''}${P[e.id] && P[e.id].fav ? ' <span class="star" title="已收藏">★</span>' : ''}${e.mine ? '<small>你写过</small>' : ''}${e.fu ? `<small class="fub">💬 追问 ${e.fu}</small>` : ''}${e.n > 1 ? `<small>${e.n} 个用例</small>` : ''}</td>
     <td class="lv">${lvTag(e.lv, LANG === 'en')}</td><td class="g">${esc(e.g)}</td><td class="a">${(e.a || []).map(a => `<span>${esc(a)}</span>`).join('')}</td></tr>`).join('') || '';
   $('more').innerHTML = !arr.length ? '<div class="empty">没有符合条件的题</div>' : arr.length > VIEW.limit ? `<button class="btn" id="mbtn">再显示 ${Math.min(500, arr.length - VIEW.limit)} 题（共 ${arr.length}）</button>` : `共 ${arr.length} 题`;
   if ($('mbtn')) $('mbtn').onclick = () => { VIEW.limit += 500; renderList() };
-  $('rows').querySelectorAll('tr.row').forEach(r => r.onclick = () => location.hash = '#/p/' + r.dataset.id);
+  $('rows').querySelectorAll('tr.row').forEach(r => r.onclick = ev => { if (ev.target.closest('a.orig')) return; location.hash = '#/p/' + r.dataset.id });
   const lastId = localStorage.getItem('oj.last');
   $('cont').style.display = lastId && BYID[lastId] ? '' : 'none';
   if (lastId && BYID[lastId]) $('cont').textContent = '继续上次：' + BYID[lastId].t.slice(0, 18);
@@ -567,6 +579,8 @@ let VIDS = null, VIDS_AT = 0;
 async function vidsLoad(force) {
   if (/github\.io$/.test(location.hostname)) return null;
   if (VIDS && !force && Date.now() - VIDS_AT < 60000) return VIDS;
+  const me = await (window.ME_READY || Promise.resolve(null));
+  if (me && !me.noauth && !me.owner && me.role !== 'admin') return null;   // 录屏列表只给站长和管理员：别的账号不去要（免得控制台一串 403）
   try { const r = await fetch('api/myvideos', { cache: 'no-store' }); if (!r.ok) return null; VIDS = await r.json(); VIDS_AT = Date.now() } catch (_) { return VIDS }
   return VIDS;
 }
@@ -886,6 +900,7 @@ function route() {
 addEventListener('hashchange', route);
 (async () => {
   recsInit();
+  try { LISTS = await (await fetch('oj/lists.json')).json() } catch (e) { LISTS = {} }
   try { IDX = (await (await fetch('oj/index.json')).json()).items } catch (e) { $('rows').innerHTML = '<tr><td colspan=4 class="empty">题库加载失败：' + esc(e) + '</td></tr>'; return }
   IDX.forEach(e => BYID[e.id] = e);
   try { LINKS = await (await fetch('oj/links.json')).json() } catch (e) {}

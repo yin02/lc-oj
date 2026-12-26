@@ -8,7 +8,7 @@
     // 顶栏 / 列表
     '刷题': 'Practice', '题库': 'Problems', '翻页卡': 'Flip cards', '复习卡': 'Review cards', '📒 复习本': '📒 Notebook', '👥 一起 mock': '👥 Mock together',
     '导出进度': 'Export progress', '导入进度': 'Import progress', '⌨️ 快捷键': '⌨️ Shortcuts', '快捷键': 'Shortcuts',
-    '全部题目': 'All problems', '谷歌近期面经': 'Google (recent)', '灵茶山艾府': 'Lingcha', '灵': 'C',
+    '全部题目': 'All problems', '谷歌近期面经': 'Google (recent)', '灵茶山艾府': 'Lingcha', '灵': 'C', '题单补充': 'List extras', '补': 'X', '题单': 'Study lists',
     '全部状态': 'All statuses', '没做过': 'Not started', '尝试过': 'Attempted', '已通过': 'Solved', '★ 收藏': '★ Starred',
     '全部难度': 'All levels', '简单': 'Easy', '中等': 'Medium', '困难': 'Hard',
     '🎲 随机一题': '🎲 Random', '📅 每日一题': '📅 Daily', '继续上次': 'Resume',
