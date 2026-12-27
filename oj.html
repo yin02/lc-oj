@@ -328,7 +328,7 @@ const isList = k => (k || '').startsWith('L:');
 function listItems(k) {   // 题单里的题按题单顺序排，章节换成题单自己的分组
   const L = LISTS[k.slice(2)]; if (!L) return [];
   const out = [];
-  L.groups.forEach(g => g.ids.forEach(([id, slug]) => { const e = BYID[id]; if (e) out.push(Object.assign({}, e, { g: LANG === 'en' ? g.ne : g.n, lsite: L.site, lslug: slug })) }));
+  L.groups.forEach(g => g.ids.forEach(([id, slug]) => { const e = BYID[id]; if (e) out.push(Object.assign({}, e, { g: LANG === 'en' ? g.ne : g.n, lsite: L.site === 'auto' ? (LANG === 'en' ? 'com' : 'cn') : L.site, lslug: slug })) }));
   return out;
 }
 const LS = 'oj.v1';
@@ -350,7 +350,7 @@ let P = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {} } catch
 let LOCAL_AT = 0, DIRTY_AT = 0, LAST_CHANGE = 0, SYNCED_AT = 0, SYNC_ERR = false, EDITING = false;
 const save = () => { localStorage.setItem(LS, JSON.stringify(P)); LOCAL_AT = LAST_CHANGE = Date.now(); if (!DIRTY_AT) DIRTY_AT = LOCAL_AT; pushSoon(); savePaint() };
 let IDX = [], BYID = {}, CUR = null, ED = null;
-const VIEW = { deck: localStorage.getItem('oj.deck') || 'all', q: '', grp: '', st: '', tag: '', lv: '', fu: '', limit: 200 };
+const VIEW = { deck: ({ 'L:top150cn': 'L:top150' })[localStorage.getItem('oj.deck')] || localStorage.getItem('oj.deck') || 'all', q: '', grp: '', st: '', tag: '', lv: '', fu: '', limit: 200 };
 const ORIG = () => IDX.filter(e => !e.p);   // 原题（不含追问题）
 const LVN = { E: ['简单', 'Easy'], M: ['中等', 'Medium'], H: ['困难', 'Hard'] };
 const lvTag = (lv, en) => lv ? `<span class="lv${lv}">${LVN[lv][en ? 1 : 0]}</span>` : '';
