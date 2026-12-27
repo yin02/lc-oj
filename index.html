@@ -105,8 +105,7 @@ body.inprob #prob { display: grid } body.inprob #list { display: none }
 .tabs button { border: 0; background: none; padding: 8px 10px; color: var(--sub); border-bottom: 2px solid transparent; margin-bottom: -1px }
 .tabs button.on { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600 }
 .tabs .sp { flex: 1 }
-.savest { font-size: 12px; color: var(--sub); margin-left: 6px; white-space: nowrap }
-.savest.ok { color: #2e9d57 } .savest.warn { color: #d97706 }
+#savebtn.warn { color: #d97706; border-color: #d97706 }
 .tabs .mini { font-size: 12px; color: var(--sub); border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 2px 8px; margin-left: 4px }
 .body { overflow: auto; padding: 16px 20px 40px; flex: 1; min-height: 0 }
 .body h1 { font-size: 20px; margin: 0 0 6px }
@@ -202,6 +201,7 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
 small.fub { color: #7c3aed }
 .bar2 .tip { font-size: 12px; color: var(--faint) }
 #env { font-size: 12px; color: var(--faint) }
+#env i { font-style: normal; color: #b0b0b0 } #env.ready i { color: #2e9d57 } #env.busy i { color: #d97706 } #env.fail i { color: #dc2626 }
 /* 编辑器工具栏：按钮不拆字，放不下就整颗换到第二行 */
 .pane.ed .tabs { flex-wrap: wrap; row-gap: 4px; padding-top: 4px; padding-bottom: 4px }
 .pane.ed .tabs .mini, #env { white-space: nowrap }
@@ -282,8 +282,8 @@ small.fub { color: #7c3aed }
       <div class="tabs">
         <span class="lang">Python3</span>
         <span class="sp"></span>
-        <span id="env">判题环境：未加载</span>
-        <button class="mini" id="savebtn" title="保存（⌘S）：存进这台浏览器，并马上同步到服务器">💾 保存</button><span id="savest" class="savest"></span>
+        <span id="env" title="判题环境：未加载"><i>●</i> Python</span>
+        <button class="mini" id="savebtn" title="保存（⌘S）：存进这台浏览器，并马上同步到服务器">💾 保存</button>
         <button class="mini" id="timer" title="计时：点一下开始 / 暂停">⏱ 计时</button><button class="mini" id="tmreset" title="计时清零" style="display:none">⟲</button>
         <button class="mini" id="fav" title="收藏这题">☆ 收藏</button>
         <button class="mini" id="fsm" title="编辑器字号调小（⌘-）">A−</button><button class="mini" id="fsp" title="编辑器字号调大（⌘=）">A+</button>
@@ -291,7 +291,6 @@ small.fub { color: #7c3aed }
         <button class="mini" id="reset" title="恢复起手代码">↺ 重置</button>
         <button class="mini" id="prev" title="上一题">‹ 上一题</button>
         <button class="mini" id="next" title="下一题">下一题 ›</button>
-        <button class="mini" id="back" title="回题库">☰ 题库</button>
       </div>
       <div class="edwrap"><textarea id="code"></textarea></div>
     </div>
@@ -414,7 +413,13 @@ $('cont').onclick = () => location.hash = '#/p/' + localStorage.getItem('oj.last
 /* ================= 判题 worker ================= */
 // 判题环境是三个页面共用的 runner.js（同一个 oj-worker.js）
 let wReady = false;
-PyRun.onStatus(st => { wReady = st === 'ready'; $('env').textContent = st === 'ready' ? '判题环境：就绪' : st === 'installing' ? '正在装依赖（requests / stripe 等，第一次约 2–5 秒）…' : st === 'fail' ? '判题环境加载失败（要联网下 Pyodide）' : '判题环境加载中…（第一次约 10 秒）' });
+// 状态只换圆点颜色、文字固定不变，免得工具栏一会儿长一会儿短；完整说明放悬停
+PyRun.onStatus(st => {
+  wReady = st === 'ready'; const en = LANG === 'en', e = $('env');
+  e.className = st === 'ready' ? 'ready' : st === 'fail' ? 'fail' : 'busy';
+  e.title = st === 'ready' ? (en ? 'Judge: ready' : '判题环境：就绪') : st === 'installing' ? (en ? 'Installing packages (requests / stripe…, ~2–5 s the first time)' : '正在装依赖（requests / stripe 等，第一次约 2–5 秒）…')
+          : st === 'fail' ? (en ? 'Judge failed to load (needs network for Pyodide)' : '判题环境加载失败（要联网下 Pyodide）') : (en ? 'Loading judge… (~10 s the first time)' : '判题环境加载中…（第一次约 10 秒）');
+});
 const worker = () => PyRun.worker(), judge = (fn, args, ms) => PyRun.judge(fn, args, ms);
 
 /* ================= 做题页 ================= */
@@ -485,23 +490,12 @@ function saveNow() {   // 💾 保存 / ⌘S：立刻存本机，并马上同步
   if (!DIRTY_AT) DIRTY_AT = LAST_CHANGE = Date.now();   // 没改动也同步一次，确认服务器上是最新的
   clearTimeout(pushT); (async () => { if (syncP) await syncP; await sync() })().then(() => toast(SYNC_ERR ? (LANG === 'en' ? 'Saved locally; server not reachable, will retry' : '已存本机；服务器没连上，会自动重试') : (LANG === 'en' ? 'Saved' : '已保存')));
 }
-function agoText(ms) {
-  const s = Math.max(0, Math.round((Date.now() - ms) / 1000)), en = LANG === 'en';
-  if (s < 5) return en ? 'just now' : '刚刚';
-  if (s < 60) return en ? s + 's ago' : s + ' 秒前';
-  const m = Math.floor(s / 60);
-  if (m < 60) return en ? m + ' min ago' : m + ' 分钟前';
-  return new Date(ms).toTimeString().slice(0, 5);
-}
 function savePaint() {
-  const el = $('savest'); if (!el) return;
-  const en = LANG === 'en'; let t = '', c = '', tip = '';
-  if (EDITING) t = en ? '● editing…' : '● 编辑中…';
-  else if (STATIC) { if (LOCAL_AT) { t = (en ? '✓ saved here · ' : '✓ 已存本机 · ') + agoText(LOCAL_AT); c = 'ok' } tip = en ? 'Pages version: progress lives in this browser only' : '公开版：进度只存在这台浏览器里' }
-  else if (DIRTY_AT && SYNC_ERR) { t = en ? 'saved locally · server offline' : '已存本机 · 服务器没连上'; c = 'warn'; tip = en ? 'Will retry every 15 seconds' : '每 15 秒自动重试' }
-  else if (DIRTY_AT) t = en ? 'saved locally · syncing soon' : '已存本机 · 等同步';
-  else if (SYNCED_AT) { t = (en ? '✓ saved · ' : '✓ 已保存 · ') + agoText(SYNCED_AT); c = 'ok'; tip = (en ? 'Synced to the server at ' : '已同步到服务器 ') + new Date(SYNCED_AT).toTimeString().slice(0, 8) }
-  el.textContent = t; el.className = 'savest ' + c; el.title = tip;
+  const b = $('savebtn'); if (!b) return;
+  const en = LANG === 'en', warn = !STATIC && !!(DIRTY_AT && SYNC_ERR);
+  b.classList.toggle('warn', warn);
+  b.title = warn ? (en ? 'Saved in this browser, server offline — retrying every 15 s' : '已存进这台浏览器，服务器没连上，每 15 秒自动重试')
+                 : (en ? 'Save (⌘S): store in this browser and sync to the server now' : '保存（⌘S）：存进这台浏览器，并马上同步到服务器');
 }
 
 /* ----- 左边：描述 / 提示 / 题解 / 提交记录 ----- */
@@ -784,7 +778,7 @@ $('reset').onclick = () => { if (confirmLike('会清掉你写的代码')) { ED.s
 function neighbor(dx) { const arr = filtered(); let i = arr.findIndex(e => e.id === CUR.id); if (i < 0) { i = IDX.findIndex(e => e.id === CUR.id); const n = IDX[i + dx]; return n && n.id } const n = arr[i + dx]; return n && n.id }
 $('prev').onclick = () => { const n = neighbor(-1); n ? location.hash = '#/p/' + n : toast('已经是第一题') };
 $('next').onclick = () => { const n = neighbor(1); n ? location.hash = '#/p/' + n : toast('已经是最后一题') };
-$('back').onclick = () => location.hash = '#/';
+
 document.addEventListener('keydown', e => {
   if (!document.body.classList.contains('inprob') || !(e.metaKey || e.ctrlKey)) return;
   if (e.key === 'Enter') { e.preventDefault(); doSubmit() } else if (e.key === "'") { e.preventDefault(); doRun() }
