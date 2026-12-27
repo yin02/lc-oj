@@ -105,6 +105,16 @@ body.inprob #prob { display: grid } body.inprob #list { display: none }
 .tabs button { border: 0; background: none; padding: 8px 10px; color: var(--sub); border-bottom: 2px solid transparent; margin-bottom: -1px }
 .tabs button.on { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600 }
 .tabs .sp { flex: 1 }
+#upnp { position: fixed; z-index: 60; width: 380px; max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.16); padding: 6px; display: none; font-size: 13px }
+#upnp.on { display: block }
+#upnp .hd { color: var(--sub); font-size: 12px; padding: 4px 8px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; display: flex; gap: 8px }
+#upnp .hd b { color: var(--fg, inherit); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 }
+#upnp .it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer }
+#upnp .it:hover { background: rgba(127,127,127,.12) }
+#upnp .it.cur { background: rgba(255,161,22,.14); cursor: default }
+#upnp .it .s { width: 14px; text-align: center; flex: none }
+#upnp .it .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#upnp .it .lv { flex: none; font-size: 12px }
 #savebtn.warn { color: #d97706; border-color: #d97706 }
 .tabs .mini { font-size: 12px; color: var(--sub); border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 2px 8px; margin-left: 4px }
 .body { overflow: auto; padding: 16px 20px 40px; flex: 1; min-height: 0 }
@@ -290,7 +300,7 @@ small.fub { color: #7c3aed }
         <button class="mini" id="full" title="编辑器全屏（藏掉题目栏），Esc 退出">⛶ 全屏</button>
         <button class="mini" id="reset" title="恢复起手代码">↺ 重置</button>
         <button class="mini" id="prev" title="上一题">‹ 上一题</button>
-        <button class="mini" id="next" title="下一题">下一题 ›</button>
+        <button class="mini" id="next" title="下一题">下一题 ›</button><button class="mini" id="upn" title="接下来的题（不离开这页）">▾</button>
       </div>
       <div class="edwrap"><textarea id="code"></textarea></div>
     </div>
@@ -778,6 +788,26 @@ $('reset').onclick = () => { if (confirmLike('会清掉你写的代码')) { ED.s
 function neighbor(dx) { const arr = filtered(); let i = arr.findIndex(e => e.id === CUR.id); if (i < 0) { i = IDX.findIndex(e => e.id === CUR.id); const n = IDX[i + dx]; return n && n.id } const n = arr[i + dx]; return n && n.id }
 $('prev').onclick = () => { const n = neighbor(-1); n ? location.hash = '#/p/' + n : toast('已经是第一题') };
 $('next').onclick = () => { const n = neighbor(1); n ? location.hash = '#/p/' + n : toast('已经是最后一题') };
+// ▾ 接下来：不离开做题页，列出当前题单 / 筛选里本题前 1 道 + 后 10 道，点哪道开哪道
+function upnClose() { const p = $('upnp'); if (p) p.classList.remove('on') }
+function upnOpen() {
+  let p = $('upnp'); if (!p) { p = document.createElement('div'); p.id = 'upnp'; document.body.appendChild(p) }
+  if (p.classList.contains('on')) return upnClose();
+  const en = LANG === 'en'; let arr = filtered(); let i = arr.findIndex(e => e.id === CUR.id);
+  if (i < 0) { arr = IDX; i = IDX.findIndex(e => e.id === CUR.id) }
+  const from = Math.max(0, i - 1), items = arr.slice(from, i + 11);
+  const deck = VIEW.deck === 'all' ? (en ? 'All problems' : '全部题') : isList(VIEW.deck) ? (en ? LISTS[VIEW.deck.slice(2)].name_en : LISTS[VIEW.deck.slice(2)].name) : (en ? ({ google: 'Google recent', labuladong: 'labuladong', lingcha: 'Lingcha', extra: 'List extras' })[VIEW.deck] || DECKS[VIEW.deck] : DECKS[VIEW.deck]);
+  p.innerHTML = `<div class="hd"><b>${esc(deck || '')}</b><span>${i + 1} / ${arr.length}</span></div>` + items.map(e =>
+    `<div class="it ${e.id === CUR.id ? 'cur' : ''}" data-id="${e.id}"><span class="s">${stIcon(e.id)}</span><span class="t">${esc(en && e.te ? e.te : e.t)}</span>${lvTag(e.lv, en)}</div>`).join('')
+    + (i + 11 < arr.length ? `<div class="hd" style="border:0;margin:4px 0 0">${en ? (arr.length - i - 11) + ' more' : '后面还有 ' + (arr.length - i - 11) + ' 题'}</div>` : '');
+  p.querySelectorAll('.it').forEach(r => r.onclick = () => { if (r.dataset.id !== CUR.id) location.hash = '#/p/' + r.dataset.id; upnClose() });
+  const b = $('upn').getBoundingClientRect();
+  p.style.top = (b.bottom + 6) + 'px'; p.style.left = Math.max(8, Math.min(innerWidth - 388, b.right - 380)) + 'px';
+  p.classList.add('on');
+}
+$('upn').onclick = e => { e.stopPropagation(); upnOpen() };
+document.addEventListener('click', e => { if (!e.target.closest('#upnp') && !e.target.closest('#upn')) upnClose() });
+window.addEventListener('hashchange', upnClose);
 
 document.addEventListener('keydown', e => {
   if (!document.body.classList.contains('inprob') || !(e.metaKey || e.ctrlKey)) return;
@@ -817,6 +847,7 @@ function dailyPaint() {
 }
 document.addEventListener('keydown', e => {
   const inEd = e.target.closest && e.target.closest('.CodeMirror, input, textarea, select');
+  if (e.key === 'Escape') upnClose();
   if (e.key === 'Escape') { if ($('keys').classList.contains('on')) $('keys').classList.remove('on'); else if (document.body.classList.contains('edfull') && !document.querySelector('.CodeMirror-hints')) setFull(false) }
   else if (e.key === '?' && !inEd) $('keys').classList.toggle('on');
   else if ((e.metaKey || e.ctrlKey) && (e.key === '=' || e.key === '+') && document.body.classList.contains('inprob')) { e.preventDefault(); setFs(EFS + 1) }
