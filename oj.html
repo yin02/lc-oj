@@ -125,6 +125,23 @@ body.inprob #prob { display: grid } body.inprob #list { display: none }
 .q b { font-weight: 600 }
 .note { font-size: 12px; color: var(--amber); background: var(--amber-bg); border-radius: 6px; padding: 4px 10px; margin: 10px 0; display: inline-block }
 h3 { font-size: 14px; margin: 22px 0 8px }
+.expic { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 8px 0 2px }
+.expic .lab { font-size: 12px; color: var(--sub); margin-bottom: 3px }
+.expic .arr { color: var(--sub); font-size: 18px }
+.exgrid { border-collapse: collapse; font: 12px var(--mono) }
+.exgrid td { border: 1px solid var(--line); min-width: 22px; height: 22px; text-align: center; padding: 0 4px; background: var(--panel) }
+.exgrid td.hot { background: rgba(255,161,22,.18) }
+.exlist { display: flex; align-items: center; gap: 4px; font: 12px var(--mono); flex-wrap: wrap }
+.exlist span.n { border: 1.5px solid #8aa4c8; border-radius: 6px; padding: 2px 8px; background: var(--panel) }
+.exlist span.a { color: var(--sub) }
+.extree text { font: 11px var(--mono); fill: currentColor }
+.extree circle { fill: var(--panel); stroke: #8aa4c8; stroke-width: 1.5 }
+.extree line { stroke: #b9c4d4; stroke-width: 1.3 }
+.exwhy { font-family: inherit; color: var(--sub); margin-top: 4px }
+.soltabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 12px }
+.soltabs button { border: 1px solid var(--line); background: var(--panel); border-radius: 16px; padding: 4px 12px; font-size: 13px; cursor: pointer; color: inherit }
+.soltabs button.on { border-color: #ffa116; background: rgba(255,161,22,.12); font-weight: 600 }
+.solidea { margin: 0 0 6px } .solcx { color: var(--sub); font-size: 13px; margin: 0 0 10px }
 .ex { border-left: 2px solid var(--line); padding: 2px 0 2px 14px; font-family: var(--mono); font-size: 13px; white-space: pre-wrap; word-break: break-word }
 .ex b { font-family: -apple-system, sans-serif; font-weight: 600; color: var(--ink) }
 ul.plain { padding-left: 18px; margin: 6px 0 } ul.plain li { margin: 3px 0 }
@@ -508,6 +525,63 @@ function savePaint() {
                  : (en ? 'Save (⌘S): store in this browser and sync to the server now' : '保存（⌘S）：存进这台浏览器，并马上同步到服务器');
 }
 
+/* ----- 示例小图：树 / 链表 / 网格，按输入自动画（自己画的，不是力扣原图） ----- */
+function pyLit(src) {
+  try { return JSON.parse(src.replace(/\bNone\b/g, 'null').replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/'/g, '"')) } catch (e) { return undefined }
+}
+function setupVars(setup) {   // 'grid = [[1,2]]\nk = 7' → [[name, kind, value]]
+  const out = [];
+  (setup || '').split('\n').forEach(line => {
+    const m = line.match(/^\s*([A-Za-z_]\w*)\s*=\s*(.+)$/); if (!m) return;
+    let [, name, rhs] = m, kind = 'v';
+    const f = rhs.match(/^(build_tree|build_list|make_cycle)\((\[.*\])(?:\s*,\s*[^\]]*)?\)\s*$/);
+    if (f) { kind = f[1] === 'build_tree' ? 'tree' : 'list'; rhs = f[2] }
+    const v = pyLit(rhs); if (v === undefined) return;
+    out.push([name, kind, v]);
+  });
+  return out;
+}
+const GRIDNAME = /^(grid|matrix|mat|board|image|img|maze|land|heights|heightmap|g|m|a|nums2d|picture|rooms|forest|box)$/i;
+function isGrid(name, v) {
+  if (!Array.isArray(v) || v.length < 2 || v.length > 14 || !v.every(r => Array.isArray(r) && r.length === v[0].length)) return false;
+  const w = v[0].length; if (w < 1 || w > 14 || !v.every(r => r.every(x => typeof x !== 'object' || x === null))) return false;
+  return GRIDNAME.test(name) || w >= 3;
+}
+function gridHTML(v, other) { return '<table class="exgrid">' + v.map((r, i) => '<tr>' + r.map((x, j) => `<td class="${other && other[i] && other[i][j] !== x ? 'hot' : ''}">${esc(x === null ? '·' : String(x))}</td>`).join('') + '</tr>').join('') + '</table>' }
+function listHTML(v) { return '<div class="exlist">' + v.map(x => `<span class="n">${esc(String(x))}</span>`).join('<span class="a">→</span>') + '</div>' }
+function treeSVG(v) {
+  if (!v.length || v[0] === null) return '';
+  const nodes = [{ val: v[0], d: 0 }], q = [nodes[0]]; let i = 1;
+  while (q.length && i < v.length) { const p = q.shift(); for (const side of ['l', 'r']) { if (i >= v.length) break; const x = v[i++]; if (x !== null) { const c = { val: x, d: p.d + 1 }; p[side] = c; nodes.push(c); q.push(c) } } }
+  if (nodes.length > 31) return '';
+  let k = 0; (function ord(n) { if (!n) return; ord(n.l); n.x = k++; ord(n.r) })(nodes[0]);
+  const D = Math.max(...nodes.map(n => n.d)), W = Math.max(1, k) * 30 + 10, Hh = (D + 1) * 44 + 6, px = n => 20 + n.x * 30, py = n => 20 + n.d * 44;
+  let g = ''; nodes.forEach(n => ['l', 'r'].forEach(s => { if (n[s]) g += `<line x1="${px(n)}" y1="${py(n)}" x2="${px(n[s])}" y2="${py(n[s])}"/>` }));
+  nodes.forEach(n => g += `<circle cx="${px(n)}" cy="${py(n)}" r="12"/><text x="${px(n)}" y="${py(n) + 4}" text-anchor="middle">${esc(String(n.val))}</text>`);
+  return `<svg class="extree" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}">${g}</svg>`;
+}
+function exPic(setup, outStr) {
+  const parts = []; let firstGrid = null;
+  setupVars(setup).forEach(([name, kind, v]) => {
+    let pic = '';
+    if (kind === 'tree') pic = treeSVG(v);
+    else if (kind === 'list' && Array.isArray(v) && v.length && v.length <= 16) pic = listHTML(v);
+    else if (isGrid(name, v)) { pic = gridHTML(v); firstGrid = firstGrid || v }
+    if (pic) parts.push(`<div><div class="lab">${esc(name)}</div>${pic}</div>`);
+  });
+  if (!parts.length) return '';
+  const o = outStr != null ? pyLit(String(outStr)) : undefined;
+  if (firstGrid && isGrid('grid', o)) parts.push('<span class="arr">→</span>', `<div><div class="lab">${LANG === 'en' ? 'output' : '输出'}</div>${gridHTML(o)}</div>`);
+  return `<div class="expic">${parts.join('')}</div>`;
+}
+function setupShow(setup, en) {   // 'l1 = build_list([1, 2])' → 'l1 = [1, 2]'
+  return (setup || '').split('\n').filter(x => x.trim()).map(x => x.replace(/(build_tree|build_list|make_cycle)\((\[.*?\])\)/, '$2')).join(en ? ', ' : '，');
+}
+function opsShow(ops) {
+  const o = typeof ops === 'string' ? pyLit(ops) : ops; if (!Array.isArray(o)) return String(ops);
+  return JSON.stringify(o.map(x => x[0])) + '\n' + JSON.stringify(o.map(x => x.slice(1)));
+}
+
 /* ----- 左边：描述 / 提示 / 题解 / 提交记录 ----- */
 let LT = 'desc';
 function ltab(t) {
@@ -527,7 +601,12 @@ function ltab(t) {
     if (E && !d.en.done) h += `<div class="note">English translation for this problem isn't ready yet — showing the Chinese text.</div>`;
     if (d.plain) h += `<div class="note">${L('题面是按代码和样例写的白话转述，细节以力扣原题为准', 'This statement is paraphrased from the reference code and examples; check the original problem for exact details.')}</div>`;
     if (v.understand && v.understand.plain) h += `<h3>${L('题意拆解', 'Understanding the problem')}</h3><ul class="plain">` + v.understand.plain.map(x => `<li>${richText(x)}</li>`).join('') + '</ul>';
-    h += `<h3>${L('示例', 'Example')}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(v.ex_in)}\n<b>${L('输出：', 'Output: ')}</b>${esc(v.ex_out)}</div>`;
+    const exs = d.exs || [];
+    h += `<h3>${L(exs.length ? '示例 1' : '示例', exs.length ? 'Example 1' : 'Example')}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(v.ex_in)}\n<b>${L('输出：', 'Output: ')}</b>${esc(v.ex_out)}</div>${exPic(d.tests[0].setup, d.tests[0].exp)}`;
+    exs.forEach((x, i) => {
+      const inp = x.ops ? opsShow(x.ops) : setupShow(x.setup, !!E) + (x.call && x.call !== d.tests[0].call ? (E ? ', ' : '，') + x.call.replace(/^Solution\(\)\./, '') : '');
+      h += `<h3>${L('示例 ', 'Example ')}${i + 2}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(inp)}\n<b>${L('输出：', 'Output: ')}</b>${esc(x.out)}${x.why ? `\n<div class="exwhy"><b>${L('解释：', 'Explanation: ')}</b>${esc(E ? x.why_en || x.why : x.why)}</div>` : ''}</div>${x.setup ? exPic(x.setup, x.out) : ''}`;
+    });
     if (v.understand && v.understand.examples) v.understand.examples.forEach(x => { if (x.why) h += `<div class="ex" style="margin-top:8px"><b>${esc(x.name || L('说明', 'Note'))}${L('：', ': ')}</b>${esc(x.why)}</div>` });
     if (v.understand && v.understand.ask && v.understand.ask.length) h += `<h3>${L('面试时先问清楚', 'Clarify with the interviewer first')}</h3><ul class="plain">` + v.understand.ask.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
     if (d.fu && (d.fu.judge.length || d.fu.talk.length)) {
@@ -562,8 +641,19 @@ function ltab(t) {
     if (H.cx) parts.push(['复杂度', H.cx]);
     b.innerHTML = parts.length ? '<div class="q" style="color:var(--sub);margin-bottom:12px">卡住了再一层层点开，先只看最上面的。</div>' + parts.map(([k, v, code]) => `<details class="hint"><summary>${k}</summary><div class="in">${code ? `<pre class="code">${esc(code)}</pre>` : esc(v)}</div></details>`).join('') : '<div class="lock">这题还没有提示卡</div>';
   } else if (t === 'sol') {
-    b.innerHTML = `<div class="meta">${d.deck === 'lingcha' ? '灵茶山艾府题解代码（原样）' : d.deck === 'labuladong' ? 'labuladong 讲题用的参考代码' : '参考解'}<button class="mini" id="cpsol" style="border:1px solid var(--line);background:#fff;border-radius:6px">复制到编辑器</button></div><pre class="code">${hl(d.ref)}</pre>`;
-    $('cpsol').onclick = () => { if (confirmLike('会覆盖你编辑器里的代码')) { ED.setValue(d.ref); toast('已复制到编辑器') } };
+    const en = LANG === 'en';
+    const refName = d.deck === 'lingcha' ? (en ? 'Lingcha original' : '灵茶山艾府原解') : d.deck === 'labuladong' ? (en ? 'labuladong reference' : 'labuladong 参考代码') : (en ? 'Reference' : '参考解');
+    const tabs = (d.sols || []).map((x, i) => ({ name: (en ? 'Solution ' : '解法') + (en ? i + 1 : '一二三'[i]) + ' · ' + (en ? x.name_en || x.name : x.name), idea: en ? x.idea_en || x.idea : x.idea, cx: en ? x.cx_en || x.cx : x.cx, code: x.code }))
+      .concat([{ name: refName, code: d.ref }]);
+    const show = k => {
+      const x = tabs[k];
+      $('solbody').innerHTML = `${x.idea ? `<p class="solidea">${esc(x.idea)}</p>` : ''}${x.cx ? `<p class="solcx">${esc(x.cx)}</p>` : ''}<div class="meta"><button class="mini" id="cpsol" style="border:1px solid var(--line);border-radius:6px">${en ? 'Copy to editor' : '复制到编辑器'}</button></div><pre class="code">${hl(x.code)}</pre>`;
+      $('soltabs').querySelectorAll('button').forEach((bt, j) => bt.classList.toggle('on', j === k));
+      $('cpsol').onclick = () => { if (confirmLike('会覆盖你编辑器里的代码')) { ED.setValue(x.code); toast(en ? 'Copied to the editor' : '已复制到编辑器') } };
+    };
+    b.innerHTML = `${tabs.length > 1 ? `<div class="soltabs" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}</div>` : '<div id="soltabs"></div>'}<div id="solbody"></div>`;
+    $('soltabs').querySelectorAll('button').forEach(bt => bt.onclick = () => show(+bt.dataset.k));
+    show(0);
   } else if (t === 'note') {
     const solved = P[d.id] && P[d.id].s === 'ac';
     const md = noteMD(d), it = NB['p:' + d.id];
