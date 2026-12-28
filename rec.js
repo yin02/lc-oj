@@ -7,7 +7,8 @@
 // 登录了网站的话边录边传一份到网站（recs.html「我的录屏」，保留 3 天，管理员能删任何人的）。
 (function () {
   const SRV = 'http://127.0.0.1:8868';
-  const zh = () => (typeof LANG === 'undefined' || LANG !== 'en');
+  const zh = () => (typeof LANG === 'undefined' ? localStorage.getItem('oj.lang') : LANG) !== 'en';   // mock 页面没有 LANG，看存的语言
+  document.addEventListener('click', e => { if (e.target && /^lang/.test(e.target.id || '')) setTimeout(() => label(), 0) }, true);
   const say = (a, b) => (zh() ? a : b);
   const tip = t => { try { toast(t) } catch (_) {} };
   let fr = null, ready = false, waiters = [], btn = null, readyQ = [], dbtn = null, panel = null, vlink = null;
@@ -24,8 +25,9 @@
   // LOCAL = 这个账号不能传 Notion；R_N / R_L = 这一次录屏传不传 Notion、存不存本地
   let LOCAL = false, parts = [], R_N = false, R_L = false, resetT = null, SITE = false, siteQ = Promise.resolve(), siteOK = false, siteSeq = -1, EXT = 'mp4';
   const resetLater = ms => { clearTimeout(resetT); resetT = setTimeout(() => { if (!rec) label() }, ms) };   // 过几秒把按钮文字恢复成「⏺ 录屏」（新录屏开始时会清掉）
-  const MODEKEY = () => 'oj.rec.mode' + (window.REC_LOCAL ? '.mock' : '');
-  const getMode = () => LOCAL ? 'local' : (['notion', 'local', 'both'].includes(localStorage.getItem(MODEKEY())) ? localStorage.getItem(MODEKEY()) : (window.REC_LOCAL ? 'local' : 'notion'));
+  // 12-27：能传 Notion 的账号（站长、管理员）在 mock 页面也默认传 Notion；换了 key，旧的「mock 默认存本地」不再生效
+  const MODEKEY = () => 'oj.rec.mode2' + (window.REC_LOCAL ? '.mock' : '');
+  const getMode = () => LOCAL ? 'local' : (['notion', 'local', 'both'].includes(localStorage.getItem(MODEKEY())) ? localStorage.getItem(MODEKEY()) : 'notion');
   const modeName = m => ({ notion: say('只传 Notion', 'Notion only'), local: say('只存本地', 'This computer only'), both: say('Notion + 本地都要', 'Notion + this computer') })[m];
   let rec = null, streams = [], id = null, seq = -1, t0 = 0, tick = null, probs = [], pids = [], probT = null, ac = null;
 
@@ -118,7 +120,7 @@
     try { scr.getVideoTracks()[0].contentHint = 'text' } catch (_) {}   // 代码画面：编码器优先保字清楚
     const auds = streams.filter(s => s.getAudioTracks().length);
     if (auds.length) {
-      ac = new AudioContext(); const dst = ac.createMediaStreamDestination(); dst.channelCount = 1;   // 单声道：说话够用，文件小一半
+      ac = new AudioContext(); const dst = ac.createMediaStreamDestination(); dst.channelCount = R_N ? 2 : 1;   // 只存本地：单声道，文件小一半
       auds.forEach(s => ac.createMediaStreamSource(s).connect(dst));
       dst.stream.getAudioTracks().forEach(t => out.addTrack(t));
     }
@@ -132,9 +134,10 @@
     if (R_N) try { await send('start', { id, meta: { started: t0, problems: probs, pids, page: dest.id, page_title: dest.title } }) }
     catch (e) { streams.forEach(s => s.getTracks().forEach(t => t.stop())); tip(say('连不上录屏服务：', 'Recorder service unreachable: ') + e.message); return }
     siteOK = false; siteSeq = -1; siteQ = Promise.resolve();
-    if (SITE && EXT === 'mp4') siteOK = await siteCall('start', { id }, JSON.stringify({ name: fileBase(), room: new URLSearchParams(location.search).get('room') || '', pids })).then(() => true, () => false);
-    // 实测：画面 130k + 单声道 AAC（约 66k）≈ 一小时 80 MB，字能看清
-    rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: 130000, audioBitsPerSecond: 64000 });
+    if (SITE && EXT === 'mp4' && !R_N) siteOK = await siteCall('start', { id }, JSON.stringify({ name: fileBase(), room: new URLSearchParams(location.search).get('room') || '', pids })).then(() => true, () => false);
+    // 只存本地：画面 130k + 单声道 AAC（约 66k）≈ 一小时 80 MB，字能看清。
+    // 传 Notion（站长 / 管理员）：浏览器先用 2.5 Mbps 高清录，Mac 再按以前 Notion 视频那套（x264 crf30）压，清晰度和以前一样
+    rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: R_N ? 2500000 : 130000, audioBitsPerSecond: R_N ? 128000 : 64000 });
     const myId = id;
     rec.ondataavailable = ev => {
       if (!ev.data || !ev.data.size) return;

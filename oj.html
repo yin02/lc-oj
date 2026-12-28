@@ -610,7 +610,7 @@ function ltab(t) {
     if (d.plain) h += `<div class="note">${L('题面是按代码和样例写的白话转述，细节以力扣原题为准', 'This statement is paraphrased from the reference code and examples; check the original problem for exact details.')}</div>`;
     if (v.understand && v.understand.plain) h += `<h3>${L('题意拆解', 'Understanding the problem')}</h3><ul class="plain">` + v.understand.plain.map(x => `<li>${richText(x)}</li>`).join('') + '</ul>';
     const exs = d.exs || [];
-    h += `<h3>${L(exs.length ? '示例 1' : '示例', exs.length ? 'Example 1' : 'Example')}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(v.ex_in)}\n<b>${L('输出：', 'Output: ')}</b>${esc(v.ex_out)}</div>${exPic(d.tests[0].setup, d.tests[0].exp)}`;
+    h += `<h3>${L(exs.length ? '示例 1' : '示例', exs.length ? 'Example 1' : 'Example')}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(v.ex_in)}\n<b>${L('输出：', 'Output: ')}</b>${esc(v.ex_out)}</div>${d.tests && d.tests[0] ? exPic(d.tests[0].setup, d.tests[0].exp) : ''}`;
     exs.forEach((x, i) => {
       const inp = x.ops ? opsShow(x.ops) : setupShow(x.setup, !!E) + (x.call && x.call !== d.tests[0].call ? (E ? ', ' : '，') + x.call.replace(/^Solution\(\)\./, '') : '');
       h += `<h3>${L('示例 ', 'Example ')}${i + 2}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(inp)}\n<b>${L('输出：', 'Output: ')}</b>${esc(x.out)}${x.why ? `\n<div class="exwhy"><b>${L('解释：', 'Explanation: ')}</b>${esc(E ? x.why_en || x.why : x.why)}</div>` : ''}</div>${x.setup ? exPic(x.setup, x.out) : ''}`;
@@ -640,8 +640,8 @@ function ltab(t) {
     }
     b.innerHTML = h;
   } else if (t === 'hint') {
-    const H = d.hint || {}; const parts = [];
-    if (H.algo && H.algo.length) parts.push(['算法', H.algo.join('、')]);
+    const H = (LANG === 'en' && d.en && d.en.hint) || d.hint || {}; const parts = [];
+    if (H.algo && H.algo.length) parts.push(['算法', H.algo.join(LANG === 'en' ? ', ' : '、')]);
     if (H.one) parts.push(['一句话思路', H.one]);
     if (H.three && H.three.length) parts.push(['三句话展开', H.three.map((x, i) => (i + 1) + '. ' + x).join('\n')]);
     if (H.steps && H.steps.length) parts.push(['步骤', H.steps.map((x, i) => (i + 1) + '. ' + x).join('\n')]);
