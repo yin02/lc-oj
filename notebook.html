@@ -58,7 +58,6 @@ h2 small { color: var(--sub); font-weight: 400; font-size: 12px }
 .md code { font: 12.5px var(--mono); background: #f3f4f6; padding: 1px 4px; border-radius: 4px }
 pre.code { background: #f7f8fa; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font: 13px/1.55 var(--mono); overflow: auto; white-space: pre; margin: 8px 0 }
 pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { color: #a0a1a7; font-style: italic } pre.code .nu { color: #986801 } pre.code .fn { color: #4078f2 } pre.code .bi { color: #c18401 } pre.code .dc { color: #a626a4 }
-.tabs { display: flex; gap: 8px; margin: 4px 0 14px } .tabs button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 14px; color: var(--sub) } .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink) }
 .chip.w { background: var(--red-bg); color: var(--red) } .chip.g { background: var(--green-bg); color: var(--green) }
 .kv { margin: 6px 0; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-all } .kv b { font-family: -apple-system, "PingFang SC", sans-serif; font-weight: 500; color: var(--sub); margin-right: 6px }
 .whybox { width: 100%; min-height: 58px; border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; background: var(--panel); color: inherit; resize: vertical } .open h5 { margin: 14px 0 4px; font-size: 13px }
@@ -69,19 +68,19 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
 .tip { color: var(--faint); font-size: 12px }
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #111; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9 }
 .toast.on { opacity: .92 }
-@media (max-width: 640px) { nav a:not(.on):not(.keep) { display: none } .open { padding-left: 14px } #sync { display: none }
+nav a { white-space: nowrap }
+@media (max-width: 640px) { #logo { display: none } nav a:not(.on):not(.keep) { display: none } .open { padding-left: 14px } #sync { display: none }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px } .stat { min-width: 0; padding: 8px 8px } .stat b { font-size: 18px } .stat span { font-size: 11px }
   h2 small { display: none } .row { padding: 10px 10px; gap: 8px } .row .next { display: none } }
 </style>
 </head>
 <body>
 <div class="top">
-  <a class="logo" href="notebook.html" data-zh="📒 复习本" data-en="📒 Notebook">📒 复习本</a>
-  <nav><a class="keep" href="oj.html" data-zh="刷题站" data-en="Practice">刷题站</a><a href="flip.html" data-zh="翻页卡" data-en="Flip cards">翻页卡</a><a href="./" id="navrev" data-zh="复习卡" data-en="Review">复习卡</a><a class="on" href="notebook.html" data-zh="复习本" data-en="Notebook">复习本</a></nav>
+  <a class="logo" id="logo" href="notebook.html">📒 复习本</a>
+  <nav><a class="keep" href="oj.html" data-zh="刷题站" data-en="Practice">刷题站</a><a href="flip.html" data-zh="翻页卡" data-en="Flip cards">翻页卡</a><a href="./" id="navrev" data-zh="复习卡" data-en="Review">复习卡</a><a class="keep on" id="navnb" href="notebook.html" data-zh="复习本" data-en="Notebook">复习本</a><a class="keep" id="navwr" href="notebook.html#wrong">错题本</a></nav>
   <span class="sp"></span><span id="sync"></span><button class="btn" id="lang" title="中文 / English" style="margin-left:8px">EN</button>
 </div>
 <main>
-  <div class="tabs" id="tabs"><button data-tab=""></button><button data-tab="wrong"></button></div>
   <div id="wrongBox" hidden></div>
   <div id="mainBox">
   <div class="stats" id="stats"></div>
@@ -107,7 +106,7 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function applyStatic() {
-  document.documentElement.lang = NB_EN() ? 'en' : 'zh-CN'; document.title = NBT('复习本', 'Notebook');
+  document.documentElement.lang = NB_EN() ? 'en' : 'zh-CN';
   document.querySelectorAll('[data-zh]').forEach(el => el.textContent = NB_EN() ? el.dataset.en : el.dataset.zh);
   document.querySelectorAll('[data-zh-ph]').forEach(el => el.placeholder = NB_EN() ? el.dataset.enPh : el.dataset.zhPh);
   $('lang').textContent = NB_EN() ? '中' : 'EN';
@@ -129,8 +128,10 @@ const fmtDay = d => { const t = nbToday(), y = nbToday(Date.now() - NB_DAY); ret
 
 function renderTabs() {
   const n = wrongs().filter(([, v]) => !v.ok).length;
-  $('tabs').children[0].textContent = NBT('📒 学过的', '📒 Learned'); $('tabs').children[1].textContent = NBT('❌ 错题本', '❌ Mistakes') + (n ? ' ' + n : '');
-  [...$('tabs').children].forEach(b => { b.classList.toggle('on', b.dataset.tab === TAB); b.onclick = () => { TAB = b.dataset.tab; OPEN = null; history.replaceState(null, '', TAB ? '#wrong' : location.pathname + location.search); render() } });
+  const w = TAB === 'wrong';   // 复习本和错题本在导航里是并排的两页（同一个文件，靠 #wrong 区分）
+  $('logo').textContent = w ? NBT('❌ 错题本', '❌ Mistakes') : NBT('📒 复习本', '📒 Notebook'); $('logo').href = w ? 'notebook.html#wrong' : 'notebook.html';
+  document.title = w ? NBT('错题本', 'Mistakes') : NBT('复习本', 'Notebook');
+  $('navwr').textContent = NBT('错题本', 'Mistakes') + (n ? ' ' + n : ''); $('navwr').classList.toggle('on', w); $('navnb').classList.toggle('on', !w);
   $('mainBox').hidden = !!TAB; $('wrongBox').hidden = !TAB;
 }
 function renderWrong() {
@@ -241,6 +242,9 @@ async function fromHash() {
   nbTouchProblem(d, 'view'); DAY = nbToday(); OPEN = h; OPEN_DUE = false; render(); toast(NBT('这题还没记过，已记进今天的复习本', 'Not in the notebook yet; added to today'));
 }
 nbOnChange = render;
+addEventListener('hashchange', () => { const w = /^#w(rong$|:|%3A)/i.test(location.hash); if (w !== (TAB === 'wrong')) { TAB = w ? 'wrong' : ''; OPEN = null; scrollTo(0, 0) } render(); fromHash() });
+$('navnb').onclick = e => { if (TAB) { e.preventDefault(); history.pushState(null, '', location.pathname + location.search); TAB = ''; OPEN = null; scrollTo(0, 0); render() } };
+addEventListener('popstate', () => { if (!location.hash && TAB) { TAB = ''; OPEN = null; render() } });
 render(); fromHash();
 applyStatic();
 $('lang').onclick = () => { localStorage.setItem('oj.lang', NB_EN() ? 'zh' : 'en'); applyStatic(); render() };
