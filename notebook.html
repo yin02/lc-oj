@@ -122,7 +122,7 @@ async function probOf(pid) {
 }
 async function mdOf(id) { const it = NB[id]; if (!it) return ''; if (it.md) return it.md; if (it.kind === 'p' && it.pid) { const d = await probOf(it.pid); return d ? noteMD(d) : `### ${it.t}\n` } return `### ${it.t}\n` }
 const live = () => Object.entries(NB).filter(([, v]) => v && !v.del && v.kind !== 'w');
-const wrongs = () => Object.entries(NB).filter(([, v]) => v && !v.del && v.kind === 'w');
+const wrongs = () => Object.entries(NB).filter(([, v]) => v && !v.del && v.kind === 'w' && !v.sum);   // sum = 置顶的总结，不算一道错题
 const wName = v => NB_EN() ? v.te || v.t : v.t;
 const isDue = it => it.due && it.due <= Date.now() && it.day < nbToday();
 const fmtDay = d => { const t = nbToday(), y = nbToday(Date.now() - NB_DAY); return d === t ? NBT('今天', 'Today') : d === y ? NBT('昨天', 'Yesterday') : d.slice(5) };
@@ -138,26 +138,32 @@ function renderWrong() {
   const rows = (WF === 'todo' ? todo : WF === 'done' ? done : all).sort((a, b) => (((b[1].fails || []).slice(-1)[0] || {}).t || b[1].last) - (((a[1].fails || []).slice(-1)[0] || {}).t || a[1].last));
   const F = [['todo', NBT('没掌握', 'To fix'), todo.length], ['done', NBT('已掌握', 'Mastered'), done.length], ['all', NBT('全部', 'All'), all.length]];
   $('wrongBox').innerHTML = `<div class="bar"><span class="seg">${F.map(([k, n, c]) => `<button data-wf="${k}" class="${WF === k ? 'on' : ''}">${n} ${c}</button>`).join('')}</span><span class="tip">${NBT('提交没过的题会自动进来；已掌握的再错一次会自动回来', 'Failed submissions land here automatically; a mastered problem comes back if you fail it again')}</span><span class="sp"></span><button class="btn" id="cpw">${NBT('📋 复制全部 Markdown', '📋 Copy all as Markdown')}</button></div>
-    <div class="list">${rows.length ? rows.map(([id, v]) => wrongHTML(id, v)).join('') : `<div class="empty">${WF === 'done' ? NBT('还没有标「已掌握」的', 'Nothing mastered yet') : NBT('没有错题', 'No mistakes here')}</div>`}</div>`;
+    ${sumHTML()}<div class="list">${rows.length ? rows.map(([id, v]) => wrongHTML(id, v)).join('') : `<div class="empty">${WF === 'done' ? NBT('还没有标「已掌握」的', 'Nothing mastered yet') : NBT('没有错题', 'No mistakes here')}</div>`}</div>`;
   $('wrongBox').querySelectorAll('[data-wf]').forEach(b => b.onclick = () => { WF = b.dataset.wf; OPEN = null; render() });
   $('cpw').onclick = async () => { if (!rows.length) return toast(NBT('没有可复制的', 'Nothing to copy')); toast(await nbCopy(NBT('## 错题本', '## Mistakes') + '\n\n' + rows.map(([, v]) => wrongMD(v).trim()).join('\n\n') + '\n') ? NBT(`已复制 ${rows.length} 题`, `Copied ${rows.length}`) : NBT('复制失败', 'Copy failed')) };
   $('wrongBox').querySelectorAll('.item').forEach(bindItem); if (OPEN) fillWrong(OPEN);
 }
+const SUM = 'w:_sum';
+function sumHTML() {   // 置顶：反复犯的错 + 提交前检查清单
+  const v = NB[SUM]; if (!v || v.del || !v.md) return '';
+  return `<div class="list" style="margin-bottom:12px"><div class="item" data-id="${SUM}" data-due=""><div class="row"><span>📌</span><span class="t">${esc(wName(v))}</span><span class="next">${esc(fmtDay(nbToday(v.last)))}</span></div>${OPEN === SUM ? '<div class="open"></div>' : ''}</div></div>`;
+}
 function wrongHTML(id, v) {
   const f = (v.fails || []).slice(-1)[0];
   return `<div class="item" data-id="${esc(id)}" data-due=""><div class="row"><span class="dot m${v.ok ? 3 : 1}"></span><span class="t">${esc(wName(v))}</span>
-    ${v.md ? `<span class="chip c">mock</span>` : ''}${v.n ? `<span class="chip w">${NBT('错 ' + v.n + ' 次', 'failed ' + v.n + '×')}</span>` : ''}${v.okt && (!f || v.okt > f.t) ? `<span class="chip g">${NBT('后来做对了', 'solved since')}</span>` : ''}<span class="next">${esc(fmtDay(nbToday(f ? f.t : v.last)))}</span></div>${OPEN === id ? '<div class="open"></div>' : ''}</div>`;
+    ${v.md ? `<span class="chip c">${NBT('有分析', 'analysed')}</span>` : ''}${v.n ? `<span class="chip w">${NBT('错 ' + v.n + ' 次', 'failed ' + v.n + '×')}</span>` : ''}${v.okt && (!f || v.okt > f.t) ? `<span class="chip g">${NBT('后来做对了', 'solved since')}</span>` : ''}<span class="next">${esc(fmtDay(nbToday(f ? f.t : v.last)))}</span></div>${OPEN === id ? '<div class="open"></div>' : ''}</div>`;
 }
 const VEN = { '解答错误': 'Wrong Answer', '执行出错': 'Runtime Error', '超出时间限制': 'Time Limit Exceeded', '编译出错': 'Compile Error', '没有结果': 'No result' };
 function fillWrong(id) {
   const box = $('wrongBox').querySelector(`.item[data-id="${CSS.escape(id)}"] .open`), v = NB[id]; if (!box || !v) return;
+  if (v.sum) { box.innerHTML = `<div class="acts"><button class="btn" data-a="cp">${NBT('📋 复制 Markdown', '📋 Copy Markdown')}</button></div><div class="md">${mdHTML(v.md)}</div>`; box.querySelector('[data-a=cp]').onclick = async () => toast(await nbCopy('### ' + v.t + '\n\n' + v.md + '\n') ? NBT('已复制', 'Copied') : NBT('复制失败', 'Copy failed')); return }
   const fails = (v.fails || []).slice().reverse();
   const one = f => `<div class="kv"><b>${new Date(f.t).toLocaleString(NB_EN() ? 'en-US' : 'zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b><span style="color:var(--red)">${esc(NBT(f.v, VEN[f.v] || f.v))}</span>${f.total ? ` · ${NBT('过了', 'passed')} ${f.pass}/${f.total}` : ''}</div>`
     + [[NBT('输入', 'Input'), f.input], [NBT('预期', 'Expected'), f.exp], [NBT('我的输出', 'My output'), f.got], [NBT('原因', 'Reason'), /^答案不对/.test(f.why || '') ? '' : f.why]].filter(x => x[1]).map(([k, x]) => `<div class="kv"><b>${k}</b>${esc(x)}</div>`).join('')
     + (f.code ? `<pre class="code">${typeof pyHL === 'function' ? pyHL(f.code.trim()).join('\n') : esc(f.code)}</pre>` : '');
   box.innerHTML = `<div class="acts"><a class="btn pri" style="line-height:28px" href="oj.html#/p/${encodeURIComponent(v.pid)}">${NBT('💻 重做这题', '💻 Redo it')}</a><button class="btn" data-a="ok">${v.ok ? NBT('↩ 放回没掌握', '↩ Not mastered') : NBT('✅ 已掌握', '✅ Mastered')}</button><button class="btn" data-a="cp">${NBT('📋 复制 Markdown', '📋 Copy Markdown')}</button>${v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${/leetcode/.test(v.url) ? NBT('力扣原题 ↗', 'LeetCode ↗') : NBT('原文 ↗', 'Source ↗')}</a>` : ''}<button class="del" data-a="del">${NBT('删除', 'Delete')}</button></div>
     <h5>${NBT('为什么错', 'Why I got it wrong')}</h5><textarea class="whybox" placeholder="${NBT('一句话写下为什么错、下次怎么避免（自动保存）', 'One line: why it failed and how to avoid it (saved automatically)')}">${esc(v.why || '')}</textarea>
-    ${v.md ? `<h5>${NBT('mock 回放里找到的错', 'Found in the mock replay')}</h5><div class="md">${mdHTML(v.md.replace(/^#{1,4} .*\n+/, ''))}</div>` : ''}
+    ${v.md ? `<h5>${NBT('错在哪、怎么改', 'What went wrong and the fix')}</h5><div class="md">${mdHTML(v.md.replace(/^#{1,4} .*\n+/, ''))}</div>` : ''}
     ${fails.length ? `<h5>${NBT('最近一次没过', 'Latest failure')}</h5>${one(fails[0])}` : ''}
     ${fails.length > 1 ? `<details><summary style="cursor:pointer;color:var(--sub);font-size:13px">${NBT('再往前 ' + (fails.length - 1) + ' 次', (fails.length - 1) + ' earlier')}</summary>${fails.slice(1).map(one).join('')}</details>` : ''}`;
   const ta = box.querySelector('.whybox'); ta.onchange = () => { NB[id].why = ta.value.trim(); NB[id].last = Date.now(); nbSave(); toast(NBT('已保存', 'Saved')) };
