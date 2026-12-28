@@ -13,7 +13,7 @@
     '全部难度': 'All levels', '简单': 'Easy', '中等': 'Medium', '困难': 'Hard',
     '🎲 随机一题': '🎲 Random', '📅 每日一题': '📅 Daily', '继续上次': 'Resume',
     '状态': 'Status', '题目': 'Problem', '难度': 'Level', '章节': 'Chapter', '算法': 'Topics',
-    '你写过': 'yours', '没有符合条件的题': 'No problems match', '加载中…': 'Loading…', '✓ 已通过': '✓ Solved',
+    '你写过': 'yours', '没有符合条件的题': 'No problems match', '加载中…': 'Loading…', '题库加载中…': 'Loading problems…', '✓ 已通过': '✓ Solved',
     '进度存在这台设备的浏览器里': 'Progress is saved in this browser', '本地保存（没连上同步）': 'Saved locally (sync offline)',
     // 快捷键面板
     '运行（示例 / 你的用例）': 'Run (examples / your cases)', '补全弹出时选中': 'Accept a completion', '手动弹出补全': 'Show completions',
@@ -24,7 +24,7 @@
     // 做题页
     '📄 题目描述': '📄 Description', '💡 提示': '💡 Hints', '🔑 题解': '🔑 Solution', '📝 笔记': '📝 Notes', '🕘 提交记录': '🕘 Submissions',
     'Python3': 'Python3', '判题环境：未加载': 'Judge: not loaded', '判题环境：就绪': 'Judge: ready',
-    '判题环境加载中…（第一次约 10 秒）': 'Loading judge… (~10 s the first time)', '判题环境加载中…（第一次约 10 秒，之后就快了）': 'Loading judge… (~10 s the first time)',
+    'Python 环境加载中…（第一次要下载约 6 MB，之后就快了）': 'Loading Python… (about 6 MB the first time, fast afterwards)',
     '判题环境加载失败（要联网下 Pyodide）': 'Judge failed to load (needs network for Pyodide)',
     '正在装依赖（requests / stripe 等，第一次约 2–5 秒）…': 'Installing packages (requests / stripe…, ~2–5 s the first time)…',
     '⏱ 计时': '⏱ Timer', '☆ 收藏': '☆ Star', '★ 已收藏': '★ Starred', '↺ 重置': '↺ Reset', '‹ 上一题': '‹ Prev', '下一题 ›': 'Next ›', '☰ 题库': '☰ List',

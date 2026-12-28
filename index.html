@@ -6,17 +6,34 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>刷题 · 谷歌 / labuladong / 灵茶</title>
+<script>
+// 拿数据：失败、或 6 秒没开始回应就重试（最多 3 次；开始下载后网慢不打断）。三份索引一开始就同时下，不等脚本加载完
+async function getText(u) {
+  for (let i = 0; ; i++) {
+    const ac = new AbortController(); let t = setTimeout(() => ac.abort(), i < 2 ? 6000 : 30000);
+    try { const r = await fetch(u, { signal: ac.signal }); clearTimeout(t); t = setTimeout(() => ac.abort(), 60000); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.text() }
+    catch (e) { if (i >= 2) throw e; await new Promise(f => setTimeout(f, 300)) } finally { clearTimeout(t) }
+  }
+}
+// 离线缓存：等它接管（最多 4 秒）再下 Python 环境，这样下过一次就存住，中途刷新也不用从头下
+window.SWOK = new Promise(f => {
+  const sw = navigator.serviceWorker; if (!sw) return f();
+  sw.register('sw.js').catch(f); if (sw.controller) return f();
+  sw.addEventListener('controllerchange', f, { once: true }); setTimeout(f, 4000);
+});
+window.PRE = {}; ['oj/index.json', 'oj/lists.json', 'oj/links.json'].forEach(u => { PRE[u] = getText(u).then(JSON.parse); PRE[u].catch(() => {}) });
+</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css">
-<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/python/python.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/matchbrackets.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/closebrackets.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/comment/comment.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/selection/active-line.min.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/hint/show-hint.min.css">
-<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/hint/show-hint.min.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/material-darker.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.css" media="print" onload="this.media='all'">
+<script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/python/python.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/edit/closebrackets.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/comment/comment.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/selection/active-line.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/hint/show-hint.min.css" media="print" onload="this.media='all'">
+<script defer src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/hint/show-hint.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/theme/material-darker.min.css" media="print" onload="this.media='all'">
 <script src="auth.js"></script>
 <script src="runner.js"></script>
 <script src="oj-i18n.js"></script>
@@ -190,6 +207,10 @@ body.edfull #prob { grid-template-columns: 1fr !important } body.edfull .pane.le
 #keys.on { display: block } #keys table { width: 100% } #keys td { padding: 4px 0; border: 0; background: none !important }
 #keys kbd { font: 12px var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg) }
 #daily.done { border-color: var(--green); color: var(--green) }
+.spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--acc, #2f6fea); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 8px }
+@keyframes spin { to { transform: rotate(360deg) } }
+td.loading, .loading { text-align: center; color: var(--sub); padding: 48px 0 !important }
+#env.busy i { animation: envp 1s ease-in-out infinite } @keyframes envp { 50% { opacity: .25 } }
 .CodeMirror-gutters { background: #fafafa; border-right: 1px solid #f0f0f0 }
 .CodeMirror-activeline-background { background: #f5f8ff }
 .CodeMirror-hints { font: 13px/1.5 var(--mono); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); border: 1px solid #e5e7eb; padding: 3px 0; max-height: 16em; z-index: 50 }
@@ -292,7 +313,7 @@ small.fub { color: #7c3aed }
     <button class="btn blue" id="cont" style="display:none">继续上次</button>
   </div>
   <div class="tags" id="tags"></div>
-  <table><thead><tr><th class="st">状态</th><th>题目</th><th class="lv">难度</th><th class="g">章节</th><th class="a">算法</th></tr></thead><tbody id="rows"></tbody></table>
+  <table><thead><tr><th class="st">状态</th><th>题目</th><th class="lv">难度</th><th class="g">章节</th><th class="a">算法</th></tr></thead><tbody id="rows"><tr><td colspan="5" class="loading"><span class="spin"></span><span data-ld>题库加载中…</span></td></tr></tbody></table>
   <div class="more" id="more"></div>
 </div>
 
@@ -418,6 +439,7 @@ function filtered() {
   });
 }
 function renderList() {
+  if (!IDX.length) return;   // 题库还在下：留着「加载中」，别画成空列表
   deckCards(); meLine(); dailyPaint();
   const groups = [...new Set(inDeck().map(e => e.g))];
   $('grp').innerHTML = '<option value="">全部章节（' + groups.length + '）</option>' + groups.map(g => `<option ${g === VIEW.grp ? 'selected' : ''}>${esc(g)}</option>`).join('');
@@ -452,7 +474,7 @@ PyRun.onStatus(st => {
   wReady = st === 'ready'; const en = LANG === 'en', e = $('env');
   e.className = st === 'ready' ? 'ready' : st === 'fail' ? 'fail' : 'busy';
   e.title = st === 'ready' ? (en ? 'Judge: ready' : '判题环境：就绪') : st === 'installing' ? (en ? 'Installing packages (requests / stripe…, ~2–5 s the first time)' : '正在装依赖（requests / stripe 等，第一次约 2–5 秒）…')
-          : st === 'fail' ? (en ? 'Judge failed to load (needs network for Pyodide)' : '判题环境加载失败（要联网下 Pyodide）') : (en ? 'Loading judge… (~10 s the first time)' : '判题环境加载中…（第一次约 10 秒）');
+          : st === 'fail' ? (en ? 'Judge failed to load (needs network for Pyodide)' : '判题环境加载失败（要联网下 Pyodide）') : (en ? 'Loading Python… (about 6 MB the first time)' : 'Python 环境加载中…（第一次要下载约 6 MB）');
 });
 const worker = () => PyRun.worker(), judge = (fn, args, ms) => PyRun.judge(fn, args, ms);
 
@@ -476,23 +498,41 @@ $('lang').onclick = () => setLang(LANG === 'en' ? 'zh' : 'en');
 setTimeout(() => setLang(LANG));
 function richText(s) { return esc(s).replace(/&lt;b&gt;/g, '<b>').replace(/&lt;\/b&gt;/g, '</b>') }
 
+// 题目数据预取：鼠标移到某一行、或打开一题后的上一题 / 下一题，先在后台拿好，点开就不用等。只存最近 40 题
+const PF = new Map();
+function getProb(id, use) {
+  let x = PF.get(id);
+  if (!x) { x = getText('oj/p/' + id + '.json'); x.catch(() => PF.delete(id)); PF.set(id, x); if (PF.size > 40) PF.delete(PF.keys().next().value) }
+  return use ? x.then(t => JSON.parse(t)) : x;   // 存原文、用时再解析：页面会改题目对象，不能共用一份
+}
+$('rows').addEventListener('mouseover', e => { const r = e.target.closest && e.target.closest('tr.row'); if (r) getProb(r.dataset.id) });
 async function openProb(id) {
   if (!IDX.length) return;   // 题库还没加载完（加载完会自己再走一次路由），别把深链接踢回题库
   const e = BYID[id]; if (!e) { location.hash = '#/'; return }
   document.body.classList.add('inprob'); window.scrollTo(0, 0);
   localStorage.setItem('oj.last', id);
-  $('lbody').innerHTML = '<div class="lock">加载中…</div>';
+  const slow = setTimeout(() => { $('lbody').innerHTML = '<div class="loading"><span class="spin"></span>' + (LANG === 'en' ? 'Loading problem…' : '题目加载中…') + '</div>' }, 150);   // 很快就到的不闪「加载中」
   let d;
-  try { d = await (await fetch('oj/p/' + id + '.json')).json() } catch (err) { $('lbody').innerHTML = '<div class="lock">题目加载失败：' + esc(err) + '</div>'; return }
+  try { d = await getProb(id, true) } catch (err) { clearTimeout(slow); $('lbody').innerHTML = '<div class="lock">题目加载失败：' + esc(err) + '</div>'; return }
+  clearTimeout(slow);
+  if (location.hash !== '#/p/' + encodeURIComponent(id) && location.hash !== '#/p/' + id) return;   // 等的时候已经点去别的题了
   CUR = d; CUR.last = null; CUR.showSol = false; CUR.ci = 0; navSync(d);
   try { CUR.cases = JSON.parse(localStorage.getItem('oj.cases.' + id)) } catch (err) { CUR.cases = null }
   favPaint(); tmPaint(); recsTabLabel();
   document.title = (LANG === 'en' && d.en ? d.en.title : d.title) + ' · 刷题';
-  initEditor();
+  ltab('desc'); ctab('case'); worker();   // 题面先出来，编辑器脚本没下完也不挡
+  if (!ED) {
+    const w = setTimeout(() => toast(LANG === 'en' ? 'Editor is still loading…' : '编辑器还在加载…'), 1500);
+    await CMREADY; clearTimeout(w);
+    if (!window.CodeMirror) { toast(LANG === 'en' ? 'Editor failed to load. Refresh to retry.' : '编辑器没加载出来，刷新一下重试'); return }
+    if (CUR !== d) return;   // 等的时候换题了
+    initEditor();
+  }
   const saved = P[id] && P[id].code;
   LOADING_CODE = true; ED.setValue(saved || starterOf(d)); ED.clearHistory(); LOADING_CODE = false;
-  ltab('desc'); ctab('case'); worker();
+  setTimeout(() => { [1, -1].forEach(k => { const n = neighbor(k); if (n) getProb(n.id || n) }) }, 400);
 }
+const CMREADY = new Promise(f => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', f, { once: true }) : f());
 function initEditor() {
   if (ED) return;
   ED = CodeMirror.fromTextArea($('code'), Object.assign(PyRun.editorOpts(), {
@@ -767,7 +807,7 @@ function ctab(t) {
   } else {
     const R = CUR.last;
     if (!R) { b.innerHTML = '<div class="lock">先运行或提交</div>'; return }
-    if (R.pending) { b.innerHTML = `<div class="verdict pend">${R.pending}</div>`; return }
+    if (R.pending) { b.innerHTML = `<div class="verdict pend"><span class="spin"></span>${R.pending}</div>`; return }
     b.innerHTML = resultHTML(R);
     b.querySelectorAll('.cases button').forEach(x => x.onclick = () => { R.sel = +x.dataset.i; ctab('res') });
   }
@@ -827,7 +867,7 @@ async function go(kind) {
   if (!CUR || CUR.busy) return;
   const d = CUR, code = ED.getValue(); CUR.busy = true;
   $('run').disabled = $('submit').disabled = true;
-  CUR.last = { pending: wReady ? (kind === 'submit' ? '提交中…' : '运行中…') : '判题环境加载中…（第一次约 10 秒，之后就快了）' }; ctab('res');
+  CUR.last = { pending: wReady ? (kind === 'submit' ? '提交中…' : '运行中…') : 'Python 环境加载中…（第一次要下载约 6 MB，之后就快了）' }; ctab('res');
   let res;
   if (d.judge === 'mock') {
     const M = d.mock;
@@ -854,7 +894,7 @@ async function go(kind) {
     if (LT === 'desc' || LT === 'subs') ltab(LT);
   }
 }
-const doRun = () => go('run'), doSubmit = () => go('submit');
+const doRun = () => ED && go('run'), doSubmit = () => ED && go('submit');
 
 /* ----- 收藏 ----- */
 function favPaint() { const f = CUR && P[CUR.id] && P[CUR.id].fav; $('fav').textContent = f ? '★ 已收藏' : '☆ 收藏'; $('fav').classList.toggle('on', !!f) }
@@ -881,9 +921,10 @@ setInterval(() => { if (document.body.classList.contains('inprob')) { tmPaint();
 $('timer').onclick = () => { const t = TM[CUR.id] = TM[CUR.id] || { acc: 0, t0: 0 }; if (t.t0) { t.acc += Date.now() - t.t0; t.t0 = 0 } else t.t0 = Date.now(); tmSave(); tmPaint() };
 $('tmreset').onclick = () => { delete TM[CUR.id]; tmSave(); tmPaint(); toast('计时已清零') };
 $('run').onclick = doRun; $('submit').onclick = doSubmit;
-$('savebtn').onclick = () => saveNow();
-$('reset').onclick = () => { if (confirmLike('会清掉你写的代码')) { ED.setValue(starterOf(CUR)); toast('已恢复起手代码') } };
-function neighbor(dx) { const arr = filtered(); let i = arr.findIndex(e => e.id === CUR.id); if (i < 0) { i = IDX.findIndex(e => e.id === CUR.id); const n = IDX[i + dx]; return n && n.id } const n = arr[i + dx]; return n && n.id }
+$('savebtn').onclick = () => ED && saveNow();
+$('reset').onclick = () => { if (ED && confirmLike('会清掉你写的代码')) { ED.setValue(starterOf(CUR)); toast('已恢复起手代码') } };
+// 以网址里的题为准：连点「下一题」时上一题可能还没加载完，按 CUR 算会原地踏步
+function neighbor(dx) { const m = location.hash.match(/^#\/p\/(.+)$/), cid = m ? decodeURIComponent(m[1]) : CUR && CUR.id; const arr = filtered(); let i = arr.findIndex(e => e.id === cid); if (i < 0) { i = IDX.findIndex(e => e.id === cid); const n = IDX[i + dx]; return n && n.id } const n = arr[i + dx]; return n && n.id }
 $('prev').onclick = () => { const n = neighbor(-1); n ? location.hash = '#/p/' + n : toast('已经是第一题') };
 $('next').onclick = () => { const n = neighbor(1); n ? location.hash = '#/p/' + n : toast('已经是最后一题') };
 // ▾ 接下来：不离开做题页，列出当前题单 / 筛选里本题前 1 道 + 后 10 道，点哪道开哪道
@@ -1001,7 +1042,7 @@ async function doSync() {
     if (changed) { localStorage.setItem(LS, JSON.stringify(P)); if (!document.body.classList.contains('inprob')) renderList(); else meLine() }
     // 正开着的这题在别的设备上改过：编辑器里没有没存的改动时，换成服务器上的最新代码
     if (curId && CUR && CUR.id === curId && ED && !EDITING) {
-      const nv = P[curId] && P[curId].code, ev = ED.getValue();
+      const nv = P[curId] && P[curId].code, ev = ED ? ED.getValue() : nv;
       if (nv != null && nv !== ev && ev === (curBefore != null ? curBefore : starterOf(CUR))) {
         const cur = ED.getCursor(); LOADING_CODE = true; ED.setValue(nv); LOADING_CODE = false; ED.setCursor(cur);
         toast(LANG === 'en' ? 'Loaded your latest code from another device' : '已载入你在别的设备上写的最新代码');
@@ -1023,11 +1064,13 @@ function route() {
 addEventListener('hashchange', route);
 (async () => {
   recsInit();
-  try { LISTS = await (await fetch('oj/lists.json')).json() } catch (e) { LISTS = {} }
-  try { IDX = (await (await fetch('oj/index.json')).json()).items } catch (e) { $('rows').innerHTML = '<tr><td colspan=4 class="empty">题库加载失败：' + esc(e) + '</td></tr>'; return }
+  try { LISTS = await PRE['oj/lists.json'] } catch (e) { LISTS = {} }
+  try { IDX = (await PRE['oj/index.json']).items } catch (e) { $('rows').innerHTML = '<tr><td colspan=4 class="empty">题库加载失败：' + esc(e) + '</td></tr>'; return }
   IDX.forEach(e => BYID[e.id] = e);
-  try { LINKS = await (await fetch('oj/links.json')).json() } catch (e) {}
+  try { LINKS = await PRE['oj/links.json'] } catch (e) {}
   route(); meLine();
+  // 列表出来后趁空闲把 Python 准备好，第一次点「运行」不用等（开了省流量就不提前下）
+  if (!(navigator.connection && navigator.connection.saveData)) SWOK.then(() => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => worker()), 500));
   if (STATIC) {
     $('navrev').href = REV;
     $('io').style.display = 'inline-flex';

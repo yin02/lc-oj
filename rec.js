@@ -23,11 +23,15 @@
     label();
   }
   // LOCAL = 这个账号不能传 Notion；R_N / R_L = 这一次录屏传不传 Notion、存不存本地
-  let LOCAL = false, parts = [], R_N = false, R_L = false, resetT = null, SITE = false, siteQ = Promise.resolve(), siteOK = false, siteSeq = -1, EXT = 'mp4';
+  let LOCAL = false, VIA = false, parts = [], R_N = false, R_L = false, resetT = null, SITE = false, siteQ = Promise.resolve(), siteOK = false, siteSeq = -1, EXT = 'mp4';
   const resetLater = ms => { clearTimeout(resetT); resetT = setTimeout(() => { if (!rec) label() }, ms) };   // 过几秒把按钮文字恢复成「⏺ 录屏」（新录屏开始时会清掉）
   // 12-27：能传 Notion 的账号（站长、管理员）在 mock 页面也默认传 Notion；换了 key，旧的「mock 默认存本地」不再生效
   const MODEKEY = () => 'oj.rec.mode2' + (window.REC_LOCAL ? '.mock' : '');
   const getMode = () => LOCAL ? 'local' : (['notion', 'local', 'both'].includes(localStorage.getItem(MODEKEY())) ? localStorage.getItem(MODEKEY()) : 'notion');
+  // 画质：站长 / 管理员经 Mac 压缩（默认 2K）；其他账号在浏览器里直接录小（默认 1080p）。原画 = 屏幕原始分辨率
+  const QS = { 720: [1280, 720, 80000], 1080: [1920, 1080, 110000], 1440: [2560, 1440, 200000], 0: [3840, 2400, 320000] };
+  const getQ = () => { const v = localStorage.getItem('oj.rec.q'); return v !== null && QS[v] ? v : LOCAL ? '1080' : '1440' };
+  const qName = q => ({ 720: '720p', 1080: '1080p', 1440: '2K', 0: say('原画（屏幕原始分辨率）', 'Original (screen resolution)') })[q];
   const modeName = m => ({ notion: say('只传 Notion', 'Notion only'), local: say('只存本地', 'This computer only'), both: say('Notion + 本地都要', 'Notion + this computer') })[m];
   let rec = null, streams = [], id = null, seq = -1, t0 = 0, tick = null, probs = [], pids = [], probT = null, ac = null;
 
@@ -57,11 +61,10 @@
     btn.style.cssText = 'height:28px;font-size:12px';
     at.parentNode.insertBefore(btn, at);
     btn.onclick = () => (rec ? stop() : start());
-    if (LOCAL) { label(); return }   // 不能传 Notion 的账号：只能存本地，不显示 ▾
     dbtn = document.createElement('button');
     dbtn.className = 'btn'; dbtn.id = 'recdst'; dbtn.textContent = '▾';
     dbtn.style.cssText = 'height:28px;font-size:12px;padding:0 7px;margin-left:-4px';
-    dbtn.title = say('选录屏存到哪：Notion / 本地 / 都要，以及传哪个 Notion 页', 'Choose where recordings go: Notion / this computer / both, and which Notion page');
+    dbtn.title = LOCAL ? say('选录屏画质', 'Recording quality') : say('选画质、录屏存到哪：Notion / 本地 / 都要，以及传哪个 Notion 页', 'Choose quality and where recordings go: Notion / this computer / both, and which Notion page');
     at.parentNode.insertBefore(dbtn, at);
     dbtn.onclick = e => { e.stopPropagation(); panel ? closePanel() : openPanel() };
     // 「📹 我的录屏」：直接打开录屏要传去的那个 Notion 页（只对传 Notion 的账号显示；公开的 GitHub Pages 版不显示，免得把私人页地址挂到公网上）
@@ -103,16 +106,20 @@
   }
 
   async function start() {
-    const mode = getMode(); R_N = mode !== 'local'; R_L = mode !== 'notion'; clearTimeout(resetT);
+    const mode = getMode(), q = QS[getQ()]; R_N = mode !== 'local'; R_L = mode !== 'notion'; clearTimeout(resetT);
+    VIA = !LOCAL;   // VIA = 原始画面先交给这台 Mac 压缩（再传 Notion / 存「下载」）
     let scr;
     try {
       scr = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: 15, width: { max: R_N ? 2560 : 1920 }, height: { max: R_N ? 1440 : 1080 }, displaySurface: 'monitor' }, audio: true,
+        video: { frameRate: VIA ? 15 : 10, width: { max: q[0] }, height: { max: q[1] }, displaySurface: 'monitor' }, audio: true,
         monitorTypeSurfaces: 'include', selfBrowserSurface: 'include', surfaceSwitching: 'include'
       });
     } catch (e) { tip(say('没有开始录屏（没选屏幕或没给权限）', 'Recording not started')); return }
-    if (R_N) try { await connect() }
-    catch (e) { scr.getTracks().forEach(t => t.stop()); tip(e.message); return }
+    if (VIA) try { await (R_N ? connect() : Promise.race([connect(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 6000))])) }
+    catch (e) {
+      if (R_N) { scr.getTracks().forEach(t => t.stop()); tip(e.message); return }
+      VIA = false; try { await scr.getVideoTracks()[0].applyConstraints({ frameRate: 10, width: { max: q[0] }, height: { max: q[1] } }) } catch (_) {}   // 不在自己的 Mac 上：直接录小文件
+    }
     let mic = null;
     try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }) } catch (_) {}
     streams = [scr, mic].filter(Boolean);
@@ -120,30 +127,30 @@
     try { scr.getVideoTracks()[0].contentHint = 'text' } catch (_) {}   // 代码画面：编码器优先保字清楚
     const auds = streams.filter(s => s.getAudioTracks().length);
     if (auds.length) {
-      ac = new AudioContext(); const dst = ac.createMediaStreamDestination(); dst.channelCount = R_N ? 2 : 1;   // 只存本地：单声道，文件小一半
+      ac = new AudioContext(); const dst = ac.createMediaStreamDestination(); dst.channelCount = 1;   // 单声道：说话够用，文件小一半
       auds.forEach(s => ac.createMediaStreamSource(s).connect(dst));
       dst.stream.getAudioTracks().forEach(t => out.addTrack(t));
     }
     // 优先 mp4（H.264 + AAC，Mac 自带播放器、微信都能放）；老浏览器才退回 webm
-    const mime = [...(R_N ? ['video/mp4;codecs=avc1.640033,mp4a.40.2'] : []), 'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+    const mime = ['video/mp4;codecs=avc1.640033,mp4a.40.2', 'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
     EXT = /mp4/.test(mime) ? 'mp4' : 'webm';
     id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); seq = -1; probs = []; pids = []; t0 = Date.now();
     noteProb();
     const dest = getDest();
     parts = [];
-    if (R_N) try { await send('start', { id, meta: { started: t0, problems: probs, pids, page: dest.id, page_title: dest.title } }) }
+    if (VIA) try { await send('start', { id, meta: { started: t0, problems: probs, pids, page: dest.id, page_title: dest.title, notion: R_N, local: R_L } }) }
     catch (e) { streams.forEach(s => s.getTracks().forEach(t => t.stop())); tip(say('连不上录屏服务：', 'Recorder service unreachable: ') + e.message); return }
     siteOK = false; siteSeq = -1; siteQ = Promise.resolve();
-    if (SITE && EXT === 'mp4' && !R_N) siteOK = await siteCall('start', { id }, JSON.stringify({ name: fileBase(), room: new URLSearchParams(location.search).get('room') || '', pids })).then(() => true, () => false);
-    // 只存本地：画面 130k + 单声道 AAC（约 66k）≈ 一小时 80 MB，字能看清。
-    // 传 Notion（站长 / 管理员）：浏览器先用 5 Mbps 录 2K（最高 2560×1440），Mac 再压（x264 crf28）
-    rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: R_N ? 5000000 : 130000, audioBitsPerSecond: R_N ? 128000 : 64000 });
+    if (SITE && EXT === 'mp4' && !VIA) siteOK = await siteCall('start', { id }, JSON.stringify({ name: fileBase(), room: new URLSearchParams(location.search).get('room') || '', pids })).then(() => true, () => false);
+    // VIA：浏览器先用高码率录原始画面，Mac 再压（x264 medium crf32 10 帧 + 单声道 HE-AAC 32k），一小时约 35–80 MB
+    // 不经过 Mac：浏览器直接用低码率录
+    rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: VIA ? (q[0] > 2560 ? 8000000 : 5000000) : q[2], audioBitsPerSecond: VIA ? 128000 : 48000 });
     const myId = id;
     rec.ondataavailable = ev => {
       if (!ev.data || !ev.data.size) return;
-      if (R_L) parts.push(ev.data);
+      if (R_L && !VIA) parts.push(ev.data);
       if (siteOK) { const b = ev.data, myq = ++siteSeq; siteQ = siteQ.then(() => siteCall('chunk', { id: myId, seq: myq }, b).catch(() => siteCall('chunk', { id: myId, seq: myq }, b)).catch(() => { siteOK = false; tip(say('传到网站的那份断了（本机下载不受影响）', 'Site copy stopped (local download unaffected)')) })) }
-      if (R_N) { seq += 1; send('chunk', { id: myId, seq, blob: ev.data }).catch(e => tip(say('录屏片段没存上：', 'Chunk not saved: ') + e.message)) }
+      if (VIA) { seq += 1; send('chunk', { id: myId, seq, blob: ev.data }).catch(e => tip(say('录屏片段没存上：', 'Chunk not saved: ') + e.message)) }
     };
     rec.onstop = () => finish(myId);
     scr.getVideoTracks()[0].addEventListener('ended', () => { if (rec && rec.state !== 'inactive') rec.stop() });
@@ -170,14 +177,15 @@
     streams.forEach(s => s.getTracks().forEach(t => t.stop())); streams = [];
     if (ac) { try { ac.close() } catch (_) {} ac = null }
     rec = null;
-    if (R_L) { window.removeEventListener('beforeunload', warnUnload); download(secs) }
+    window.removeEventListener('beforeunload', warnUnload);
+    if (R_L && !VIA) download(secs);
     if (siteOK) { const sid = myId; siteQ.then(() => siteCall('finish', { id: sid }, JSON.stringify({ secs, name: fileBase(), pids }))).then(() => tip(say('网站上也存了一份（保留 3 天）：去「📼 我的录屏」（recs.html）能下载、删除', 'A copy is on the site for 3 days: see "📼 My recordings" (recs.html)'))).catch(() => {}) }
-    if (!R_N) return;
-    label('⏳ ' + say('传 Notion 中', 'Uploading'));
+    if (!VIA) return;
+    label('⏳ ' + (R_N ? say('传 Notion 中', 'Uploading') : say('压缩中', 'Compressing')));
     try {
       // 最后一块 dataavailable 在 stop 之前已经发出；iframe 里按顺序处理，finish 一定排在它后面
-      await send('finish', { id: myId, meta: { seconds: secs, problems: probs, pids } });
-      tip(say('录屏结束（' + fmt(secs) + '），正在转码并传到 Notion…', 'Stopped (' + fmt(secs) + '), uploading to Notion…'));
+      await send('finish', { id: myId, meta: { seconds: secs, problems: probs, pids, name: fileBase() } });
+      tip(say('录屏结束（' + fmt(secs) + '），正在压缩' + (R_L ? '，压完存进「下载」文件夹' : '') + (R_N ? '，然后传到 Notion' : '') + '…', 'Stopped (' + fmt(secs) + '), compressing' + (R_L ? ', then saving to Downloads' : '') + (R_N ? ', then uploading to Notion' : '') + '…'));
       watch(myId);
     } catch (e) { label(); tip(say('结束时出错：', 'Error: ') + e.message) }
   }
@@ -188,22 +196,23 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    if (!R_N) { label('✓ ' + say('已下载', 'Downloaded')); resetLater(6000) }   // 两个都要时，按钮接着显示「传 Notion 中」
-    tip(say('录屏结束（' + fmt(secs) + '），已存到「下载」文件夹（~/Downloads）：', 'Stopped (' + fmt(secs) + '), saved to Downloads: ') + name + (R_N ? say('；同时在传 Notion', '; also uploading to Notion') : ''));
+    label('✓ ' + say('已下载', 'Downloaded')); resetLater(6000);
+    tip(say('录屏结束（' + fmt(secs) + '），已存到「下载」文件夹（~/Downloads）：', 'Stopped (' + fmt(secs) + '), saved to Downloads: ') + name);
   }
   function watch(myId) {
-    let n = 0;
+    let n = 0, told = false; const toN = R_N;
     const poll = async () => {
       n += 1;
       try {
         const list = await send('status', {});
         const j = (list || []).find(x => x.id === myId);
-        if (j && j.state === 'done') { if (!rec) label('✓ ' + say('已传 Notion', 'In Notion')); tip(say('✓ 录屏已传到 Notion：', '✓ Uploaded to Notion: ') + j.title); resetLater(8000); return }
-        if (j && j.state === 'failed') { if (!rec) label(); tip(say('录屏上传失败，会自动重试：', 'Upload failed, will retry: ') + (j.err || '')); return }
+        if (j && j.local && !told) { told = true; tip(say('✓ 已存到「下载」文件夹（', '✓ Saved to Downloads (') + j.mb + ' MB' + say('）：', '): ') + j.local) }
+        if (j && j.state === 'done') { if (!rec) label('✓ ' + (toN ? say('已传 Notion', 'In Notion') : say('已存本地', 'Saved'))); if (toN) tip(say('✓ 录屏已传到 Notion（', '✓ Uploaded to Notion (') + j.mb + ' MB' + say('）：', '): ') + j.title); resetLater(8000); return }
+        if (j && j.state === 'failed') { if (!rec) label(); tip(say('录屏处理失败，会自动重试：', 'Processing failed, will retry: ') + (j.err || '')); return }
       } catch (_) {}
-      if (n < 240) setTimeout(poll, 15000); else if (!rec) label();
+      if (n < 260) setTimeout(poll, n < 20 ? 3000 : 15000); else if (!rec) label();
     };
-    setTimeout(poll, 5000);
+    setTimeout(poll, 2000);
   }
 
   // 连 Mac 上的录屏服务。公网页面连 127.0.0.1 要过 Chrome 的「本地网络访问」：
@@ -274,17 +283,23 @@
     panel.style.cssText = `position:fixed;top:${r.bottom + 6}px;right:${Math.max(8, innerWidth - r.right)}px;z-index:60;width:340px;background:var(--panel,#fff);color:var(--text,#222);border:1px solid var(--line,#ddd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px;font-size:13px`;
     const esc2 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const md = getMode();
-    panel.innerHTML = `<div style="font-weight:600;margin-bottom:6px">${say('录完存到哪', 'Save recordings to')}</div>`
+    const size = LOCAL ? { 720: 45, 1080: 60, 1440: 100, 0: 150 } : { 720: 30, 1080: 40, 1440: 50, 0: 65 };   // 大概每小时 MB（12-27 用真实录屏量的）
+    const qHtml = `<div style="font-weight:600;margin-bottom:6px">${say('画质', 'Quality')}</div>`
+      + ['720', '1080', '1440', '0'].map(k => `<label style="display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer"><input type="radio" name="recq" value="${k}" ${k === getQ() ? 'checked' : ''}><span style="flex:1">${qName(k)}</span><small style="color:var(--faint,#999)">${say('一小时约 ', '~')}${size[k]} MB${say('', '/h')}</small></label>`).join('')
+      + `<div style="font-size:12px;color:var(--sub,#666);margin:2px 0 10px">${say('画面动得多会更大。', 'More motion means larger files.')}</div>`;
+    panel.innerHTML = LOCAL ? qHtml + `<div style="font-size:12px;color:var(--sub,#666)">${say('录完自动下载 mp4 到「下载」文件夹。', 'An mp4 downloads when you stop.')}</div>` : qHtml + `<div style="font-weight:600;margin-bottom:6px">${say('录完存到哪', 'Save recordings to')}</div>`
       + ['notion', 'local', 'both'].map(m => `<label style="display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer"><input type="radio" name="recmode" value="${m}" ${m === md ? 'checked' : ''}><span>${modeName(m)}</span></label>`).join('')
-      + `<div style="font-size:12px;color:var(--sub,#666);margin:2px 0 10px">${say('本地 = 录完自动下载 mp4 到「下载」文件夹（一般是 ~/Downloads），一小时约 80 MB。', 'This computer = an mp4 downloads to your Downloads folder when you stop (about 80 MB per hour).')}</div>`
+      + `<div style="font-size:12px;color:var(--sub,#666);margin:2px 0 10px">${say('本地 = 录完先在 Mac 上压小，再自动存进「下载」文件夹（~/Downloads）。', 'This computer = compressed on your Mac first, then saved to ~/Downloads.')}</div>`
       + `<div id="recnotion" style="${md === 'local' ? 'opacity:.45' : ''}"><div style="font-weight:600;margin-bottom:8px">${say('录屏传到哪个 Notion 页', 'Upload recordings to')}</div>`
       + list.map(p => `<label style="display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer"><input type="radio" name="recdest" value="${esc2(p.id)}" ${p.id === cur.id ? 'checked' : ''}><span>${esc2(p.title)}</span>${p.id === DEF.id ? `<small style="color:var(--faint,#999)">${say('默认', 'default')}</small>` : ''}</label>`).join('')
       + `<div style="margin-top:10px;color:var(--sub,#666)">${say('或者贴一个 Notion 页面链接：', 'Or paste a Notion page link:')}</div>
          <div style="display:flex;gap:6px;margin-top:6px"><input id="recurl" placeholder="https://www.notion.so/…" style="flex:1;min-width:0;height:28px;border:1px solid var(--line,#ddd);border-radius:6px;padding:0 8px;background:transparent;color:inherit"><button class="btn" id="recok" style="height:28px;font-size:12px">${say('用这页', 'Use')}</button></div>
          <div id="recmsg" style="margin-top:6px;font-size:12px;color:var(--sub,#666)">${say('每次录屏会在这一页下面建一个「题目 · 日期」折叠列表，视频放在里面。', 'Each recording becomes a "problem · date" toggle on this page.')}</div></div>`
-      + (SITE ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#ddd);font-size:12px;color:var(--sub,#666)">${say('网站上也会存一份，保留 3 天：', 'A copy is also kept on the site for 3 days: ')}<a href="recs.html" style="color:var(--acc,#2f6fea)">📼 ${say('我的录屏', 'My recordings')}</a></div>` : '');
+      + (false ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#ddd);font-size:12px;color:var(--sub,#666)">${say('网站上也会存一份，保留 3 天：', 'A copy is also kept on the site for 3 days: ')}<a href="recs.html" style="color:var(--acc,#2f6fea)">📼 ${say('我的录屏', 'My recordings')}</a></div>` : '');
     document.body.appendChild(panel);
     setTimeout(() => document.addEventListener('click', outside, true));
+    panel.querySelectorAll('input[name=recq]').forEach(x => x.onchange = () => { localStorage.setItem('oj.rec.q', x.value); tip(say('录屏画质：', 'Recording quality: ') + qName(x.value) + (rec ? say('（下一次录屏生效）', ' (applies to the next recording)') : '')) });
+    if (LOCAL) return;
     panel.querySelectorAll('input[name=recmode]').forEach(x => x.onchange = () => {
       localStorage.setItem(MODEKEY(), x.value); label();
       panel.querySelector('#recnotion').style.opacity = x.value === 'local' ? '.45' : '';
