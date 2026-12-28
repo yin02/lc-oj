@@ -6,6 +6,7 @@
   const CSS = `.an{border:1px solid var(--line);border-radius:10px;margin:10px 0 14px;overflow:hidden;background:var(--card,transparent)}
 .an .cap{min-height:46px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.55}.an .cap small{display:block;opacity:.7;font-size:12.5px}
 .an .st{padding:10px 12px;overflow:auto;max-height:46vh;min-height:120px}
+.an .code .st{padding:0;min-height:0;overflow:visible}
 .an .bar{display:flex;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .an .bar button,.an .bar select{border:1px solid var(--line);background:transparent;color:inherit;border-radius:7px;padding:4px 10px;font-size:13px;cursor:pointer;min-width:34px}
 .an .bar button.pl{background:#2f6fed;color:#fff;border-color:#2f6fed}.an .bar input[type=range]{flex:1;min-width:90px;accent-color:#2f6fed}.an .bar .no{font-size:12px;opacity:.7;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -18,7 +19,7 @@
 .an .c u{display:block;text-decoration:none;font-size:10px;opacity:.45;line-height:1.5}.an .c em{display:block;font:600 11.5px/1.3 ui-monospace,Menlo,monospace;color:#2f6fed;font-style:normal}
 .an .neg b{color:#d9480f}.an .tch b{border-color:#f59f00;background:rgba(245,159,0,.14)}.an .chg b,.an .chip.chg{border-color:#2b9348;background:rgba(43,147,72,.2)}
 .an .chips{display:flex;gap:6px;flex-wrap:wrap}.an .chip{border:1.5px solid var(--line);border-radius:7px;padding:2px 8px;font:13px ui-monospace,Menlo,monospace;transition:background .25s}.an .chip s{text-decoration:none;opacity:.6}
-.an table{border-collapse:separate;border-spacing:3px}.an td{border:1.5px solid var(--line);border-radius:5px;min-width:26px;height:26px;text-align:center;font:13px ui-monospace,Menlo,monospace;padding:0 4px}.an td.h{border:0;font-size:10px;opacity:.5}.an td.p{opacity:1;color:#2f6fed;font-weight:700}
+.an table{width:auto;border-collapse:separate;border-spacing:3px}.an td{border:1.5px solid var(--line);border-radius:5px;min-width:26px;height:26px;text-align:center;font:13px ui-monospace,Menlo,monospace;padding:0 4px}.an td.h{border:0;font-size:10px;opacity:.5}.an td.p{opacity:1;color:#2f6fed;font-weight:700}
 .an td.tch{border-color:#f59f00;background:rgba(245,159,0,.14)}.an td.chg{border-color:#2b9348;background:rgba(43,147,72,.2)}
 .an svg text{font:600 13px ui-monospace,Menlo,monospace;fill:currentColor}.an svg .pt{font-size:11.5px;fill:#2f6fed}
 .an .edit{display:none;padding:8px 12px;border-bottom:1px solid var(--line)}.an .edit.show{display:block}.an .edit textarea{width:100%;box-sizing:border-box;min-height:64px;font:13px ui-monospace,Menlo,monospace;background:transparent;color:inherit;border:1px solid var(--line);border-radius:7px;padding:7px}

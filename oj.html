@@ -656,6 +656,7 @@ function memHTML(nm, en) {
 }
 function deepHTML(d, x, en) {
   const p = d.deep; if (!p || p.key !== x.key) return '';
+  if (!p.ex && !p.see) return '';   // 只有动画
   if (!p.ex) return `<p class="solcx">📖 <a href="#/p/${p.see}">${en ? 'Detailed walkthrough of this problem ›' : '这道题的详细讲解 ›'}</a></p>`;
   return `<details class="mem" open><summary>📖 ${en ? 'Walkthrough' : '详细讲解'}</summary>${p.ex[en ? 1 : 0].map(t => `<p>${esc(t)}</p>`).join('')}<p><b>${en ? 'Watch out: ' : '最容易写错：'}</b>${esc(p.trap[en ? 1 : 0])}</p></details>`;
 }
