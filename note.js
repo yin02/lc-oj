@@ -89,6 +89,7 @@ function wrongMD(w) {
   const L = [`### ${w.t}`]; if (w.url) L.push(`[${/leetcode/.test(w.url) ? '力扣' : '原题'}](${w.url})`);
   if (w.why) L.push('', '**为什么错**', w.why);
   if (w.md) L.push('', w.md.replace(/^#{1,4} .*\n+/, ''));
+  if (w.ai && w.ai.md) L.push('', '**AI 分析**', '', w.ai.md);
   const f = (w.fails || []).slice(-1)[0];
   if (f) {
     L.push('', `**最近一次没过**：${f.v || ''}${f.total ? `（过了 ${f.pass}/${f.total}）` : ''}`);

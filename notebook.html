@@ -61,6 +61,7 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
 .chip.w { background: var(--red-bg); color: var(--red) } .chip.g { background: var(--green-bg); color: var(--green) }
 .kv { margin: 6px 0; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-all } .kv b { font-family: -apple-system, "PingFang SC", sans-serif; font-weight: 500; color: var(--sub); margin-right: 6px }
 .whybox { width: 100%; min-height: 58px; border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; background: var(--panel); color: inherit; resize: vertical } .open h5 { margin: 14px 0 4px; font-size: 13px }
+.aibox { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 12px 14px; margin: 0 0 12px; font-size: 13.5px; line-height: 1.7 } .aibox input, .aibox select { border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; font: inherit; background: var(--panel); color: inherit } .aibox .r { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 } .aibox input { flex: 1 1 240px; min-width: 0 } .aierr { color: var(--red); font-size: 13px; margin: 8px 0 }
 .empty { padding: 26px; text-align: center; color: var(--sub) }
 #add { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0 }
 #add input, #add textarea { width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; margin-bottom: 8px }
@@ -81,6 +82,8 @@ nav a { white-space: nowrap }
   <span class="sp"></span><span id="sync"></span><button class="btn" id="lang" title="中文 / English" style="margin-left:8px">EN</button>
 </div>
 <main>
+  <div id="viewing" class="aibox" hidden></div>
+  <div id="aiset" class="aibox" hidden></div>
   <div id="wrongBox" hidden></div>
   <div id="mainBox">
   <div class="stats" id="stats"></div>
@@ -113,7 +116,10 @@ function applyStatic() {
 }
 let tt; function toast(m) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2200) }
 if (NB_STATIC) $('navrev').href = 'review.html';
-let DAY = nbToday(), KIND = '', OPEN = null, TAB = location.hash === '#wrong' || /^#w(:|%3A)/i.test(location.hash) ? 'wrong' : '', WF = 'todo';
+// 管理员看别人的错题本：notebook.html?u=账号#wrong。只读：不读写本机的复习本、不同步
+const VIEW = NB_STATIC ? '' : new URLSearchParams(location.search).get('u') || '';
+if (VIEW) { NB = {}; nbSave = () => {}; nbPushSoon = () => {}; nbSync = async () => 'view' }
+let DAY = nbToday(), KIND = '', OPEN = null, TAB = VIEW || location.hash === '#wrong' || /^#w(:|%3A)/i.test(location.hash) ? 'wrong' : '', WF = 'todo';
 const PROB = {};   // pid -> 题目数据（拿来生成笔记）
 async function probOf(pid) {
   if (!PROB[pid]) PROB[pid] = fetch('oj/p/' + encodeURIComponent(pid) + '.json').then(r => r.ok ? r.json() : null).catch(() => null);
@@ -138,8 +144,9 @@ function renderWrong() {
   const all = wrongs(), todo = all.filter(([, v]) => !v.ok), done = all.filter(([, v]) => v.ok);
   const rows = (WF === 'todo' ? todo : WF === 'done' ? done : all).sort((a, b) => (((b[1].fails || []).slice(-1)[0] || {}).t || b[1].last) - (((a[1].fails || []).slice(-1)[0] || {}).t || a[1].last));
   const F = [['todo', NBT('没掌握', 'To fix'), todo.length], ['done', NBT('已掌握', 'Mastered'), done.length], ['all', NBT('全部', 'All'), all.length]];
-  $('wrongBox').innerHTML = `<div class="bar"><span class="seg">${F.map(([k, n, c]) => `<button data-wf="${k}" class="${WF === k ? 'on' : ''}">${n} ${c}</button>`).join('')}</span><span class="tip">${NBT('提交没过的题会自动进来；已掌握的再错一次会自动回来', 'Failed submissions land here automatically; a mastered problem comes back if you fail it again')}</span><span class="sp"></span><button class="btn" id="cpw">${NBT('📋 复制全部 Markdown', '📋 Copy all as Markdown')}</button></div>
+  $('wrongBox').innerHTML = `<div class="bar"><span class="seg">${F.map(([k, n, c]) => `<button data-wf="${k}" class="${WF === k ? 'on' : ''}">${n} ${c}</button>`).join('')}</span><span class="tip">${NBT('提交没过的题会自动进来；已掌握的再错一次会自动回来', 'Failed submissions land here automatically; a mastered problem comes back if you fail it again')}${!VIEW && window.ME && !ME.noauth && ME.role !== 'admin' ? NBT('；管理员也看得到', '; admins can see this too') : ''}</span><span class="sp"></span>${VIEW ? '' : aiBar(todo)}<button class="btn" id="cpw">${NBT('📋 复制全部 Markdown', '📋 Copy all as Markdown')}</button></div>
     ${sumHTML()}<div class="list">${rows.length ? rows.map(([id, v]) => wrongHTML(id, v)).join('') : `<div class="empty">${WF === 'done' ? NBT('还没有标「已掌握」的', 'Nothing mastered yet') : NBT('没有错题', 'No mistakes here')}</div>`}</div>`;
+  aiBind(todo);
   $('wrongBox').querySelectorAll('[data-wf]').forEach(b => b.onclick = () => { WF = b.dataset.wf; OPEN = null; render() });
   $('cpw').onclick = async () => { if (!rows.length) return toast(NBT('没有可复制的', 'Nothing to copy')); toast(await nbCopy(NBT('## 错题本', '## Mistakes') + '\n\n' + rows.map(([, v]) => wrongMD(v).trim()).join('\n\n') + '\n') ? NBT(`已复制 ${rows.length} 题`, `Copied ${rows.length}`) : NBT('复制失败', 'Copy failed')) };
   $('wrongBox').querySelectorAll('.item').forEach(bindItem); if (OPEN) fillWrong(OPEN);
@@ -152,7 +159,63 @@ function sumHTML() {   // 置顶：反复犯的错 + 提交前检查清单
 function wrongHTML(id, v) {
   const f = (v.fails || []).slice(-1)[0];
   return `<div class="item" data-id="${esc(id)}" data-due=""><div class="row"><span class="dot m${v.ok ? 3 : 1}"></span><span class="t">${esc(wName(v))}</span>
-    ${v.md ? `<span class="chip c">${NBT('有分析', 'analysed')}</span>` : ''}${v.n ? `<span class="chip w">${NBT('错 ' + v.n + ' 次', 'failed ' + v.n + '×')}</span>` : ''}${v.okt && (!f || v.okt > f.t) ? `<span class="chip g">${NBT('后来做对了', 'solved since')}</span>` : ''}<span class="next">${esc(fmtDay(nbToday(f ? f.t : v.last)))}</span></div>${OPEN === id ? '<div class="open"></div>' : ''}</div>`;
+    ${v.md || (v.ai && v.ai.md) ? `<span class="chip c">${NBT('有分析', 'analysed')}</span>` : ''}${v.n ? `<span class="chip w">${NBT('错 ' + v.n + ' 次', 'failed ' + v.n + '×')}</span>` : ''}${v.okt && (!f || v.okt > f.t) ? `<span class="chip g">${NBT('后来做对了', 'solved since')}</span>` : ''}<span class="next">${esc(fmtDay(nbToday(f ? f.t : v.last)))}</span></div>${OPEN === id ? '<div class="open"></div>' : ''}</div>`;
+}
+/* ---------- AI 分析（12-27）：每个人填自己的 OpenRouter key，只存在这台浏览器（localStorage oj.orkey），从浏览器直接发给 OpenRouter，不经过本站服务器 ---------- */
+const AIBUSY = {}, AIERR = {}, AIMODELS = [['anthropic/claude-haiku-5.5', () => NBT('便宜：每题约 $0.001', 'Cheap: about $0.001 each')], ['anthropic/claude-sonnet-5.6', () => NBT('更细：每题约 $0.02', 'More thorough: about $0.02 each')]];
+const aiKey = () => localStorage.getItem('oj.orkey') || '', aiModel = () => { const m = localStorage.getItem('oj.ormodel'); return AIMODELS.some(x => x[0] === m) ? m : AIMODELS[0][0] };
+const aiLeft = todo => todo.filter(([, v]) => !v.md && !(v.ai && v.ai.md) && (v.fails || []).some(f => f.code));
+let AIALL = false;
+function aiBar(todo) { const n = aiLeft(todo).length; return `${n > 1 && aiKey() ? `<button class="btn" id="aiall"${AIALL ? ' disabled' : ''}>${AIALL ? NBT('🤖 分析中…', '🤖 Analysing…') : NBT(`🤖 分析剩下 ${n} 题`, `🤖 Analyse ${n} left`)}</button>` : ''}<button class="btn" id="aikey">${aiKey() ? NBT('🔑 AI 设置', '🔑 AI settings') : NBT('🔑 填自己的 AI key', '🔑 Add your AI key')}</button>` }
+function aiBind(todo) {
+  if ($('aikey')) $('aikey').onclick = () => aiPanel($('aiset').hidden);
+  if ($('aiall')) $('aiall').onclick = async () => { AIALL = true; for (const [id] of aiLeft(todo)) { if (!await aiRun(id, true)) break } AIALL = false; render() };
+}
+function aiPanel(open) {
+  const b = $('aiset'); b.hidden = !open; if (!open) return;
+  b.innerHTML = `<b>${NBT('用自己的 OpenRouter key 分析错题', 'Analyse mistakes with your own OpenRouter key')}</b>
+    <div>${NBT('点错题里的「AI 分析」时，题目和你没过的代码会发给 OpenRouter，费用算在你自己的 key 上。key 只存在这台浏览器里，不会传到本站；退出登录会清掉。建议给这个 key 设一个消费上限。', 'When you tap “AI analysis”, the problem and your failed code go to OpenRouter and the cost is charged to your key. The key stays in this browser, is never sent to this site, and is cleared when you log out. Setting a spending limit on the key is a good idea.')} <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">${NBT('去建一个 key ↗', 'Create a key ↗')}</a></div>
+    <div class="r"><input id="orkey" type="password" autocomplete="off" spellcheck="false" placeholder="${aiKey() ? NBT('已保存；要换就贴新的', 'Saved; paste a new one to replace it') : 'sk-or-…'}"><select id="ormodel">${AIMODELS.map(([m, n]) => `<option value="${m}"${m === aiModel() ? ' selected' : ''}>${m.split('/')[1]} · ${n()}</option>`).join('')}</select></div>
+    <div class="r"><button class="btn pri" id="orsave">${NBT('保存', 'Save')}</button>${aiKey() ? `<button class="btn" id="orclr">${NBT('删掉 key', 'Remove key')}</button>` : ''}<button class="btn" id="orx">${NBT('关闭', 'Close')}</button></div>`;
+  $('orsave').onclick = () => { const k = $('orkey').value.trim(); if (!k && !aiKey()) return toast(NBT('先贴 key', 'Paste a key first')); if (k && !/^sk-or-\S{10,}$/.test(k)) return toast(NBT('这不像 OpenRouter 的 key（以 sk-or- 开头）', 'That does not look like an OpenRouter key (starts with sk-or-)')); if (k) localStorage.setItem('oj.orkey', k); localStorage.setItem('oj.ormodel', $('ormodel').value); aiPanel(false); for (const i in AIERR) delete AIERR[i]; render(); toast(NBT('已保存在这台浏览器', 'Saved in this browser')) };
+  if ($('orclr')) $('orclr').onclick = () => { localStorage.removeItem('oj.orkey'); aiPanel(false); render(); toast(NBT('key 已删掉', 'Key removed')) };
+  $('orx').onclick = () => aiPanel(false); b.scrollIntoView({ block: 'nearest' });
+}
+async function aiRun(id, quiet) {
+  if (!aiKey()) { aiPanel(true); return false }
+  const v = NB[id]; if (!v || AIBUSY[id]) return false;
+  const fs = (v.fails || []).filter(f => f.code); if (!fs.length) { AIERR[id] = NBT('这题没有留下代码，没法分析', 'No code was saved for this one'); render(); return false }
+  AIBUSY[id] = 1; delete AIERR[id]; render();
+  try {
+    const d = await probOf(v.pid) || {}, en = NB_EN(), cut = (s, n) => String(s || '').slice(0, n);
+    const sys = en ? 'You review interview-practice code that failed. Find what is actually wrong, using the failing case. Keep it short and plain. Output Markdown only, in this shape: first line "> one-sentence verdict"; then a numbered list, each item "**what is wrong** → how to fix it" quoting the exact code; then "**Next time**: one habit that would have caught this"; then a python block with only the corrected part of THEIR code. Do not rewrite it into a different approach unless their approach cannot work; if so, say why with a small example. No headings.'
+      : '你在帮人看刷题没通过的代码。对照没过的用例找出真正错在哪，不要猜。用简体中文，短句、白话。只输出 Markdown，格式固定：第一行「> 一句话结论」；然后编号列表，每条「**错在哪** → 怎么改」，引用他写的原代码；然后「**下次**：一个能提前发现这个错的习惯」；最后一个 python 代码块，只放在他自己代码上改好的那一段。除非他的思路本身行不通，不要换解法；行不通就用一个小例子说明为什么。不要写标题。';
+    const usr = `# ${en ? 'Problem' : '题目'}\n${v.t}\n${cut(en && d.en && d.en.q || d.q, 6000)}\n\n# ${en ? 'Accepted solution, for reference' : '参考题解'}\n${cut(d.nc || d.ref, 5000)}\n\n# ${en ? 'Failed attempts, oldest first' : '他没过的提交，从早到晚'}\n`
+      + fs.map((f, i) => `## ${i + 1}: ${f.v || ''} ${f.total ? f.pass + '/' + f.total : ''}\n${[['input', f.input], ['expected', f.exp], ['got', f.got], ['error', f.why]].filter(x => x[1]).map(x => x[0] + ': ' + cut(x[1], 800)).join('\n')}\n\`\`\`python\n${cut(f.code, 6000)}\n\`\`\``).join('\n\n');
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 90000);
+    let r; try { r = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: ac.signal, referrerPolicy: 'no-referrer', credentials: 'omit', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + aiKey() }, body: JSON.stringify({ model: aiModel(), max_tokens: 4000, messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }] }) }) } finally { clearTimeout(tm) }
+    const o = await r.json().catch(() => ({}));
+    if (!r.ok || o.error) { const c = r.ok ? +(o.error.code || 0) : r.status; throw new Error(c === 401 ? NBT('key 不对或已失效，点「AI 设置」换一个', 'The key is wrong or revoked; replace it in AI settings') : c === 402 ? NBT('这个 key 余额不够或到上限了', 'This key is out of credit or at its limit') : c === 429 ? NBT('请求太频繁，等一会儿再点', 'Rate limited; try again shortly') : (o.error && o.error.message || 'HTTP ' + r.status)) }
+    const md = ((o.choices || [])[0] || {}).message && o.choices[0].message.content; if (!md || !String(md).trim()) throw new Error(NBT('AI 没有返回内容，再点一次', 'Empty reply; try again'));
+    const w = NB[id]; if (!w || w.del) return false; w.ai = { md: String(md).trim().slice(0, 12000), model: aiModel(), t: Date.now(), cost: o.usage && o.usage.cost || 0 }; w.last = Date.now(); nbSave(); if (!quiet) toast(NBT('分析好了', 'Done')); return true;
+  } catch (e) { AIERR[id] = e.name === 'AbortError' ? NBT('等太久了，再点一次', 'Timed out; try again') : e.message === 'Failed to fetch' ? NBT('连不上 OpenRouter，检查网络', 'Could not reach OpenRouter') : e.message; return false }
+  finally { delete AIBUSY[id]; render() }
+}
+async function loadView() {
+  const b = $('viewing'); b.hidden = false; const say = h => { b.innerHTML = h };
+  say(NBT('加载中…', 'Loading…'));
+  try {
+    const r = await fetch('api/admin/wrongs?u=' + encodeURIComponent(VIEW), { cache: 'no-store' });
+    if (r.status === 403) return say(NBT('只有管理员能看别人的错题本。', 'Only admins can open other people’s mistakes.') + ' <a href="notebook.html#wrong">' + NBT('看我自己的', 'Open mine') + '</a>');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const o = await r.json(), m = {}; for (const [k, v] of Object.entries(o.book || {})) NB[k.slice(3)] = v;
+    try { (await (await fetch('oj/index.json')).json()).items.forEach(e => { m[e.id] = e }) } catch (_) {}
+    const nm = (e, k) => (e.p && m[e.p] ? (m[e.p][k] || m[e.p].t) + ' › ' : '') + (e[k] || e.t), pg = {};
+    for (const [pid, x] of Object.entries(o.items || {})) pg[pid] = { subs: x.fails.concat(x.okt ? [{ ok: true, t: x.okt }] : []) };
+    nbBackfill(pg, pid => m[pid] && { t: nm(m[pid], 't'), te: nm(m[pid], 'te'), u: m[pid].u });
+    say(`👁 ${NBT('正在看', 'Viewing')} <b>${esc(VIEW)}</b> ${NBT('的错题本（只读）', '’s mistakes (read only)')} · <a href="admin.html">${NBT('回后台', 'Back to admin')}</a>`);
+  } catch (e) { say('✕ ' + NBT('没加载出来：', 'Could not load: ') + esc(e.message)) }
+  $('sync').textContent = ''; render();
 }
 const VEN = { '解答错误': 'Wrong Answer', '执行出错': 'Runtime Error', '超出时间限制': 'Time Limit Exceeded', '编译出错': 'Compile Error', '没有结果': 'No result' };
 function fillWrong(id) {
@@ -162,12 +225,14 @@ function fillWrong(id) {
   const one = f => `<div class="kv"><b>${new Date(f.t).toLocaleString(NB_EN() ? 'en-US' : 'zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b><span style="color:var(--red)">${esc(NBT(f.v, VEN[f.v] || f.v))}</span>${f.total ? ` · ${NBT('过了', 'passed')} ${f.pass}/${f.total}` : ''}</div>`
     + [[NBT('输入', 'Input'), f.input], [NBT('预期', 'Expected'), f.exp], [NBT('我的输出', 'My output'), f.got], [NBT('原因', 'Reason'), /^答案不对/.test(f.why || '') ? '' : f.why]].filter(x => x[1]).map(([k, x]) => `<div class="kv"><b>${k}</b>${esc(x)}</div>`).join('')
     + (f.code ? `<pre class="code">${typeof pyHL === 'function' ? pyHL(f.code.trim()).join('\n') : esc(f.code)}</pre>` : '');
-  box.innerHTML = `<div class="acts"><a class="btn pri" style="line-height:28px" href="oj.html#/p/${encodeURIComponent(v.pid)}">${NBT('💻 重做这题', '💻 Redo it')}</a><button class="btn" data-a="ok">${v.ok ? NBT('↩ 放回没掌握', '↩ Not mastered') : NBT('✅ 已掌握', '✅ Mastered')}</button><button class="btn" data-a="cp">${NBT('📋 复制 Markdown', '📋 Copy Markdown')}</button>${v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${/leetcode/.test(v.url) ? NBT('力扣原题 ↗', 'LeetCode ↗') : NBT('原文 ↗', 'Source ↗')}</a>` : ''}<button class="del" data-a="del">${NBT('删除', 'Delete')}</button></div>
-    <h5>${NBT('为什么错', 'Why I got it wrong')}</h5><textarea class="whybox" placeholder="${NBT('一句话写下为什么错、下次怎么避免（自动保存）', 'One line: why it failed and how to avoid it (saved automatically)')}">${esc(v.why || '')}</textarea>
+  box.innerHTML = `<div class="acts"><a class="btn pri" style="line-height:28px" href="oj.html#/p/${encodeURIComponent(v.pid)}">${VIEW ? NBT('💻 看题目', '💻 Open problem') : NBT('💻 重做这题', '💻 Redo it')}</a>${VIEW ? '' : `<button class="btn" data-a="ai"${AIBUSY[id] ? ' disabled' : ''}>${AIBUSY[id] ? NBT('🤖 分析中…', '🤖 Analysing…') : v.ai ? NBT('🤖 重新分析', '🤖 Analyse again') : NBT('🤖 AI 分析', '🤖 AI analysis')}</button>`}<button class="btn" data-a="ok"${VIEW ? ' hidden' : ''}>${v.ok ? NBT('↩ 放回没掌握', '↩ Not mastered') : NBT('✅ 已掌握', '✅ Mastered')}</button><button class="btn" data-a="cp">${NBT('📋 复制 Markdown', '📋 Copy Markdown')}</button>${/^https?:/.test(v.url || '') ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${/leetcode/.test(v.url) ? NBT('力扣原题 ↗', 'LeetCode ↗') : NBT('原文 ↗', 'Source ↗')}</a>` : ''}<button class="del" data-a="del"${VIEW ? ' hidden' : ''}>${NBT('删除', 'Delete')}</button></div>${AIERR[id] ? `<div class="aierr">✕ ${esc(AIERR[id])}</div>` : ''}
+    <h5>${NBT('为什么错', 'Why I got it wrong')}</h5><textarea class="whybox"${VIEW ? ' readonly' : ''} placeholder="${NBT('一句话写下为什么错、下次怎么避免（自动保存）', 'One line: why it failed and how to avoid it (saved automatically)')}">${esc(v.why || '')}</textarea>
     ${v.md ? `<h5>${NBT('错在哪、怎么改', 'What went wrong and the fix')}</h5><div class="md">${mdHTML(v.md.replace(/^#{1,4} .*\n+/, ''))}</div>` : ''}
+    ${v.ai && v.ai.md ? `<h5>${NBT('🤖 AI 分析', '🤖 AI analysis')} <small style="font-weight:400;color:var(--sub)">${esc((v.ai.model || '').split('/').pop())}${v.ai.cost ? ' · $' + (+v.ai.cost).toFixed(4) : ''} · ${NBT('AI 写的，可能有错，改完自己跑一遍', 'written by AI and can be wrong; run the fix yourself')}</small></h5><div class="md">${mdHTML(v.ai.md)}</div>` : ''}
     ${fails.length ? `<h5>${NBT('最近一次没过', 'Latest failure')}</h5>${one(fails[0])}` : ''}
     ${fails.length > 1 ? `<details><summary style="cursor:pointer;color:var(--sub);font-size:13px">${NBT('再往前 ' + (fails.length - 1) + ' 次', (fails.length - 1) + ' earlier')}</summary>${fails.slice(1).map(one).join('')}</details>` : ''}`;
   const ta = box.querySelector('.whybox'); ta.onchange = () => { NB[id].why = ta.value.trim(); NB[id].last = Date.now(); nbSave(); toast(NBT('已保存', 'Saved')) };
+  const aib = box.querySelector('[data-a=ai]'); if (aib) aib.onclick = () => aiRun(id);
   box.querySelector('[data-a=ok]').onclick = () => { const y = !v.ok; nbMaster(id, y); OPEN = null; render(); toast(y ? NBT('✅ 移到「已掌握」', '✅ Moved to Mastered') : NBT('放回「没掌握」了', 'Moved back')) };
   box.querySelector('[data-a=cp]').onclick = async () => toast(await nbCopy(wrongMD(NB[id])) ? NBT('已复制', 'Copied') : NBT('复制失败', 'Copy failed'));
   box.querySelector('[data-a=del]').onclick = () => { if (confirmLike(NBT('从错题本删掉这题', 'Delete from mistakes'))) { NB[id].del = true; NB[id].last = Date.now(); nbSave(); OPEN = null; render(); toast(NBT('已删除', 'Deleted')) } };
@@ -175,6 +240,7 @@ function fillWrong(id) {
 // 旧的提交记录补进错题本：服务器上的 + 这台浏览器里的
 let IDXP = null;
 async function backfill() {
+  if (VIEW) return;
   const pg = {}; try { Object.assign(pg, JSON.parse(localStorage.getItem('oj.v1')) || {}) } catch (_) {}
   for (const [k, v] of Object.entries(nbCards || {})) if (k.startsWith('oj:')) { const o = pg[k.slice(3)]; if (!o || (v.last || 0) > (o.last || 0)) pg[k.slice(3)] = v }
   if (!Object.entries(pg).some(([pid, p]) => !NB['w:' + pid] && ((p && p.subs) || []).some(s => s && s.ok === false))) return;
@@ -242,13 +308,13 @@ async function fromHash() {
   nbTouchProblem(d, 'view'); DAY = nbToday(); OPEN = h; OPEN_DUE = false; render(); toast(NBT('这题还没记过，已记进今天的复习本', 'Not in the notebook yet; added to today'));
 }
 nbOnChange = render;
-addEventListener('hashchange', () => { const w = /^#w(rong$|:|%3A)/i.test(location.hash); if (w !== (TAB === 'wrong')) { TAB = w ? 'wrong' : ''; OPEN = null; scrollTo(0, 0) } render(); fromHash() });
-$('navnb').onclick = e => { if (TAB) { e.preventDefault(); history.pushState(null, '', location.pathname + location.search); TAB = ''; OPEN = null; scrollTo(0, 0); render() } };
-addEventListener('popstate', () => { if (!location.hash && TAB) { TAB = ''; OPEN = null; render() } });
+addEventListener('hashchange', () => { if (VIEW) return; const w = /^#w(rong$|:|%3A)/i.test(location.hash); if (w !== (TAB === 'wrong')) { TAB = w ? 'wrong' : ''; OPEN = null; scrollTo(0, 0) } render(); fromHash() });
+$('navnb').onclick = e => { if (TAB && !VIEW) { e.preventDefault(); history.pushState(null, '', location.pathname + location.search); TAB = ''; OPEN = null; scrollTo(0, 0); render() } };
+addEventListener('popstate', () => { if (!location.hash && TAB && !VIEW) { TAB = ''; OPEN = null; render() } });
 render(); fromHash();
 applyStatic();
 $('lang').onclick = () => { localStorage.setItem('oj.lang', NB_EN() ? 'zh' : 'en'); applyStatic(); render() };
-(async () => { $('sync').textContent = NB_STATIC ? NBT('复习本存在这台设备的浏览器里', 'Stored in this browser') : NBT('同步中…', 'Syncing…'); const r = await nbSync(); if (!NB_STATIC) $('sync').textContent = r === 'ok' ? NBT('已同步 ', 'Synced ') + new Date().toTimeString().slice(0, 5) : NBT('本地保存（没连上同步）', 'Saved locally (sync unreachable)'); render(); fromHash(); backfill() })();
+(async () => { if (VIEW) return loadView(); if (window.ME_READY) ME_READY.then(() => render()); $('sync').textContent = NB_STATIC ? NBT('复习本存在这台设备的浏览器里', 'Stored in this browser') : NBT('同步中…', 'Syncing…'); const r = await nbSync(); if (!NB_STATIC) $('sync').textContent = r === 'ok' ? NBT('已同步 ', 'Synced ') + new Date().toTimeString().slice(0, 5) : NBT('本地保存（没连上同步）', 'Saved locally (sync unreachable)'); render(); fromHash(); backfill() })();
 </script>
 </body>
 </html>

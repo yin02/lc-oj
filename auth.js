@@ -3,7 +3,7 @@
    GitHub Pages（纯静态）和 Mac 兜底（没开账号功能）什么都不做。
    换了账号：清掉这台浏览器里上一个人的做题进度（偏好设置如语言、主题保留），再从服务器拉自己的。 */
 (function () {
-  const PROG = ['oj.v1', 'flip-v1', 'lccards.v1', 'lc.nb', 'oj.last', 'oj.tm', 'lc.cfg'];
+  const PROG = ['oj.v1', 'flip-v1', 'lccards.v1', 'lc.nb', 'oj.last', 'oj.tm', 'lc.cfg', 'oj.orkey'];   // oj.orkey = 自己填的 OpenRouter key，退出 / 换人就清
   const PROG_PREFIX = ['oj.mcase.', 'oj.cases.'];
   window.lcClearProgress = function () {
     for (const k of Object.keys(localStorage)) if (PROG.includes(k) || PROG_PREFIX.some(p => k.startsWith(p))) localStorage.removeItem(k);
