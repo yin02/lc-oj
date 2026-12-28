@@ -39,6 +39,7 @@ window.PRE = {}; ['oj/index.json', 'oj/lists.json', 'oj/links.json'].forEach(u =
 <script src="oj-i18n.js"></script>
 <script src="pyhl.js"></script>
 <script src="copycode.js"></script>
+<script src="est.js"></script>
 <script src="note.js"></script>
 <script src="rec.js" defer></script>
 <style>
@@ -712,6 +713,10 @@ function anInit(d, x, en) {
     OjAnim.open(box, { prob: d.mock ? { mock: d.mock } : { tests: d.tests }, code: x.code, notes: p.notes, t: p.t, en, judge });
   };
 }
+/* 看数据范围推算法：题目里默认展开、题解里默认收起，点过就记住 */
+function estBox(d, en, at) { const v = estGet('oj.est.' + at); return `<div data-est="${at}">${EST.html(d.est, en, v == null ? at === 'q' : v === '1')}</div>` }
+function estGet(k) { try { return localStorage.getItem(k) } catch (e) { return null } }
+document.addEventListener('toggle', e => { const t = e.target; if (t.classList && t.classList.contains('est') && t.parentNode.dataset.est) try { localStorage.setItem('oj.est.' + t.parentNode.dataset.est, t.open ? '1' : '0') } catch (x) {} }, true);
 function consHTML(c, en) {   // 数据范围（和力扣一样放在示例后面）。est = 估计的；own = 谷歌题 / 追问题，没有官方范围
   if (!c || !c.c || !c.c.length) return '';
   const line = x => { const t = esc(Array.isArray(x) ? x[en ? 1 : 0] : x).replace(/(\d+)\^(-?\w+)/g, '$1<sup>$2</sup>'); return Array.isArray(x) ? t : `<code>${t}</code>` };
@@ -745,7 +750,7 @@ function ltab(t) {
       h += `<h3>${L('示例 ', 'Example ')}${i + 2}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(inp)}\n<b>${L('输出：', 'Output: ')}</b>${esc(x.out)}${x.why ? `\n<div class="exwhy"><b>${L('解释：', 'Explanation: ')}</b>${esc(E ? x.why_en || x.why : x.why)}</div>` : ''}</div>${x.setup ? exPic(x.setup, x.out) : ''}`;
     });
     if (v.understand && v.understand.examples) v.understand.examples.forEach(x => { if (x.why) h += `<div class="ex" style="margin-top:8px"><b>${esc(x.name || L('说明', 'Note'))}${L('：', ': ')}</b>${esc(x.why)}</div>` });
-    h += consHTML(d.cons, !!E);
+    h += consHTML(d.cons, !!E) + estBox(d, !!E, 'q');
     if (v.understand && v.understand.ask && v.understand.ask.length) h += `<h3>${L('面试时先问清楚', 'Clarify with the interviewer first')}</h3><ul class="plain">` + v.understand.ask.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
     if (d.fu && (d.fu.judge.length || d.fu.talk.length)) {
       h += `<h3>${L('面试追问', 'Interview follow-ups')}</h3><div class="fu">`;
@@ -794,7 +799,7 @@ function ltab(t) {
       anInit(d, x, en);
       $('cpsol').onclick = () => { if (confirmLike('会覆盖你编辑器里的代码')) { ED.setValue(x.code); toast(en ? 'Copied to the editor' : '已复制到编辑器') } };
     };
-    b.innerHTML = `${tabs.length > 1 ? `<div class="soltabs" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}<button id="crowdgo" hidden></button></div>` : '<div class="soltabs" id="soltabs" style="margin:0"><button id="crowdgo" hidden></button></div>'}<div id="solbody"></div><div id="crowd"></div>`;
+    b.innerHTML = `${tabs.length > 1 ? `<div class="soltabs" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}<button id="crowdgo" hidden></button></div>` : '<div class="soltabs" id="soltabs" style="margin:0"><button id="crowdgo" hidden></button></div>'}${estBox(d, en, 'sol')}<div id="solbody"></div><div id="crowd"></div>`;
     $('crowdgo').onclick = () => $('crowd').scrollIntoView({ behavior: 'smooth' });
     $('soltabs').querySelectorAll('[data-k]').forEach(bt => bt.onclick = () => show(+bt.dataset.k));
     show(0); crowdInit(d, en, tabs.map(x => x.code)); const sb = $('solbody'); if (!MEM) memReady().then(() => { if ($('solbody') === sb) { const k = [...$('soltabs').querySelectorAll('[data-k]')].findIndex(x => x.classList.contains('on')); if (!$('anbox').querySelector('.an')) show(Math.max(0, k)) } });
