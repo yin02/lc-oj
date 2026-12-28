@@ -630,6 +630,13 @@ function opsShow(ops) {
   return JSON.stringify(o.map(x => x[0])) + '\n' + JSON.stringify(o.map(x => x.slice(1)));
 }
 
+function consHTML(c, en) {   // 数据范围（和力扣一样放在示例后面）。est = 估计的；own = 谷歌题 / 追问题，没有官方范围
+  if (!c || !c.c || !c.c.length) return '';
+  const line = x => { const t = esc(Array.isArray(x) ? x[en ? 1 : 0] : x).replace(/(\d+)\^(-?\w+)/g, '$1<sup>$2</sup>'); return Array.isArray(x) ? t : `<code>${t}</code>` };
+  const note = c.own ? (en ? 'No official limits here. These are typical sizes for the intended complexity; in an interview, ask first.' : '这题没有官方范围，这是按解法复杂度估的常见规模；面试时要先问') : c.est ? (en ? 'Estimated; check the original problem.' : '这几条是估计的，以原题为准') : '';
+  return `<h3>${en ? 'Constraints' : '数据范围'}</h3><ul class="plain cons">${c.c.map(x => `<li>${line(x)}</li>`).join('')}</ul>${note ? `<div class="note">${note}</div>` : ''}`;
+}
+
 /* ----- 左边：描述 / 提示 / 题解 / 提交记录 ----- */
 let LT = 'desc';
 function ltab(t) {
@@ -656,6 +663,7 @@ function ltab(t) {
       h += `<h3>${L('示例 ', 'Example ')}${i + 2}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(inp)}\n<b>${L('输出：', 'Output: ')}</b>${esc(x.out)}${x.why ? `\n<div class="exwhy"><b>${L('解释：', 'Explanation: ')}</b>${esc(E ? x.why_en || x.why : x.why)}</div>` : ''}</div>${x.setup ? exPic(x.setup, x.out) : ''}`;
     });
     if (v.understand && v.understand.examples) v.understand.examples.forEach(x => { if (x.why) h += `<div class="ex" style="margin-top:8px"><b>${esc(x.name || L('说明', 'Note'))}${L('：', ': ')}</b>${esc(x.why)}</div>` });
+    h += consHTML(d.cons, !!E);
     if (v.understand && v.understand.ask && v.understand.ask.length) h += `<h3>${L('面试时先问清楚', 'Clarify with the interviewer first')}</h3><ul class="plain">` + v.understand.ask.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
     if (d.fu && (d.fu.judge.length || d.fu.talk.length)) {
       h += `<h3>${L('面试追问', 'Interview follow-ups')}</h3><div class="fu">`;
