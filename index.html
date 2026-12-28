@@ -275,7 +275,7 @@ small.fub { color: #7c3aed }
 <body>
 <div class="top">
   <a class="logo" href="#/"><b>LC</b>刷题</a>
-  <nav><a href="#/" class="on">题库</a><a href="flip.html" id="navflip">翻页卡</a><a href="./" id="navrev">复习卡</a><a href="notebook.html">📒 复习本</a><a href="mock.html" id="navmock">👥 一起 mock</a></nav>
+  <nav><a href="#/" class="on">题库</a><a href="flip.html" id="navflip">翻页卡</a><a href="./" id="navrev">复习卡</a><a href="notebook.html">📒 复习本</a><a href="mock.html" id="navmock">👥 一起 mock</a><a href="people.html" id="navppl">👀 大家在刷</a></nav>
   <span class="sp"></span>
   <span id="sync"></span>
   <span id="io" style="display:none;gap:6px"><button class="btn" id="expP" style="height:28px;font-size:12px">导出进度</button><label class="btn" style="height:28px;font-size:12px;line-height:26px">导入进度<input type="file" id="impP" accept=".json" hidden></label></span>
@@ -372,7 +372,7 @@ function listItems(k) {   // 题单里的题按题单顺序排，章节换成题
 const LS = 'oj.v1';
 // GitHub Pages 是纯静态：没有 api/sync，进度只存在这台设备的浏览器里，用导出/导入搬
 const STATIC = /\.github\.io$/.test(location.hostname);
-if (STATIC) document.addEventListener('DOMContentLoaded', () => { const m = document.getElementById('navmock'); if (m) m.remove() });   // 纯静态没有实时服务
+if (STATIC) document.addEventListener('DOMContentLoaded', () => { ['navmock', 'navppl'].forEach(i => { const m = document.getElementById(i); if (m) m.remove() }) });   // 纯静态没有实时服务
 const cnURL = u => String(u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\/problems\//, 'https://leetcode.cn/problems/');   // 力扣一律跳中文版
 const REV = STATIC ? 'review.html' : './';   // 复习卡：Railway 上是站点首页，Pages 上叫 review.html
 let LINKS = { rev2oj: {}, oj2rev: {}, flip: {} };
@@ -889,6 +889,7 @@ async function go(kind) {
     p.subs = (p.subs || []).concat([{ t: Date.now(), ok, v, ...(used ? { tm: Math.round(used / 1000) } : {}), pass: res.results.filter(x => x.ok).length, total: d.judge === 'mock' ? (d.mock.n_cases || res.results.length) : res.results.length, ms: res.seconds != null ? Math.round(res.seconds * 1000) : (res.results[0] || {}).ms, code: code.length < 20000 ? code : '' }]).slice(-20);
     if (ok) p.s = 'ac'; else if (p.s !== 'ac') p.s = 'try';
     nbTouchProblem(d, p.s);   // 提交过的题自动进今天的复习本
+    if (ok) nbRight(d.id); else nbWrong(d, p.subs[p.subs.length - 1], res.results.find(x => !x.ok) || (res.compile ? { why: res.compile } : res.timeout ? { why: '超时', input: res.last } : null));   // 没过的进错题本
     p.code = code; p.last = Date.now(); save(); meLine();
     if (ok) toast('🎉 通过！' + (used ? '用时 ' + fmtT(used) : ''));
     if (LT === 'desc' || LT === 'subs') ltab(LT);

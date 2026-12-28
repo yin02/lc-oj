@@ -58,6 +58,10 @@ h2 small { color: var(--sub); font-weight: 400; font-size: 12px }
 .md code { font: 12.5px var(--mono); background: #f3f4f6; padding: 1px 4px; border-radius: 4px }
 pre.code { background: #f7f8fa; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font: 13px/1.55 var(--mono); overflow: auto; white-space: pre; margin: 8px 0 }
 pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { color: #a0a1a7; font-style: italic } pre.code .nu { color: #986801 } pre.code .fn { color: #4078f2 } pre.code .bi { color: #c18401 } pre.code .dc { color: #a626a4 }
+.tabs { display: flex; gap: 8px; margin: 4px 0 14px } .tabs button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 14px; color: var(--sub) } .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink) }
+.chip.w { background: var(--red-bg); color: var(--red) } .chip.g { background: var(--green-bg); color: var(--green) }
+.kv { margin: 6px 0; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-all } .kv b { font-family: -apple-system, "PingFang SC", sans-serif; font-weight: 500; color: var(--sub); margin-right: 6px }
+.whybox { width: 100%; min-height: 58px; border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; background: var(--panel); color: inherit; resize: vertical } .open h5 { margin: 14px 0 4px; font-size: 13px }
 .empty { padding: 26px; text-align: center; color: var(--sub) }
 #add { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0 }
 #add input, #add textarea { width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; margin-bottom: 8px }
@@ -77,6 +81,9 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
   <span class="sp"></span><span id="sync"></span><button class="btn" id="lang" title="中文 / English" style="margin-left:8px">EN</button>
 </div>
 <main>
+  <div class="tabs" id="tabs"><button data-tab=""></button><button data-tab="wrong"></button></div>
+  <div id="wrongBox" hidden></div>
+  <div id="mainBox">
   <div class="stats" id="stats"></div>
   <div id="dueBox"></div>
   <h2><span data-zh="学过的" data-en="Learned">学过的</span> <small data-zh="点一条展开笔记；😵 不会 / 🤔 模糊 / ✅ 会了 决定下次什么时候再出现" data-en="Tap an entry to open its note; 😵 Lost / 🤔 Fuzzy / ✅ Got it decides when it comes back">点一条展开笔记；😵 不会 / 🤔 模糊 / ✅ 会了 决定下次什么时候再出现</small></h2>
@@ -93,6 +100,7 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
     <div class="bar" style="margin:0"><button class="btn pri" id="addOK" data-zh="保存到今天" data-en="Save to today">保存到今天</button><button class="btn" id="addNo" data-zh="取消" data-en="Cancel">取消</button><span class="tip" data-zh="每晚的定时任务也会自动把当天学的东西整理进来" data-en="A nightly job also gathers what you learned each day">每晚的定时任务也会自动把当天学的东西整理进来</span></div>
   </div>
   <div class="list" id="list"></div>
+  </div>
 </main>
 <div class="toast" id="toast"></div>
 <script>
@@ -106,18 +114,69 @@ function applyStatic() {
 }
 let tt; function toast(m) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2200) }
 if (NB_STATIC) $('navrev').href = 'review.html';
-let DAY = nbToday(), KIND = '', OPEN = null;
+let DAY = nbToday(), KIND = '', OPEN = null, TAB = location.hash === '#wrong' || /^#w(:|%3A)/i.test(location.hash) ? 'wrong' : '', WF = 'todo';
 const PROB = {};   // pid -> 题目数据（拿来生成笔记）
 async function probOf(pid) {
   if (!PROB[pid]) PROB[pid] = fetch('oj/p/' + encodeURIComponent(pid) + '.json').then(r => r.ok ? r.json() : null).catch(() => null);
   return PROB[pid];
 }
 async function mdOf(id) { const it = NB[id]; if (!it) return ''; if (it.md) return it.md; if (it.kind === 'p' && it.pid) { const d = await probOf(it.pid); return d ? noteMD(d) : `### ${it.t}\n` } return `### ${it.t}\n` }
-const live = () => Object.entries(NB).filter(([, v]) => v && !v.del);
+const live = () => Object.entries(NB).filter(([, v]) => v && !v.del && v.kind !== 'w');
+const wrongs = () => Object.entries(NB).filter(([, v]) => v && !v.del && v.kind === 'w');
+const wName = v => NB_EN() ? v.te || v.t : v.t;
 const isDue = it => it.due && it.due <= Date.now() && it.day < nbToday();
 const fmtDay = d => { const t = nbToday(), y = nbToday(Date.now() - NB_DAY); return d === t ? NBT('今天', 'Today') : d === y ? NBT('昨天', 'Yesterday') : d.slice(5) };
 
+function renderTabs() {
+  const n = wrongs().filter(([, v]) => !v.ok).length;
+  $('tabs').children[0].textContent = NBT('📒 学过的', '📒 Learned'); $('tabs').children[1].textContent = NBT('❌ 错题本', '❌ Mistakes') + (n ? ' ' + n : '');
+  [...$('tabs').children].forEach(b => { b.classList.toggle('on', b.dataset.tab === TAB); b.onclick = () => { TAB = b.dataset.tab; OPEN = null; history.replaceState(null, '', TAB ? '#wrong' : location.pathname + location.search); render() } });
+  $('mainBox').hidden = !!TAB; $('wrongBox').hidden = !TAB;
+}
+function renderWrong() {
+  const all = wrongs(), todo = all.filter(([, v]) => !v.ok), done = all.filter(([, v]) => v.ok);
+  const rows = (WF === 'todo' ? todo : WF === 'done' ? done : all).sort((a, b) => (((b[1].fails || []).slice(-1)[0] || {}).t || b[1].last) - (((a[1].fails || []).slice(-1)[0] || {}).t || a[1].last));
+  const F = [['todo', NBT('没掌握', 'To fix'), todo.length], ['done', NBT('已掌握', 'Mastered'), done.length], ['all', NBT('全部', 'All'), all.length]];
+  $('wrongBox').innerHTML = `<div class="bar"><span class="seg">${F.map(([k, n, c]) => `<button data-wf="${k}" class="${WF === k ? 'on' : ''}">${n} ${c}</button>`).join('')}</span><span class="tip">${NBT('提交没过的题会自动进来；已掌握的再错一次会自动回来', 'Failed submissions land here automatically; a mastered problem comes back if you fail it again')}</span><span class="sp"></span><button class="btn" id="cpw">${NBT('📋 复制全部 Markdown', '📋 Copy all as Markdown')}</button></div>
+    <div class="list">${rows.length ? rows.map(([id, v]) => wrongHTML(id, v)).join('') : `<div class="empty">${WF === 'done' ? NBT('还没有标「已掌握」的', 'Nothing mastered yet') : NBT('没有错题', 'No mistakes here')}</div>`}</div>`;
+  $('wrongBox').querySelectorAll('[data-wf]').forEach(b => b.onclick = () => { WF = b.dataset.wf; OPEN = null; render() });
+  $('cpw').onclick = async () => { if (!rows.length) return toast(NBT('没有可复制的', 'Nothing to copy')); toast(await nbCopy(NBT('## 错题本', '## Mistakes') + '\n\n' + rows.map(([, v]) => wrongMD(v).trim()).join('\n\n') + '\n') ? NBT(`已复制 ${rows.length} 题`, `Copied ${rows.length}`) : NBT('复制失败', 'Copy failed')) };
+  $('wrongBox').querySelectorAll('.item').forEach(bindItem); if (OPEN) fillWrong(OPEN);
+}
+function wrongHTML(id, v) {
+  const f = (v.fails || []).slice(-1)[0];
+  return `<div class="item" data-id="${esc(id)}" data-due=""><div class="row"><span class="dot m${v.ok ? 3 : 1}"></span><span class="t">${esc(wName(v))}</span>
+    ${v.md ? `<span class="chip c">mock</span>` : ''}${v.n ? `<span class="chip w">${NBT('错 ' + v.n + ' 次', 'failed ' + v.n + '×')}</span>` : ''}${v.okt && (!f || v.okt > f.t) ? `<span class="chip g">${NBT('后来做对了', 'solved since')}</span>` : ''}<span class="next">${esc(fmtDay(nbToday(f ? f.t : v.last)))}</span></div>${OPEN === id ? '<div class="open"></div>' : ''}</div>`;
+}
+const VEN = { '解答错误': 'Wrong Answer', '执行出错': 'Runtime Error', '超出时间限制': 'Time Limit Exceeded', '编译出错': 'Compile Error', '没有结果': 'No result' };
+function fillWrong(id) {
+  const box = $('wrongBox').querySelector(`.item[data-id="${CSS.escape(id)}"] .open`), v = NB[id]; if (!box || !v) return;
+  const fails = (v.fails || []).slice().reverse();
+  const one = f => `<div class="kv"><b>${new Date(f.t).toLocaleString(NB_EN() ? 'en-US' : 'zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b><span style="color:var(--red)">${esc(NBT(f.v, VEN[f.v] || f.v))}</span>${f.total ? ` · ${NBT('过了', 'passed')} ${f.pass}/${f.total}` : ''}</div>`
+    + [[NBT('输入', 'Input'), f.input], [NBT('预期', 'Expected'), f.exp], [NBT('我的输出', 'My output'), f.got], [NBT('原因', 'Reason'), /^答案不对/.test(f.why || '') ? '' : f.why]].filter(x => x[1]).map(([k, x]) => `<div class="kv"><b>${k}</b>${esc(x)}</div>`).join('')
+    + (f.code ? `<pre class="code">${typeof pyHL === 'function' ? pyHL(f.code.trim()).join('\n') : esc(f.code)}</pre>` : '');
+  box.innerHTML = `<div class="acts"><a class="btn pri" style="line-height:28px" href="oj.html#/p/${encodeURIComponent(v.pid)}">${NBT('💻 重做这题', '💻 Redo it')}</a><button class="btn" data-a="ok">${v.ok ? NBT('↩ 放回没掌握', '↩ Not mastered') : NBT('✅ 已掌握', '✅ Mastered')}</button><button class="btn" data-a="cp">${NBT('📋 复制 Markdown', '📋 Copy Markdown')}</button>${v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${/leetcode/.test(v.url) ? NBT('力扣原题 ↗', 'LeetCode ↗') : NBT('原文 ↗', 'Source ↗')}</a>` : ''}<button class="del" data-a="del">${NBT('删除', 'Delete')}</button></div>
+    <h5>${NBT('为什么错', 'Why I got it wrong')}</h5><textarea class="whybox" placeholder="${NBT('一句话写下为什么错、下次怎么避免（自动保存）', 'One line: why it failed and how to avoid it (saved automatically)')}">${esc(v.why || '')}</textarea>
+    ${v.md ? `<h5>${NBT('mock 回放里找到的错', 'Found in the mock replay')}</h5><div class="md">${mdHTML(v.md.replace(/^#{1,4} .*\n+/, ''))}</div>` : ''}
+    ${fails.length ? `<h5>${NBT('最近一次没过', 'Latest failure')}</h5>${one(fails[0])}` : ''}
+    ${fails.length > 1 ? `<details><summary style="cursor:pointer;color:var(--sub);font-size:13px">${NBT('再往前 ' + (fails.length - 1) + ' 次', (fails.length - 1) + ' earlier')}</summary>${fails.slice(1).map(one).join('')}</details>` : ''}`;
+  const ta = box.querySelector('.whybox'); ta.onchange = () => { NB[id].why = ta.value.trim(); NB[id].last = Date.now(); nbSave(); toast(NBT('已保存', 'Saved')) };
+  box.querySelector('[data-a=ok]').onclick = () => { const y = !v.ok; nbMaster(id, y); OPEN = null; render(); toast(y ? NBT('✅ 移到「已掌握」', '✅ Moved to Mastered') : NBT('放回「没掌握」了', 'Moved back')) };
+  box.querySelector('[data-a=cp]').onclick = async () => toast(await nbCopy(wrongMD(NB[id])) ? NBT('已复制', 'Copied') : NBT('复制失败', 'Copy failed'));
+  box.querySelector('[data-a=del]').onclick = () => { if (confirmLike(NBT('从错题本删掉这题', 'Delete from mistakes'))) { NB[id].del = true; NB[id].last = Date.now(); nbSave(); OPEN = null; render(); toast(NBT('已删除', 'Deleted')) } };
+}
+// 旧的提交记录补进错题本：服务器上的 + 这台浏览器里的
+let IDXP = null;
+async function backfill() {
+  const pg = {}; try { Object.assign(pg, JSON.parse(localStorage.getItem('oj.v1')) || {}) } catch (_) {}
+  for (const [k, v] of Object.entries(nbCards || {})) if (k.startsWith('oj:')) { const o = pg[k.slice(3)]; if (!o || (v.last || 0) > (o.last || 0)) pg[k.slice(3)] = v }
+  if (!Object.entries(pg).some(([pid, p]) => !NB['w:' + pid] && ((p && p.subs) || []).some(s => s && s.ok === false))) return;
+  try { IDXP = IDXP || fetch('oj/index.json').then(r => r.json()); const m = {}; (await IDXP).items.forEach(e => { m[e.id] = e }); const nm = (e, k) => (e.p && m[e.p] ? (m[e.p][k] || m[e.p].t) + ' › ' : '') + (e[k] || e.t);
+    if (nbBackfill(pg, pid => m[pid] && { t: nm(m[pid], 't'), te: nm(m[pid], 'te'), u: m[pid].u })) render() } catch (_) { IDXP = null }
+}
 function render() {
+  if (document.activeElement && document.activeElement.classList.contains('whybox')) return renderTabs();   // 正在写「为什么错」，别把输入框刷掉
+  renderTabs(); if (TAB) return renderWrong();
   const all = live(), today = nbToday();
   const due = all.filter(([, v]) => isDue(v)).sort((a, b) => a[1].due - b[1].due);
   const nToday = all.filter(([, v]) => v.day === today).length;
@@ -168,7 +227,8 @@ $('addOK').onclick = () => {
 };
 // #p:<题号> 从做题页跳过来：打开那一条；还没记过就先给看笔记、可以一键记进来
 async function fromHash() {
-  const h = decodeURIComponent(location.hash.slice(1)); if (!h) return;
+  const h = decodeURIComponent(location.hash.slice(1)); if (!h || h === 'wrong') return;
+  if (h.startsWith('w:')) { TAB = 'wrong'; if (NB[h]) { WF = NB[h].ok ? 'done' : 'todo'; OPEN = h } return render() }
   if (NB[h] && !NB[h].del) { DAY = NB[h].day; OPEN = h; OPEN_DUE = false; render(); setTimeout(() => { const e = document.querySelector(`.item[data-id="${CSS.escape(h)}"]`); e && e.scrollIntoView({ block: 'center' }) }, 50); return }
   const m = h.match(/^p:(.+)$/); if (!m) return;
   const d = await probOf(m[1]); if (!d) return;
@@ -178,7 +238,7 @@ nbOnChange = render;
 render(); fromHash();
 applyStatic();
 $('lang').onclick = () => { localStorage.setItem('oj.lang', NB_EN() ? 'zh' : 'en'); applyStatic(); render() };
-(async () => { $('sync').textContent = NB_STATIC ? NBT('复习本存在这台设备的浏览器里', 'Stored in this browser') : NBT('同步中…', 'Syncing…'); const r = await nbSync(); if (!NB_STATIC) $('sync').textContent = r === 'ok' ? NBT('已同步 ', 'Synced ') + new Date().toTimeString().slice(0, 5) : NBT('本地保存（没连上同步）', 'Saved locally (sync unreachable)'); render(); fromHash() })();
+(async () => { $('sync').textContent = NB_STATIC ? NBT('复习本存在这台设备的浏览器里', 'Stored in this browser') : NBT('同步中…', 'Syncing…'); const r = await nbSync(); if (!NB_STATIC) $('sync').textContent = r === 'ok' ? NBT('已同步 ', 'Synced ') + new Date().toTimeString().slice(0, 5) : NBT('本地保存（没连上同步）', 'Saved locally (sync unreachable)'); render(); fromHash(); backfill() })();
 </script>
 </body>
 </html>
