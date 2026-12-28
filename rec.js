@@ -103,14 +103,14 @@
   }
 
   async function start() {
+    const mode = getMode(); R_N = mode !== 'local'; R_L = mode !== 'notion'; clearTimeout(resetT);
     let scr;
     try {
       scr = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: 15, width: { max: 1920 }, height: { max: 1080 }, displaySurface: 'monitor' }, audio: true,
+        video: { frameRate: 15, width: { max: R_N ? 2560 : 1920 }, height: { max: R_N ? 1440 : 1080 }, displaySurface: 'monitor' }, audio: true,
         monitorTypeSurfaces: 'include', selfBrowserSurface: 'include', surfaceSwitching: 'include'
       });
     } catch (e) { tip(say('没有开始录屏（没选屏幕或没给权限）', 'Recording not started')); return }
-    const mode = getMode(); R_N = mode !== 'local'; R_L = mode !== 'notion'; clearTimeout(resetT);
     if (R_N) try { await connect() }
     catch (e) { scr.getTracks().forEach(t => t.stop()); tip(e.message); return }
     let mic = null;
@@ -125,7 +125,7 @@
       dst.stream.getAudioTracks().forEach(t => out.addTrack(t));
     }
     // 优先 mp4（H.264 + AAC，Mac 自带播放器、微信都能放）；老浏览器才退回 webm
-    const mime = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+    const mime = [...(R_N ? ['video/mp4;codecs=avc1.640033,mp4a.40.2'] : []), 'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
     EXT = /mp4/.test(mime) ? 'mp4' : 'webm';
     id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); seq = -1; probs = []; pids = []; t0 = Date.now();
     noteProb();
@@ -136,8 +136,8 @@
     siteOK = false; siteSeq = -1; siteQ = Promise.resolve();
     if (SITE && EXT === 'mp4' && !R_N) siteOK = await siteCall('start', { id }, JSON.stringify({ name: fileBase(), room: new URLSearchParams(location.search).get('room') || '', pids })).then(() => true, () => false);
     // 只存本地：画面 130k + 单声道 AAC（约 66k）≈ 一小时 80 MB，字能看清。
-    // 传 Notion（站长 / 管理员）：浏览器先用 2.5 Mbps 高清录，Mac 再按以前 Notion 视频那套（x264 crf30）压，清晰度和以前一样
-    rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: R_N ? 2500000 : 130000, audioBitsPerSecond: R_N ? 128000 : 64000 });
+    // 传 Notion（站长 / 管理员）：浏览器先用 5 Mbps 录 2K（最高 2560×1440），Mac 再压（x264 crf28）
+    rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: R_N ? 5000000 : 130000, audioBitsPerSecond: R_N ? 128000 : 64000 });
     const myId = id;
     rec.ondataavailable = ev => {
       if (!ev.data || !ev.data.size) return;
