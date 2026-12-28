@@ -103,7 +103,7 @@ pre .st{color:#c3e88d} pre .nu{color:#f78c6c} pre .dc{color:#f07178} pre .cm{col
   <header>
     <h1><span data-zh="刷题翻页卡" data-en="Flip Cards">刷题翻页卡</span><small data-zh="一页一层，随时下一题" data-en="one layer per tap, skip anytime">一页一层，随时下一题</small></h1>
 
-    <div class="nav"><button class="home lang" id="lang" title="中文 / English">EN</button> <a class="home" href="./" data-zh="← 复习卡" data-en="← Review">← 复习卡</a> <a class="home" href="oj.html" data-zh="💻 刷题站" data-en="💻 Practice">💻 刷题站</a> <a class="home" href="notebook.html" data-zh="📒 复习本" data-en="📒 Notebook">📒 复习本</a></div>
+    <div class="nav"><button class="home lang" id="lang" title="中文 / English">EN</button> <a class="home" href="./" data-zh="← 复习卡" data-en="← Review">← 复习卡</a> <a class="home" href="oj.html" id="navoj" data-zh="💻 刷题站" data-en="💻 Practice">💻 刷题站</a> <a class="home" href="notebook.html" data-zh="📒 复习本" data-en="📒 Notebook">📒 复习本</a></div>
   </header>
   <div class="tabs" id="tabs"></div>
   <div class="row">
@@ -273,6 +273,13 @@ function render() {
   anim = '';
   $('star').onclick = e => { e.stopPropagation(); st.stars[sk] ? delete st.stars[sk] : (st.stars[sk] = 1); save(); render() };
   $('card').querySelectorAll('a').forEach(a => a.onclick = e => e.stopPropagation());
+  {   // 12-27：顶部「💻 刷题站」直接去这道题；地址栏记住当前卡（刷新、分享都还是这张）
+    const oj = st.deck === 'recent' ? LINKS.rev2oj[x.id] : (OJ.has(x.id) ? x.id : null);
+    $('navoj').href = oj ? 'oj.html#/p/' + encodeURIComponent(oj) : 'oj.html';
+    $('navoj').title = oj ? T('去做这道题', 'Solve this problem') : '';
+    const h = '#' + st.deck + '/' + encodeURIComponent(x.id);
+    if (location.hash !== h) history.replaceState(null, '', location.pathname + location.search + h);
+  }
   if ($('runc')) $('runc').onclick = e => {   // 和刷题站共用一个 Python 环境
     e.stopPropagation();
     const oj = st.deck === 'recent' ? LINKS.rev2oj[x.id] : (OJ.has(x.id) ? x.id : null);

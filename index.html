@@ -254,7 +254,7 @@ small.fub { color: #7c3aed }
 <body>
 <div class="top">
   <a class="logo" href="#/"><b>LC</b>刷题</a>
-  <nav><a href="#/" class="on">题库</a><a href="flip.html">翻页卡</a><a href="./" id="navrev">复习卡</a><a href="notebook.html">📒 复习本</a><a href="mock.html" id="navmock">👥 一起 mock</a></nav>
+  <nav><a href="#/" class="on">题库</a><a href="flip.html" id="navflip">翻页卡</a><a href="./" id="navrev">复习卡</a><a href="notebook.html">📒 复习本</a><a href="mock.html" id="navmock">👥 一起 mock</a></nav>
   <span class="sp"></span>
   <span id="sync"></span>
   <span id="io" style="display:none;gap:6px"><button class="btn" id="expP" style="height:28px;font-size:12px">导出进度</button><label class="btn" style="height:28px;font-size:12px;line-height:26px">导入进度<input type="file" id="impP" accept=".json" hidden></label></span>
@@ -355,6 +355,13 @@ if (STATIC) document.addEventListener('DOMContentLoaded', () => { const m = docu
 const cnURL = u => String(u || '').replace(/^https?:\/\/(www\.)?leetcode\.com\/problems\//, 'https://leetcode.cn/problems/');   // 力扣一律跳中文版
 const REV = STATIC ? 'review.html' : './';   // 复习卡：Railway 上是站点首页，Pages 上叫 review.html
 let LINKS = { rev2oj: {}, oj2rev: {}, flip: {} };
+function navSync(d) {   // 做题时顶部「翻页卡 / 复习卡」直接跳到这道题（12-27）；回题库就恢复成首页
+  const f = $('navflip'), r = $('navrev'); if (!f) return;
+  const hasF = d && (LINKS.flip[d.deck] || []).includes(d.id), rv = d && LINKS.oj2rev[d.id];
+  f.href = hasF ? `flip.html#${d.deck}/${encodeURIComponent(d.id)}` : 'flip.html';
+  f.title = hasF ? (LANG === 'en' ? 'Open this problem\'s flip card' : '翻到这题的翻页卡') : '';
+  if (r) { r.href = rv ? `${REV}#p=${encodeURIComponent(rv)}` : REV; r.title = rv ? (LANG === 'en' ? 'Open this problem\'s review card' : '打开这题的复习卡') : '' }
+}
 function xlinks(id, deck) {   // 同一道题在翻页卡 / 复习卡里的深链接
   const out = [];
   if ((LINKS.flip[deck] || []).includes(id)) out.push(`<a href="flip.html#${deck}/${encodeURIComponent(id)}">📚 这题的翻页卡</a>`);
@@ -470,13 +477,14 @@ setTimeout(() => setLang(LANG));
 function richText(s) { return esc(s).replace(/&lt;b&gt;/g, '<b>').replace(/&lt;\/b&gt;/g, '</b>') }
 
 async function openProb(id) {
+  if (!IDX.length) return;   // 题库还没加载完（加载完会自己再走一次路由），别把深链接踢回题库
   const e = BYID[id]; if (!e) { location.hash = '#/'; return }
   document.body.classList.add('inprob'); window.scrollTo(0, 0);
   localStorage.setItem('oj.last', id);
   $('lbody').innerHTML = '<div class="lock">加载中…</div>';
   let d;
   try { d = await (await fetch('oj/p/' + id + '.json')).json() } catch (err) { $('lbody').innerHTML = '<div class="lock">题目加载失败：' + esc(err) + '</div>'; return }
-  CUR = d; CUR.last = null; CUR.showSol = false; CUR.ci = 0;
+  CUR = d; CUR.last = null; CUR.showSol = false; CUR.ci = 0; navSync(d);
   try { CUR.cases = JSON.parse(localStorage.getItem('oj.cases.' + id)) } catch (err) { CUR.cases = null }
   favPaint(); tmPaint(); recsTabLabel();
   document.title = (LANG === 'en' && d.en ? d.en.title : d.title) + ' · 刷题';
@@ -1010,7 +1018,7 @@ async function doSync() {
 function route() {
   const m = location.hash.match(/^#\/p\/(.+)$/);
   if (m) openProb(decodeURIComponent(m[1]));
-  else { document.body.classList.remove('inprob'); document.title = '刷题 · 谷歌 / labuladong / 灵茶'; CUR = null; renderList() }
+  else { document.body.classList.remove('inprob'); document.title = '刷题 · 谷歌 / labuladong / 灵茶'; CUR = null; navSync(null); renderList() }
 }
 addEventListener('hashchange', route);
 (async () => {
