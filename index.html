@@ -655,8 +655,7 @@ function memHTML(nm, en) {
     <p><b>${en ? 'Quiz yourself: ' : '合上代码自己答：'}</b>${esc(at > 0 ? q.slice(0, at) : q)}${at > 0 ? ` <details class="ans"><summary>${en ? 'Answer' : '看答案'}</summary>${esc(q.slice(at).replace(/^[\s（(]+|[）)]\s*$/g, ''))}</details>` : ''}</p></details>`;
 }
 function deepHTML(d, x, en) {
-  const p = d.deep; if (!p || p.key !== x.key) return '';
-  if (!p.ex && !p.see) return '';   // 只有动画
+  const p = d.deep; if (!p || (p.ex && p.key !== x.key)) return '';
   if (!p.ex) return `<p class="solcx">📖 <a href="#/p/${p.see}">${en ? 'Detailed walkthrough of this problem ›' : '这道题的详细讲解 ›'}</a></p>`;
   return `<details class="mem" open><summary>📖 ${en ? 'Walkthrough' : '详细讲解'}</summary>${p.ex[en ? 1 : 0].map(t => `<p>${esc(t)}</p>`).join('')}<p><b>${en ? 'Watch out: ' : '最容易写错：'}</b>${esc(p.trap[en ? 1 : 0])}</p></details>`;
 }
@@ -703,7 +702,7 @@ async function crowdInit(d, en, sites) {
 }
 let anLoad = null;
 function anInit(d, x, en) {
-  const p = d.deep; if (!p || p.key !== x.key) return;   // 只给挑出来的经典解法
+  const p = d.deep && d.deep.key === x.key && d.deep.ex ? d.deep : { t: (d.anim || {})[x.key], notes: {} }; if (p.t == null) return;   // 放不完的不给按钮
   const box = $('anbox'); box.innerHTML = `<button class="btn pri" id="anbtn">▶ ${en ? 'Animate it step by step' : '看动画（一步步走）'}</button>`;
   $('anbtn').onclick = async () => {
     $('anbtn').disabled = true; $('anbtn').textContent = en ? 'Loading…' : '加载中…';
