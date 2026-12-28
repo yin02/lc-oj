@@ -31,6 +31,12 @@
   // 画质：站长 / 管理员经 Mac 压缩（默认 2K）；其他账号在浏览器里直接录小（默认 1080p）。原画 = 屏幕原始分辨率
   const QS = { 720: [1280, 720, 80000], 1080: [1920, 1080, 110000], 1440: [2560, 1440, 200000], 0: [3840, 2400, 320000] };
   const getQ = () => { const v = localStorage.getItem('oj.rec.q'); return v !== null && QS[v] ? v : LOCAL ? '1080' : '1440' };
+  // 帧率（12-27）：经 Mac 压缩时 30 帧只比 10 帧大一成左右（代码画面多半不动）；直接录小文件的账号，帧率高就多给点码率
+  const FS = { 10: 1, 15: 1.15, 30: 1.4 };
+  const getF = () => { const v = localStorage.getItem('oj.rec.fps'); return FS[v] ? +v : 10 };
+  const vbps = (q, f) => Math.round(QS[q][2] * FS[f]);
+  const SZ = { 720: [32, 32, 34], 1080: [45, 45, 48], 1440: [58, 58, 63], 0: [73, 74, 78] };   // 每小时 MB，两段真实录屏 × 三种帧率量出来的平均
+  const mbh = (q, f) => LOCAL ? Math.round((vbps(q, f) + 48000) * 3600 / 8 / 1048576 / 5) * 5 : Math.round(SZ[q][[10, 15, 30].indexOf(f)] / 5) * 5;
   const qName = q => ({ 720: '720p', 1080: '1080p', 1440: '2K', 0: say('原画（屏幕原始分辨率）', 'Original (screen resolution)') })[q];
   const modeName = m => ({ notion: say('只传 Notion', 'Notion only'), local: say('只存本地', 'This computer only'), both: say('Notion + 本地都要', 'Notion + this computer') })[m];
   let rec = null, streams = [], id = null, seq = -1, t0 = 0, tick = null, probs = [], pids = [], probT = null, ac = null;
@@ -106,19 +112,19 @@
   }
 
   async function start() {
-    const mode = getMode(), q = QS[getQ()]; R_N = mode !== 'local'; R_L = mode !== 'notion'; clearTimeout(resetT);
+    const mode = getMode(), qk = getQ(), q = QS[qk], fps = getF(); R_N = mode !== 'local'; R_L = mode !== 'notion'; clearTimeout(resetT);
     VIA = !LOCAL;   // VIA = 原始画面先交给这台 Mac 压缩（再传 Notion / 存「下载」）
     let scr;
     try {
       scr = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: VIA ? 15 : 10, width: { max: q[0] }, height: { max: q[1] }, displaySurface: 'monitor' }, audio: true,
+        video: { frameRate: VIA ? Math.max(15, fps) : fps, width: { max: q[0] }, height: { max: q[1] }, displaySurface: 'monitor' }, audio: true,
         monitorTypeSurfaces: 'include', selfBrowserSurface: 'include', surfaceSwitching: 'include'
       });
     } catch (e) { tip(say('没有开始录屏（没选屏幕或没给权限）', 'Recording not started')); return }
     if (VIA) try { await (R_N ? connect() : Promise.race([connect(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 6000))])) }
     catch (e) {
       if (R_N) { scr.getTracks().forEach(t => t.stop()); tip(e.message); return }
-      VIA = false; try { await scr.getVideoTracks()[0].applyConstraints({ frameRate: 10, width: { max: q[0] }, height: { max: q[1] } }) } catch (_) {}   // 不在自己的 Mac 上：直接录小文件
+      VIA = false; try { await scr.getVideoTracks()[0].applyConstraints({ frameRate: fps, width: { max: q[0] }, height: { max: q[1] } }) } catch (_) {}   // 不在自己的 Mac 上：直接录小文件
     }
     let mic = null;
     try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }) } catch (_) {}
@@ -138,13 +144,13 @@
     noteProb();
     const dest = getDest();
     parts = [];
-    if (VIA) try { await send('start', { id, meta: { started: t0, problems: probs, pids, page: dest.id, page_title: dest.title, notion: R_N, local: R_L } }) }
+    if (VIA) try { await send('start', { id, meta: { started: t0, problems: probs, pids, page: dest.id, page_title: dest.title, notion: R_N, local: R_L, fps } }) }
     catch (e) { streams.forEach(s => s.getTracks().forEach(t => t.stop())); tip(say('连不上录屏服务：', 'Recorder service unreachable: ') + e.message); return }
     siteOK = false; siteSeq = -1; siteQ = Promise.resolve();
     if (SITE && EXT === 'mp4' && !VIA) siteOK = await siteCall('start', { id }, JSON.stringify({ name: fileBase(), room: new URLSearchParams(location.search).get('room') || '', pids })).then(() => true, () => false);
-    // VIA：浏览器先用高码率录原始画面，Mac 再压（x264 medium crf32 10 帧 + 单声道 HE-AAC 32k），一小时约 35–80 MB
+    // VIA：浏览器先用高码率录原始画面，Mac 再压（x264 medium crf32，帧率按菜单选的 + 单声道 HE-AAC 32k），一小时约 35–80 MB
     // 不经过 Mac：浏览器直接用低码率录
-    rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: VIA ? (q[0] > 2560 ? 8000000 : 5000000) : q[2], audioBitsPerSecond: VIA ? 128000 : 48000 });
+    rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: VIA ? (q[0] > 2560 ? 8000000 : 5000000) : vbps(qk, fps), audioBitsPerSecond: VIA ? 128000 : 48000 });
     const myId = id;
     rec.ondataavailable = ev => {
       if (!ev.data || !ev.data.size) return;
@@ -280,13 +286,14 @@
     const cur = getDest(), list = [cur, DEF, ...getRecent()].filter((x, i, a) => a.findIndex(y => y.id === x.id) === i);
     const r = dbtn.getBoundingClientRect();
     panel = document.createElement('div'); panel.id = 'recpanel';
-    panel.style.cssText = `position:fixed;top:${r.bottom + 6}px;right:${Math.max(8, innerWidth - r.right)}px;z-index:60;width:340px;background:var(--panel,#fff);color:var(--text,#222);border:1px solid var(--line,#ddd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px;font-size:13px`;
+    panel.style.cssText = `position:fixed;top:${r.bottom + 6}px;right:${Math.max(8, innerWidth - r.right)}px;z-index:60;width:340px;background:var(--panel,#fff);color:var(--text,#222);border:1px solid var(--line,#ddd);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px;font-size:13px;max-height:${innerHeight - r.bottom - 20}px;overflow:auto;box-sizing:border-box`;
     const esc2 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const md = getMode();
-    const size = LOCAL ? { 720: 45, 1080: 60, 1440: 100, 0: 150 } : { 720: 30, 1080: 40, 1440: 50, 0: 65 };   // 大概每小时 MB（12-27 用真实录屏量的）
     const qHtml = `<div style="font-weight:600;margin-bottom:6px">${say('画质', 'Quality')}</div>`
-      + ['720', '1080', '1440', '0'].map(k => `<label style="display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer"><input type="radio" name="recq" value="${k}" ${k === getQ() ? 'checked' : ''}><span style="flex:1">${qName(k)}</span><small style="color:var(--faint,#999)">${say('一小时约 ', '~')}${size[k]} MB${say('', '/h')}</small></label>`).join('')
-      + `<div style="font-size:12px;color:var(--sub,#666);margin:2px 0 10px">${say('画面动得多会更大。', 'More motion means larger files.')}</div>`;
+      + ['720', '1080', '1440', '0'].map(k => `<label style="display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer"><input type="radio" name="recq" value="${k}" ${k === getQ() ? 'checked' : ''}><span style="flex:1">${qName(k)}</span><small style="color:var(--faint,#999)">${say('一小时约 ', '~')}<b data-mbh="${k}" style="font-weight:400">${mbh(k, getF())}</b> MB${say('', '/h')}</small></label>`).join('')
+      + `<div style="font-weight:600;margin:8px 0 4px">${say('帧率', 'Frame rate')}</div><div style="display:flex;gap:16px">`
+      + [10, 15, 30].map(f => `<label style="display:flex;gap:6px;align-items:center;padding:3px 0;cursor:pointer"><input type="radio" name="recf" value="${f}" ${f === getF() ? 'checked' : ''}><span>${f} ${say('帧', 'fps')}</span></label>`).join('') + '</div>'
+      + `<div style="font-size:12px;color:var(--sub,#666);margin:2px 0 10px">${say('30 帧滚动更顺。画面动得多会更大。', '30 fps scrolls more smoothly. More motion means larger files.')}</div>`;
     panel.innerHTML = LOCAL ? qHtml + `<div style="font-size:12px;color:var(--sub,#666)">${say('录完自动下载 mp4 到「下载」文件夹。', 'An mp4 downloads when you stop.')}</div>` : qHtml + `<div style="font-weight:600;margin-bottom:6px">${say('录完存到哪', 'Save recordings to')}</div>`
       + ['notion', 'local', 'both'].map(m => `<label style="display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer"><input type="radio" name="recmode" value="${m}" ${m === md ? 'checked' : ''}><span>${modeName(m)}</span></label>`).join('')
       + `<div style="font-size:12px;color:var(--sub,#666);margin:2px 0 10px">${say('本地 = 录完先在 Mac 上压小，再自动存进「下载」文件夹（~/Downloads）。', 'This computer = compressed on your Mac first, then saved to ~/Downloads.')}</div>`
@@ -299,6 +306,11 @@
     document.body.appendChild(panel);
     setTimeout(() => document.addEventListener('click', outside, true));
     panel.querySelectorAll('input[name=recq]').forEach(x => x.onchange = () => { localStorage.setItem('oj.rec.q', x.value); tip(say('录屏画质：', 'Recording quality: ') + qName(x.value) + (rec ? say('（下一次录屏生效）', ' (applies to the next recording)') : '')) });
+    panel.querySelectorAll('input[name=recf]').forEach(x => x.onchange = () => {
+      localStorage.setItem('oj.rec.fps', x.value);
+      panel.querySelectorAll('[data-mbh]').forEach(b => { b.textContent = mbh(b.dataset.mbh, getF()) });
+      tip(say('录屏帧率：', 'Recording frame rate: ') + x.value + say(' 帧', ' fps') + (rec ? say('（下一次录屏生效）', ' (applies to the next recording)') : ''));
+    });
     if (LOCAL) return;
     panel.querySelectorAll('input[name=recmode]').forEach(x => x.onchange = () => {
       localStorage.setItem(MODEKEY(), x.value); label();
