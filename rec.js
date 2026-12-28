@@ -3,6 +3,8 @@
 // 电脑浏览器上显示按钮（手机不显示）；第一次点时才连本机服务，连不上会提示。
 // 多人版里普通账号（不是管理员）不传 Notion：录完直接下载到自己电脑（LOCAL 模式）。
 // 12-27：能传 Notion 的账号（站长 / 管理员）在 ▾ 里三选一：只传 Notion / 只存本地 / 两个都要（刷题站和 mock 页各记各的，mock 默认只存本地）。
+// 12-27 晚：浏览器直接录成 mp4（H.264 画面 + 单声道 AAC 声音，约一小时 80 MB，Mac 自带播放器能放），录完自动下载这份原始录屏；
+// 登录了网站的话边录边传一份到网站（recs.html「我的录屏」，保留 3 天，管理员能删任何人的）。
 (function () {
   const SRV = 'http://127.0.0.1:8868';
   const zh = () => (typeof LANG === 'undefined' || LANG !== 'en');
@@ -20,7 +22,7 @@
     label();
   }
   // LOCAL = 这个账号不能传 Notion；R_N / R_L = 这一次录屏传不传 Notion、存不存本地
-  let LOCAL = false, parts = [], R_N = false, R_L = false, resetT = null;
+  let LOCAL = false, parts = [], R_N = false, R_L = false, resetT = null, SITE = false, siteQ = Promise.resolve(), siteOK = false, siteSeq = -1, EXT = 'mp4';
   const resetLater = ms => { clearTimeout(resetT); resetT = setTimeout(() => { if (!rec) label() }, ms) };   // 过几秒把按钮文字恢复成「⏺ 录屏」（新录屏开始时会清掉）
   const MODEKEY = () => 'oj.rec.mode' + (window.REC_LOCAL ? '.mock' : '');
   const getMode = () => LOCAL ? 'local' : (['notion', 'local', 'both'].includes(localStorage.getItem(MODEKEY())) ? localStorage.getItem(MODEKEY()) : (window.REC_LOCAL ? 'local' : 'notion'));
@@ -102,7 +104,7 @@
     let scr;
     try {
       scr = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: 15, displaySurface: 'monitor' }, audio: true,
+        video: { frameRate: 15, width: { max: 1920 }, height: { max: 1080 }, displaySurface: 'monitor' }, audio: true,
         monitorTypeSurfaces: 'include', selfBrowserSurface: 'include', surfaceSwitching: 'include'
       });
     } catch (e) { tip(say('没有开始录屏（没选屏幕或没给权限）', 'Recording not started')); return }
@@ -113,24 +115,31 @@
     try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }) } catch (_) {}
     streams = [scr, mic].filter(Boolean);
     const out = new MediaStream(scr.getVideoTracks());
+    try { scr.getVideoTracks()[0].contentHint = 'text' } catch (_) {}   // 代码画面：编码器优先保字清楚
     const auds = streams.filter(s => s.getAudioTracks().length);
     if (auds.length) {
-      ac = new AudioContext(); const dst = ac.createMediaStreamDestination();
+      ac = new AudioContext(); const dst = ac.createMediaStreamDestination(); dst.channelCount = 1;   // 单声道：说话够用，文件小一半
       auds.forEach(s => ac.createMediaStreamSource(s).connect(dst));
       dst.stream.getAudioTracks().forEach(t => out.addTrack(t));
     }
-    const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+    // 优先 mp4（H.264 + AAC，Mac 自带播放器、微信都能放）；老浏览器才退回 webm
+    const mime = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+    EXT = /mp4/.test(mime) ? 'mp4' : 'webm';
     id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); seq = -1; probs = []; pids = []; t0 = Date.now();
     noteProb();
     const dest = getDest();
     parts = [];
     if (R_N) try { await send('start', { id, meta: { started: t0, problems: probs, pids, page: dest.id, page_title: dest.title } }) }
     catch (e) { streams.forEach(s => s.getTracks().forEach(t => t.stop())); tip(say('连不上录屏服务：', 'Recorder service unreachable: ') + e.message); return }
-    rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: 2000000, audioBitsPerSecond: 96000 });
+    siteOK = false; siteSeq = -1; siteQ = Promise.resolve();
+    if (SITE && EXT === 'mp4') siteOK = await siteCall('start', { id }, JSON.stringify({ name: fileBase(), room: new URLSearchParams(location.search).get('room') || '', pids })).then(() => true, () => false);
+    // 实测：画面 130k + 单声道 AAC（约 66k）≈ 一小时 80 MB，字能看清
+    rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: 130000, audioBitsPerSecond: 64000 });
     const myId = id;
     rec.ondataavailable = ev => {
       if (!ev.data || !ev.data.size) return;
       if (R_L) parts.push(ev.data);
+      if (siteOK) { const b = ev.data, myq = ++siteSeq; siteQ = siteQ.then(() => siteCall('chunk', { id: myId, seq: myq }, b).catch(() => siteCall('chunk', { id: myId, seq: myq }, b)).catch(() => { siteOK = false; tip(say('传到网站的那份断了（本机下载不受影响）', 'Site copy stopped (local download unaffected)')) })) }
       if (R_N) { seq += 1; send('chunk', { id: myId, seq, blob: ev.data }).catch(e => tip(say('录屏片段没存上：', 'Chunk not saved: ') + e.message)) }
     };
     rec.onstop = () => finish(myId);
@@ -140,7 +149,16 @@
     probT = setInterval(noteProb, 2000);
     label();
     tip(say('开始录屏了，再点一下按钮结束', 'Recording — click again to stop'));
-    if (R_L) window.addEventListener('beforeunload', warnUnload);
+    if (R_L || siteOK) window.addEventListener('beforeunload', warnUnload);
+  }
+  function siteCall(op, q, body) {
+    return fetch('api/rec/' + op + '?' + new URLSearchParams(q), { method: 'POST', body, credentials: 'same-origin' })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() });
+  }
+  function fileBase() {
+    const d = new Date(t0), pad = n => String(n).padStart(2, '0');
+    const when = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + pad(d.getMinutes());
+    return ((probs[0] || say('刷题录屏', 'practice')).replace(/^(\d+\..*?)\s+\d{3,4}$/, '$1') + (probs.length > 1 ? say(' 等' + probs.length + '题', ' +' + (probs.length - 1)) : '') + ' · ' + when).replace(/[\\/:*?"<>|]/g, ' ');
   }
   function stop() { if (rec && rec.state !== 'inactive') rec.stop() }
   async function finish(myId) {
@@ -150,6 +168,7 @@
     if (ac) { try { ac.close() } catch (_) {} ac = null }
     rec = null;
     if (R_L) { window.removeEventListener('beforeunload', warnUnload); download(secs) }
+    if (siteOK) { const sid = myId; siteQ.then(() => siteCall('finish', { id: sid }, JSON.stringify({ secs, name: fileBase(), pids }))).then(() => tip(say('网站上也存了一份（保留 3 天）：去「📼 我的录屏」（recs.html）能下载、删除', 'A copy is on the site for 3 days: see "📼 My recordings" (recs.html)'))).catch(() => {}) }
     if (!R_N) return;
     label('⏳ ' + say('传 Notion 中', 'Uploading'));
     try {
@@ -161,10 +180,8 @@
   }
   function warnUnload(e) { if (rec) { e.preventDefault(); e.returnValue = '' } }
   function download(secs) {
-    const blob = new Blob(parts, { type: 'video/webm' }); parts = [];
-    const d = new Date(t0), pad = n => String(n).padStart(2, '0');
-    const when = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + pad(d.getMinutes());
-    const name = ((probs[0] || say('刷题录屏', 'practice')) + (probs.length > 1 ? say(' 等' + probs.length + '题', ' +' + (probs.length - 1)) : '') + ' · ' + when).replace(/[\\/:*?"<>|]/g, ' ') + '.webm';
+    const blob = new Blob(parts, { type: EXT === 'mp4' ? 'video/mp4' : 'video/webm' }); parts = [];
+    const name = fileBase() + '.' + EXT;
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
@@ -256,12 +273,13 @@
     const md = getMode();
     panel.innerHTML = `<div style="font-weight:600;margin-bottom:6px">${say('录完存到哪', 'Save recordings to')}</div>`
       + ['notion', 'local', 'both'].map(m => `<label style="display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer"><input type="radio" name="recmode" value="${m}" ${m === md ? 'checked' : ''}><span>${modeName(m)}</span></label>`).join('')
-      + `<div style="font-size:12px;color:var(--sub,#666);margin:2px 0 10px">${say('本地 = 浏览器的「下载」文件夹（一般是 ~/Downloads），webm 格式。', 'This computer = your browser\'s Downloads folder (usually ~/Downloads), as webm.')}</div>`
+      + `<div style="font-size:12px;color:var(--sub,#666);margin:2px 0 10px">${say('本地 = 录完自动下载 mp4 到「下载」文件夹（一般是 ~/Downloads），一小时约 80 MB。', 'This computer = an mp4 downloads to your Downloads folder when you stop (about 80 MB per hour).')}</div>`
       + `<div id="recnotion" style="${md === 'local' ? 'opacity:.45' : ''}"><div style="font-weight:600;margin-bottom:8px">${say('录屏传到哪个 Notion 页', 'Upload recordings to')}</div>`
       + list.map(p => `<label style="display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer"><input type="radio" name="recdest" value="${esc2(p.id)}" ${p.id === cur.id ? 'checked' : ''}><span>${esc2(p.title)}</span>${p.id === DEF.id ? `<small style="color:var(--faint,#999)">${say('默认', 'default')}</small>` : ''}</label>`).join('')
       + `<div style="margin-top:10px;color:var(--sub,#666)">${say('或者贴一个 Notion 页面链接：', 'Or paste a Notion page link:')}</div>
          <div style="display:flex;gap:6px;margin-top:6px"><input id="recurl" placeholder="https://www.notion.so/…" style="flex:1;min-width:0;height:28px;border:1px solid var(--line,#ddd);border-radius:6px;padding:0 8px;background:transparent;color:inherit"><button class="btn" id="recok" style="height:28px;font-size:12px">${say('用这页', 'Use')}</button></div>
-         <div id="recmsg" style="margin-top:6px;font-size:12px;color:var(--sub,#666)">${say('每次录屏会在这一页下面建一个「题目 · 日期」折叠列表，视频放在里面。', 'Each recording becomes a "problem · date" toggle on this page.')}</div></div>`;
+         <div id="recmsg" style="margin-top:6px;font-size:12px;color:var(--sub,#666)">${say('每次录屏会在这一页下面建一个「题目 · 日期」折叠列表，视频放在里面。', 'Each recording becomes a "problem · date" toggle on this page.')}</div></div>`
+      + (SITE ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#ddd);font-size:12px;color:var(--sub,#666)">${say('网站上也会存一份，保留 3 天：', 'A copy is also kept on the site for 3 days: ')}<a href="recs.html" style="color:var(--acc,#2f6fea)">📼 ${say('我的录屏', 'My recordings')}</a></div>` : '');
     document.body.appendChild(panel);
     setTimeout(() => document.addEventListener('click', outside, true));
     panel.querySelectorAll('input[name=recmode]').forEach(x => x.onchange = () => {
@@ -284,7 +302,8 @@
   async function boot() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) return;   // 手机上没有录屏，不显示按钮
     let me = null; try { me = window.ME_READY ? await window.ME_READY : null } catch (_) {}
-    LOCAL = !!(me && !me.noauth && me.role !== 'admin' && !me.owner);   // 站长本人和管理员能传 Notion（自己在 ▾ 里选），其他账号只能存本地
+    LOCAL = !!(me && !me.noauth && me.role !== 'admin' && !me.owner);
+    SITE = !!me;   // 登录了网站（不是 GitHub 公开版）：边录边传一份到网站，保留 3 天   // 站长本人和管理员能传 Notion（自己在 ▾ 里选），其他账号只能存本地
     mount();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
