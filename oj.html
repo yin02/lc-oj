@@ -157,8 +157,16 @@ h3 { font-size: 14px; margin: 22px 0 8px }
 .exwhy { font-family: inherit; color: var(--sub); margin-top: 4px }
 .soltabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 12px }
 .soltabs button { border: 1px solid var(--line); background: var(--panel); border-radius: 16px; padding: 4px 12px; font-size: 13px; cursor: pointer; color: inherit }
+.soltabs [hidden] { display: none }
+#crowd { margin-top: 26px } #crowd:empty { margin: 0 }
+.crowd { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0 }
+.crowd summary { cursor: pointer; font-size: 13.5px } .crowd summary span { color: var(--sub); font-size: 12px; margin-left: 6px } .crowd summary .r { float: right }
+.cbar { display: flex; gap: 8px; margin: 8px 0 } .crowd .btn.on { border-color: #ffa116; color: #d97706 }
+.crowd .cmt { font-size: 13.5px; padding: 7px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-line } .cmt span, .cmt button { color: var(--sub); font-size: 12px } .cmt button { border: 0; background: none; cursor: pointer; text-decoration: underline }
+.cnew { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px } .cnew textarea { flex: 1; min-width: 0; font: inherit; font-size: 13.5px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; resize: vertical; field-sizing: content }
 .soltabs button.on { border-color: #ffa116; background: rgba(255,161,22,.12); font-weight: 600 }
-.solidea { margin: 0 0 6px } .solcx { color: var(--sub); font-size: 13px; margin: 0 0 10px }
+.solidea { margin: 0 0 6px } .mem{border:1px solid var(--line);border-radius:10px;padding:0 13px;margin:0 0 12px}.mem>summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:14px}.mem>summary span{display:block;font-weight:400;font-size:13.5px;opacity:.8;margin-top:3px}.mem p{margin:0 0 9px;font-size:14px;line-height:1.65}.mem .ans{display:inline}.mem .ans[open]{display:block;margin-top:4px}.mem .ans summary{display:inline;color:#2f6fed;cursor:pointer}#anbox{margin:0 0 12px}
+.solcx { color: var(--sub); font-size: 13px; margin: 0 0 8px; white-space: pre-line }
 .ex { border-left: 2px solid var(--line); padding: 2px 0 2px 14px; font-family: var(--mono); font-size: 13px; white-space: pre-wrap; word-break: break-word }
 .ex b { font-family: -apple-system, sans-serif; font-weight: 600; color: var(--ink) }
 ul.plain { padding-left: 18px; margin: 6px 0 } ul.plain li { margin: 3px 0 }
@@ -263,7 +271,8 @@ small.fub { color: #7c3aed }
   .pane.left { max-height: 60vh }
   .right { grid-template-rows: 60vh 0 auto }
   .gutr { display: none }
-  .top nav { display: none }
+  .top { flex-wrap: wrap; height: auto; gap: 6px 12px; padding: 8px 12px }
+  .top nav { order: 9; width: 100%; overflow-x: auto; white-space: nowrap; padding-bottom: 2px }
   #env, .bar2 .tip, #sync { display: none }
   .tabs .mini { white-space: nowrap; padding: 2px 6px }
   .tabs { overflow-x: auto }
@@ -630,6 +639,78 @@ function opsShow(ops) {
   return JSON.stringify(o.map(x => x[0])) + '\n' + JSON.stringify(o.map(x => x.slice(1)));
 }
 
+function srcHTML(k, u, en) {   // 题解出处：有原文网址的给链接，没有的照实写
+  if (k === 'lingcha') return `${en ? 'Source: ' : '来源：'}<a href="${esc(u)}" target="_blank" rel="noopener">${en ? "Lingcha (EndlessCheng)'s article on LeetCode CN ↗" : '灵茶山艾府的力扣题解 ↗'}</a>`;
+  const t = { labuladong: ['按 labuladong 题单写的代码，没有对应的原文网址', 'Written for the labuladong problem list; no original article'], codex: ['Codex 写的，已通过本站判题', "Written by Codex, passes this site's judge"], fu: ['本站自己出的追问，题解也是本站写的，已通过判题', "This site's own follow-up and solution, passes the judge"], own: ['本站整理的写法，没有原文网址', "This site's own version; no original article"] }[k];
+  return t ? (en ? 'Source: ' : '来源：') + t[en ? 1 : 0] : '';
+}
+// 「怎么记住」小卡（oj/mem.json，按套路名字找）；经典题的讲解 + 动画（d.deep）
+let MEM = null;
+const memReady = () => MEM ? Promise.resolve(MEM) : fetch('oj/mem.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(x => MEM = x);
+function memCard(nm) { if (!nm || !MEM) return null; const ps = nm[0].replace(/（[^）]*）/g, '').split(' + ').map(x => x.trim()); const k = ps.find(p => MEM[p]); return k ? { k, en: MEM[k].en, m: MEM[k] } : null }
+function memHTML(nm, en) {
+  const c = memCard(nm); if (!c) return ''; const i = en ? 1 : 0, m = c.m;
+  const row = (t, v) => `<p><b>${t}</b>${esc(v[i])}</p>`, q = m.ask[i], at = Math.max(q.lastIndexOf('（'), q.lastIndexOf(' ('));
+  return `<details class="mem"><summary>🧠 ${en ? 'How to remember: ' + esc(m.en || c.k) : '怎么记住：' + esc(c.k)}<span>${esc(m.say[i])}</span></summary>${row(en ? 'When to think of it: ' : '看到什么想到它：', m.sig)}${row(en ? 'Picture it: ' : '想象一下：', m.how)}${row(en ? 'Easy to get wrong: ' : '最容易写错：', m.trap)}
+    <p><b>${en ? 'Quiz yourself: ' : '合上代码自己答：'}</b>${esc(at > 0 ? q.slice(0, at) : q)}${at > 0 ? ` <details class="ans"><summary>${en ? 'Answer' : '看答案'}</summary>${esc(q.slice(at).replace(/^[\s（(]+|[）)]\s*$/g, ''))}</details>` : ''}</p></details>`;
+}
+function deepHTML(d, x, en) {
+  const p = d.deep; if (!p || p.key !== x.key) return '';
+  if (!p.ex) return `<p class="solcx">📖 <a href="#/p/${p.see}">${en ? 'Detailed walkthrough of this problem ›' : '这道题的详细讲解 ›'}</a></p>`;
+  return `<details class="mem" open><summary>📖 ${en ? 'Walkthrough' : '详细讲解'}</summary>${p.ex[en ? 1 : 0].map(t => `<p>${esc(t)}</p>`).join('')}<p><b>${en ? 'Watch out: ' : '最容易写错：'}</b>${esc(p.trap[en ? 1 : 0])}</p></details>`;
+}
+// 「👥 大家的题解」：别的账号通过的代码，只能看；能点赞、评论、复制到自己的编辑器（登录才有，公开版没有）
+const CDRAFT = {};
+async function crowdInit(d, en, sites) {
+  const box = $('crowd'), T = (zh, e) => en ? e : zh; if (!box) return;
+  const me = await (window.ME_READY || Promise.resolve(null)); if (!me || me.noauth) return;
+  const norm = c => String(c).replace(/#.*$/gm, '').replace(/\s+/g, ''), site = new Set(sites.map(norm));
+  let L = [], open = null;
+  const ago = t => { const s = (Date.now() - t) / 1000; return s < 600 ? T('刚刚', 'just now') : s < 3600 ? Math.round(s / 60) + T(' 分钟前', ' min ago') : s < 86400 ? Math.round(s / 3600) + T(' 小时前', ' h ago') : new Date(t).toLocaleDateString() };
+  const paint = () => {
+    if ($('crowd') !== box) return;
+    const go = $('crowdgo'); if (go) { go.hidden = !L.length; go.textContent = `👥 ${T('大家的', 'Community')} ${L.length}` }
+    box.innerHTML = `<h3>👥 ${T('大家的题解', 'Community solutions')}</h3>` + (L.length ? L.map((x, i) => `<details class="crowd" data-u="${esc(x.u)}" ${(open ? open.has(x.u) : i === 0) ? 'open' : ''}><summary><b>${esc(x.u)}</b>${x.mine ? `<span>${T('（你）', '(you)')}</span>` : ''}${site.has(norm(x.code)) ? `<span class="same">${T('和站上的题解一样', 'same as a site solution')}</span>` : ''}<span class="r">👍 ${x.likes}　💬 ${x.comments.length}　${x.t ? ago(x.t) : ''}</span></summary>
+      <pre class="code">${hl(x.code)}</pre>
+      <div class="cbar">${x.mine ? '' : `<button class="btn sm ${x.liked ? 'on' : ''}" data-a="like">👍 ${x.liked ? T('已赞', 'Liked') : T('点赞', 'Like')}</button>`}<button class="btn sm" data-a="copy">${T('复制到编辑器', 'Copy to editor')}</button></div>
+      ${x.comments.map(c => `<div class="cmt"><b>${esc(c.u)}</b> <span>${ago(c.t)}</span>${c.mine ? ` <button data-a="del" data-i="${esc(c.i)}">${T('删除', 'Delete')}</button>` : ''}<div>${esc(c.x)}</div></div>`).join('')}
+      <div class="cnew"><textarea rows="1" maxlength="1000" placeholder="${T('写条评论…', 'Write a comment…')}">${esc(CDRAFT[d.id + '|' + x.u] || '')}</textarea><button class="btn sm" data-a="send">${T('发送', 'Send')}</button></div></details>`).join('')
+      : `<p class="solidea">${T('还没有人通过这道题。你提交通过后，代码会出现在这里，登录的人都能看到。', 'Nobody has solved this yet. Once your submission is accepted, it shows up here for everyone signed in.')}</p>`);
+  };
+  const call = async (op, body) => {
+    try {
+      const r = await fetch(op ? 'api/sols/' + op : 'api/sols?id=' + encodeURIComponent(d.id), op ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ id: d.id }, body)) } : { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status === 429 ? T('评论太快了，过几分钟再发', 'Too many comments, try again in a few minutes') : 'HTTP ' + r.status);
+      if (op) open = new Set([...box.querySelectorAll('details[open]')].map(e => e.dataset.u));
+      const j = await r.json(), pos = new Map(L.map((x, i) => [x.u, i]));
+      L = op ? j.items.sort((a, b) => (pos.get(a.u) ?? 999) - (pos.get(b.u) ?? 999)) : j.items;   // 点赞后先不换位置，免得正在看的跳走
+      paint(); return true;
+    } catch (e) { if (op) toast(T('没成功：', 'Failed: ') + e.message); else if ($('crowd') === box) box.innerHTML = `<p class="solidea">${T('大家的题解没加载出来', 'Could not load community solutions')}</p>`; return false }
+  };
+  box.oninput = e => { const c = e.target.closest('details'); if (c && e.target.matches('textarea')) CDRAFT[d.id + '|' + c.dataset.u] = e.target.value };
+  box.onclick = async e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const u = b.closest('details').dataset.u, x = L.find(v => v.u === u), a = b.dataset.a;
+    if (a === 'copy') { if (ED && (!ED.getValue().trim() || confirmLike(T('会覆盖你编辑器里的代码', 'This replaces the code in your editor')))) { ED.setValue(x.code); toast(T('已复制到编辑器', 'Copied to the editor')) } return }
+    b.disabled = true; let ok = false;
+    if (a === 'like') ok = await call('like', { u, on: !x.liked });
+    if (a === 'del') ok = await call('uncomment', { u, i: b.dataset.i });
+    if (a === 'send') { const k = d.id + '|' + u, v = (CDRAFT[k] || '').trim(); if (v) { const keep = CDRAFT[k]; CDRAFT[k] = ''; ok = await call('comment', { u, text: v }); if (!ok) CDRAFT[k] = keep } }
+    if (!ok) b.disabled = false;
+  };
+  call();
+}
+let anLoad = null;
+function anInit(d, x, en) {
+  const p = d.deep; if (!p || p.key !== x.key) return;   // 只给挑出来的经典解法
+  const box = $('anbox'); box.innerHTML = `<button class="btn pri" id="anbtn">▶ ${en ? 'Animate it step by step' : '看动画（一步步走）'}</button>`;
+  $('anbtn').onclick = async () => {
+    $('anbtn').disabled = true; $('anbtn').textContent = en ? 'Loading…' : '加载中…';
+    try { await (anLoad = anLoad || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'anim.js'; s.onload = ok; s.onerror = no; document.head.append(s) })); }
+    catch (e) { anLoad = null; $('anbtn').disabled = false; $('anbtn').textContent = en ? 'Could not load, try again' : '没加载出来，点一下重试'; return }
+    OjAnim.open(box, { prob: d.mock ? { mock: d.mock } : { tests: d.tests }, code: x.code, notes: p.notes, t: p.t, en, judge });
+  };
+}
 function consHTML(c, en) {   // 数据范围（和力扣一样放在示例后面）。est = 估计的；own = 谷歌题 / 追问题，没有官方范围
   if (!c || !c.c || !c.c.length) return '';
   const line = x => { const t = esc(Array.isArray(x) ? x[en ? 1 : 0] : x).replace(/(\d+)\^(-?\w+)/g, '$1<sup>$2</sup>'); return Array.isArray(x) ? t : `<code>${t}</code>` };
@@ -698,18 +779,24 @@ function ltab(t) {
     b.innerHTML = parts.length ? '<div class="q" style="color:var(--sub);margin-bottom:12px">卡住了再一层层点开，先只看最上面的。</div>' + parts.map(([k, v, code]) => `<details class="hint"><summary>${k}</summary><div class="in">${code ? `<pre class="code">${esc(code)}</pre>` : esc(v)}</div></details>`).join('') : '<div class="lock">这题还没有提示卡</div>';
   } else if (t === 'sol') {
     const en = LANG === 'en';
-    const refName = d.deck === 'lingcha' ? (en ? 'Lingcha original' : '灵茶山艾府原解') : d.deck === 'labuladong' ? (en ? 'labuladong reference' : 'labuladong 参考代码') : (en ? 'Reference' : '参考解');
-    const tabs = (d.sols || []).map((x, i) => ({ name: (en ? 'Solution ' : '解法') + (en ? i + 1 : '一二三'[i]) + ' · ' + (en ? x.name_en || x.name : x.name), idea: en ? x.idea_en || x.idea : x.idea, cx: en ? x.cx_en || x.cx : x.cx, code: x.code }))
-      .concat([{ name: refName, code: d.ref }]);
+    const sk = (d.src || {}).k, refName = sk === 'lingcha' ? (en ? 'Lingcha original' : '灵茶山艾府原解') : (en ? 'Reference' : '参考解');
+    const nmOf = k => { const v = (d.nm || {})[k]; return v ? v[en ? 1 : 0] : '' };   // 思路名字
+    const all = (d.sols || []).map(x => ({ key: x.name, nm: (d.nm || {})[x.name], name: nmOf(x.name) || (en ? x.name_en || x.name : x.name), idea: en ? x.idea_en || x.idea : x.idea, cx: en ? x.cx_en || x.cx : x.cx, src: srcHTML(x.by, '', en), code: x.code }))
+      .concat([{ key: 'ref', nm: (d.nm || {}).ref, name: nmOf('ref') ? nmOf('ref') + (sk === 'lingcha' ? (en ? ' (Lingcha)' : '（灵茶原解）') : '') : refName, cx: ((en && d.en && d.en.hint) || d.hint || {}).cx, src: srcHTML(sk, (d.src || {}).u, en), code: d.ref }]);
+    // 第一个永远是最好的那份（d.best.o 是逐题比过的顺序）；没排过的先放参考解
+    const ord = d.best ? d.best.o : ['ref'], pos = x => { const k = ord.indexOf(x.key); return k < 0 ? 99 : k };
+    const tabs = all.map((x, i) => [pos(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((t, i) => ({ ...t[2], name: (i === 0 && d.best ? (en ? '🏆 Best · ' : '🏆 最佳 · ') : (en ? `Solution ${i + 1} · ` : `解法${'一二三四五'[i]} · `)) + t[2].name, why: i === 0 && d.best ? (en ? d.best.why_en : d.best.why) : '' }));
     const show = k => {
       const x = tabs[k];
-      $('solbody').innerHTML = `${x.idea ? `<p class="solidea">${esc(x.idea)}</p>` : ''}${x.cx ? `<p class="solcx">${esc(x.cx)}</p>` : ''}<div class="meta"><button class="mini" id="cpsol" style="border:1px solid var(--line);border-radius:6px">${en ? 'Copy to editor' : '复制到编辑器'}</button></div><pre class="code">${hl(x.code)}</pre>`;
-      $('soltabs').querySelectorAll('button').forEach((bt, j) => bt.classList.toggle('on', j === k));
+      $('solbody').innerHTML = `${tabs.length > 1 ? '' : `<h3 style="margin:0 0 6px">${esc(all[0].name)}</h3>`}${x.why ? `<p class="solidea"><b>${en ? 'Why it is best: ' : '为什么最好：'}</b>${esc(x.why)}</p>` : ''}${x.idea ? `<p class="solidea">${esc(x.idea)}</p>` : ''}${x.cx ? `<p class="solcx">⏱ ${esc(x.cx)}</p>` : ''}${x.src ? `<p class="solcx">${x.src}</p>` : ''}${memHTML(x.nm, en)}<div id="anbox"></div>${deepHTML(d, x, en)}<div class="meta"><button class="mini" id="cpsol" style="border:1px solid var(--line);border-radius:6px">${en ? 'Copy to editor' : '复制到编辑器'}</button></div><pre class="code">${hl(x.code)}</pre>`;
+      $('soltabs').querySelectorAll('[data-k]').forEach((bt, j) => bt.classList.toggle('on', j === k));
+      anInit(d, x, en);
       $('cpsol').onclick = () => { if (confirmLike('会覆盖你编辑器里的代码')) { ED.setValue(x.code); toast(en ? 'Copied to the editor' : '已复制到编辑器') } };
     };
-    b.innerHTML = `${tabs.length > 1 ? `<div class="soltabs" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}</div>` : '<div id="soltabs"></div>'}<div id="solbody"></div>`;
-    $('soltabs').querySelectorAll('button').forEach(bt => bt.onclick = () => show(+bt.dataset.k));
-    show(0);
+    b.innerHTML = `${tabs.length > 1 ? `<div class="soltabs" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}<button id="crowdgo" hidden></button></div>` : '<div class="soltabs" id="soltabs" style="margin:0"><button id="crowdgo" hidden></button></div>'}<div id="solbody"></div><div id="crowd"></div>`;
+    $('crowdgo').onclick = () => $('crowd').scrollIntoView({ behavior: 'smooth' });
+    $('soltabs').querySelectorAll('[data-k]').forEach(bt => bt.onclick = () => show(+bt.dataset.k));
+    show(0); crowdInit(d, en, tabs.map(x => x.code)); const sb = $('solbody'); if (!MEM) memReady().then(() => { if ($('solbody') === sb) { const k = [...$('soltabs').querySelectorAll('[data-k]')].findIndex(x => x.classList.contains('on')); if (!$('anbox').querySelector('.an')) show(Math.max(0, k)) } });
   } else if (t === 'note') {
     const solved = P[d.id] && P[d.id].s === 'ac';
     const md = noteMD(d), it = NB['p:' + d.id];

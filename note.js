@@ -13,7 +13,7 @@ const NBT = (zh, en) => NB_EN() ? en : zh;
 /* ---------- 笔记：题号 + 一句话 + 完整精简代码，不带 follow-up ---------- */
 function noteMD(d) {
   const H = d.hint || {}, url = nbCN(d.url);
-  const meta = [url ? `[${/leetcode/.test(url) ? '力扣' : '原题'}](${url})` : '', (H.algo || []).join(' / '), (H.cx || '').split('；')[0]].filter(Boolean).join(' · ');
+  const meta = [url ? `[${/leetcode/.test(url) ? '力扣' : '原题'}](${url})` : '', (d.nm && d.nm.ref ? d.nm.ref.join(' / ') : (H.algo || []).join(' / ')), (H.cx || '').split('；')[0]].filter(Boolean).join(' · ');
   return `### ${d.title}\n${meta ? meta + '\n' : ''}${H.one ? '\n> ' + H.one + '\n' : ''}\n\`\`\`python\n${(d.nc || d.ref || '').trim()}\n\`\`\`\n`;
 }
 // 只渲染笔记里会出现的几种 Markdown：标题、引用、代码块、链接、行内代码、加粗、列表

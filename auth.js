@@ -34,6 +34,28 @@
     return me;
   }).catch(() => null);
 
+  // 网站更新了，而这个页面还是旧的：左下角加一个「有新版 · 刷新」，点了才刷新（不自动刷，免得打断写代码；mock 页不提示）
+  // 判断方法：重新要一次本页（没变时服务器只回 304），看页面里现在跑的脚本还在不在新的里面
+  if (!/(^|\/)mockx?\.html$/.test(location.pathname)) {
+    let last = 0;
+    const look = async () => {
+      if (document.hidden || window.LC_NEW || Date.now() - last < 300000) return; last = Date.now();
+      try {
+        const r = await fetch(location.pathname, { cache: 'no-cache' }); if (!r.ok) return;
+        const t = (await r.text()).replace(/\r\n/g, '\n');
+        if (t.includes('auth.js') && [...document.scripts].some(x => !x.src && x.textContent.length > 300 && !t.includes(x.textContent))) { window.LC_NEW = 1; newVer() }
+      } catch (_) {}
+    };
+    setTimeout(look, 8000); document.addEventListener('visibilitychange', look); setInterval(look, 60000);
+    window.lcLook = () => { last = 0; return look() };
+  }
+  function newVer() {
+    const d = document.getElementById('lc-me'); if (!d || document.getElementById('lc-new')) return;
+    const b = document.createElement('a'); b.id = 'lc-new'; b.textContent = en() ? 'New version · Reload' : '有新版 · 刷新';
+    b.style.cssText = 'color:#fff;background:#2563eb;border-radius:999px;padding:3px 9px;cursor:pointer;text-decoration:none'; b.onclick = () => location.reload();
+    d.appendChild(b); d.style.opacity = '1';
+  }
+
   function chip(me) {
     if (document.getElementById('lc-me') || /(^|\/)admin\.html$/.test(location.pathname)) return;   // 后台顶栏已经有账号和退出
     const d = document.createElement('div'); d.id = 'lc-me';
@@ -48,5 +70,6 @@
     d.onmouseenter = () => d.style.opacity = '1'; d.onmouseleave = () => d.style.opacity = '.85';
     document.body.appendChild(d);
     document.getElementById('lc-out').onclick = window.lcLogout;
+    if (window.LC_NEW) newVer();
   }
 })();
