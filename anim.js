@@ -141,7 +141,7 @@
     const tests = o.prob.mock ? [] : o.prob.tests.slice(0, 8);
     el.innerHTML = `<div class="an"><div class="cap">${T('正在运行这份代码…', 'Running this code…')}</div><div class="st"></div>
       <div class="bar"><button data-a="0" title="${T('回到开头', 'Start')}">⏮</button><button data-a="-1" title="${T('上一步', 'Back')}">◀</button><button class="pl" data-a="p">▶ ${T('播放', 'Play')}</button><button data-a="1" title="${T('下一步', 'Next')}">▶|</button><input type="range" min="0" max="0" value="0" aria-label="${T('进度', 'Progress')}"><span class="no"></span>
-      <select class="sp" aria-label="${T('速度', 'Speed')}"><option value="1600">0.5×</option><option value="900" selected>1×</option><option value="450">2×</option><option value="200">4×</option></select>
+      <select class="sp" aria-label="${T('速度', 'Speed')}"><option value="3600">0.25×</option><option value="1600">0.5×</option><option value="900" selected>1×</option><option value="450">2×</option><option value="200">4×</option></select>
       ${tests.length > 1 ? `<select class="ts" aria-label="${T('用例', 'Example')}">${tests.map((_, i) => `<option value="${i}">${T('例子', 'Example')} ${i + 1}</option>`).join('')}</select>` : ''}<button data-a="e">✎ ${T('改输入', 'Edit input')}</button></div>
       <div class="edit"><textarea spellcheck="false"></textarea><button data-a="r" style="margin-top:6px;border:1px solid var(--line);border-radius:7px;padding:4px 12px;background:transparent;color:inherit;cursor:pointer">${T('用这个输入跑', 'Run with this input')}</button></div>
       <pre class="code">${hl.map((h, i) => `<div data-l="${i + 1}"><i>${i + 1}</i>${h || ' '}</div>`).join('')}</pre></div>`;
@@ -173,7 +173,8 @@
       else if (a === 'r') run($('textarea').value);
       else { stop(); show(a === '0' ? 0 : i + +a) }
     });
-    $('.sp').onchange = () => { if (tm) { stop(); pl.click() } };
+    try { const v = localStorage.getItem('oj.an.sp'); if (v && [...$('.sp').options].some(x => x.value === v)) $('.sp').value = v } catch (x) {}   // 记住上次选的速度
+    $('.sp').onchange = () => { try { localStorage.setItem('oj.an.sp', $('.sp').value) } catch (x) {} if (tm) { stop(); pl.click() } };
     if ($('.ts')) $('.ts').onchange = e => { ti = +e.target.value; run(null) };
     rg.oninput = () => { stop(); show(+rg.value) };
     A.tabIndex = 0; A.style.outline = 'none';
