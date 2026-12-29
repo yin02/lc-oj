@@ -531,6 +531,7 @@ async function openProb(id) {
   try { CUR.cases = JSON.parse(localStorage.getItem('oj.cases.' + id)) } catch (err) { CUR.cases = null }
   favPaint(); tmPaint(); recsTabLabel();
   document.title = (LANG === 'en' && d.en ? d.en.title : d.title) + ' · 刷题';
+  LPOS = {}; LT = 'desc'; $('lbody').innerHTML = '';   // 换题：各标签从头开始
   ltab('desc'); ctab('case'); worker();   // 题面先出来，编辑器脚本没下完也不挡
   if (!ED) {
     const w = setTimeout(() => toast(LANG === 'en' ? 'Editor is still loading…' : '编辑器还在加载…'), 1500);
@@ -667,7 +668,7 @@ async function crowdInit(d, en, sites) {
   const box = $('crowd'), T = (zh, e) => en ? e : zh; if (!box) return;
   const me = await (window.ME_READY || Promise.resolve(null)); if (!me || me.noauth) return;
   const norm = c => String(c).replace(/#.*$/gm, '').replace(/\s+/g, ''), site = new Set(sites.map(norm));
-  let L = [], open = null;
+  let L = [], open = box.querySelector('details.crowd') ? new Set([...box.querySelectorAll('details.crowd[open]')].map(e => e.dataset.u)) : null;   // 切回题解时重新拿一次，展开的照旧
   const ago = t => { const s = (Date.now() - t) / 1000; return s < 600 ? T('刚刚', 'just now') : s < 3600 ? Math.round(s / 60) + T(' 分钟前', ' min ago') : s < 86400 ? Math.round(s / 3600) + T(' 小时前', ' h ago') : new Date(t).toLocaleDateString() };
   const paint = () => {
     if ($('crowd') !== box) return;
@@ -687,7 +688,7 @@ async function crowdInit(d, en, sites) {
       const j = await r.json(), pos = new Map(L.map((x, i) => [x.u, i]));
       L = op ? j.items.sort((a, b) => (pos.get(a.u) ?? 999) - (pos.get(b.u) ?? 999)) : j.items;   // 点赞后先不换位置，免得正在看的跳走
       paint(); return true;
-    } catch (e) { if (op) toast(T('没成功：', 'Failed: ') + e.message); else if ($('crowd') === box) box.innerHTML = `<p class="solidea">${T('大家的题解没加载出来', 'Could not load community solutions')}</p>`; return false }
+    } catch (e) { if (op) toast(T('没成功：', 'Failed: ') + e.message); else if ($('crowd') === box && !box.querySelector('details.crowd')) box.innerHTML = `<p class="solidea">${T('大家的题解没加载出来', 'Could not load community solutions')}</p>`; return false }
   };
   box.oninput = e => { const c = e.target.closest('details'); if (c && e.target.matches('textarea')) CDRAFT[d.id + '|' + c.dataset.u] = e.target.value };
   box.onclick = async e => {
@@ -726,9 +727,22 @@ function consHTML(c, en) {   // 数据范围（和力扣一样放在示例后面
 
 /* ----- 左边：描述 / 提示 / 题解 / 提交记录 ----- */
 let LT = 'desc';
+// 每个标签有自己的一块，切走只是藏起来：题解看到一半去看题目，回来还在原来的地方，选的解法、展开的段落、动画走到第几步也都还在
+let LPOS = {};
 function ltab(t) {
+  const box = $('lbody'), paneOf = k => [...box.children].find(x => x.dataset.p === k), old = paneOf(LT);
+  if (old) { LPOS[LT] = box.scrollTop; if (t !== LT) { const pl = old.querySelector('.an [data-a="p"]'); if (pl && pl.textContent.startsWith('⏸')) pl.click() } }   // 切走时动画先暂停
   LT = t; $('ltabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  const d = CUR, b = $('lbody'); b.scrollTop = 0;
+  let b = paneOf(t); if (!b) { b = document.createElement('div'); b.dataset.p = t; box.append(b) }
+  [...box.children].forEach(x => { x.hidden = x !== b });
+  const back = () => { if (LT === t) box.scrollTop = LPOS[t] || 0 };
+  if ((t === 'sol' || t === 'hint') && b.firstChild && b.dataset.l === LANG) { if (b.again) b.again(); return back() }
+  const op = [...b.querySelectorAll('details')].map(x => x.open); b.dataset.l = LANG;
+  const wait = lrender(t, b), dt = b.querySelectorAll('details'); if (op.length && op.length === dt.length) dt.forEach((x, i) => { x.open = op[i] });
+  back(); if (wait) wait.then(back);
+}
+function lrender(t, b) {
+  const d = CUR;
   if (t === 'desc') {
     const st = P[d.id] && P[d.id].s;
     const E = LANG === 'en' && d.en, L = (zh, en) => E ? en : zh;
@@ -802,7 +816,7 @@ function ltab(t) {
     b.innerHTML = `${tabs.length > 1 ? `<div class="soltabs" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}<button id="crowdgo" hidden></button></div>` : '<div class="soltabs" id="soltabs" style="margin:0"><button id="crowdgo" hidden></button></div>'}${estBox(d, en, 'sol')}<div id="solbody"></div><div id="crowd"></div>`;
     $('crowdgo').onclick = () => $('crowd').scrollIntoView({ behavior: 'smooth' });
     $('soltabs').querySelectorAll('[data-k]').forEach(bt => bt.onclick = () => show(+bt.dataset.k));
-    show(0); crowdInit(d, en, tabs.map(x => x.code)); const sb = $('solbody'); if (!MEM) memReady().then(() => { if ($('solbody') === sb) { const k = [...$('soltabs').querySelectorAll('[data-k]')].findIndex(x => x.classList.contains('on')); if (!$('anbox').querySelector('.an')) show(Math.max(0, k)) } });
+    show(0); b.again = () => crowdInit(d, en, tabs.map(x => x.code)); b.again(); const sb = $('solbody'); if (!MEM) memReady().then(() => { if ($('solbody') === sb) { const k = [...$('soltabs').querySelectorAll('[data-k]')].findIndex(x => x.classList.contains('on')); if (!$('anbox').querySelector('.an')) show(Math.max(0, k)) } });
   } else if (t === 'note') {
     const solved = P[d.id] && P[d.id].s === 'ac';
     const md = noteMD(d), it = NB['p:' + d.id];
@@ -810,7 +824,7 @@ function ltab(t) {
     $('cpnote').onclick = async () => toast(await nbCopy(md) ? '已复制，可以直接贴进你的笔记本' : '复制失败，手动选中复制吧');
     if ($('addnb')) $('addnb').onclick = () => { nbTouchProblem(d, P[d.id] && P[d.id].s); toast('已记进今天的复习本'); ltab('note') };
   } else if (t === 'recs') {
-    recsRender(d, b);
+    return recsRender(d, b);
   } else if (t === 'subs') {
     const subs = (P[d.id] && P[d.id].subs) || [];
     b.innerHTML = subs.length ? `<table class="subs"><thead><tr><th>时间</th><th>结果</th><th>用例</th><th>耗时</th><th>做题用时</th><th></th></tr></thead><tbody>${subs.slice().reverse().map((s, i) => `<tr><td>${new Date(s.t).toLocaleString('zh-CN', { hour12: false })}</td><td class="${s.ok ? 'ok' : ''}" style="${s.ok ? '' : 'color:var(--red)'}">${esc(s.v)}</td><td>${s.pass}/${s.total}</td><td>${s.ms ?? '-'} ms</td><td>${s.tm ? fmtT(s.tm * 1000) : '-'}</td><td>${s.code ? `<a href="#" data-i="${subs.length - 1 - i}">载入代码</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="lock">还没提交过</div>';
