@@ -100,6 +100,13 @@ td.lv, th.lv { width: 54px; white-space: nowrap; font-size: 12px }
 .star { color: #f5b301 }
 .tabs .mini.on { color: var(--blue); border-color: var(--blue) }
 #timer { font-variant-numeric: tabular-nums }
+#futbar { display: none; gap: 6px; align-items: center; padding: 7px 12px; border-bottom: 1px solid var(--line); overflow-x: auto; flex: none }
+#futbar.on { display: flex }
+#futbar button { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 3px 10px; font-size: 12px; color: var(--sub); white-space: nowrap; flex: none }
+#futbar button.on { background: #1f6feb; border-color: #1f6feb; color: #fff; font-weight: 500 }
+#futbar button b { font-weight: 600; color: var(--green, #2a9d57) } #futbar button.on b { color: #fff }
+.futq { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px }
+.futq .t { font-weight: 600; margin-bottom: 4px } .futq pre.code { margin: 8px 0 }
 .ccase { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px }
 .ccase button { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 2px 10px; font-size: 12px; color: var(--sub) }
 .ccase button.on { background: #f0f1f3; color: var(--ink, #111); font-weight: 500 }
@@ -271,7 +278,8 @@ small.fub { color: #7c3aed }
   #prob { grid-template-columns: 1fr; grid-template-rows: auto auto; height: auto; }
   .gut { display: none }
   .pane.left { max-height: 60vh }
-  .right { grid-template-rows: 60vh 0 auto }
+  .right { grid-template-rows: 60vh auto !important; row-gap: 8px }   /* 中间的拖动条藏了只剩两格；原来写三格，手机上测试面板被压成 2px */
+  .con .body { max-height: 60vh }
   .gutr { display: none }
   .top { flex-wrap: wrap; height: auto; gap: 6px 12px; padding: 8px 12px }
   .top nav { order: 9; width: 100%; overflow-x: auto; white-space: nowrap; padding-bottom: 2px }
@@ -356,6 +364,7 @@ small.fub { color: #7c3aed }
     <div class="gutr" id="gutr"></div>
     <div class="pane con">
       <div class="tabs" id="ctabs"><button data-t="case" class="on">测试用例</button><button data-t="res">测试结果</button></div>
+      <div id="futbar"></div>
       <div class="body" id="cbody"></div>
       <div class="bar2">
         <span class="tip">⌘/Ctrl + ' 运行 · ⌘/Ctrl + Enter 提交</span><span class="sp"></span>
@@ -503,7 +512,7 @@ function setLang(l) {
   if (window.OJI18N) OJI18N.set(l);   // 界面文字也跟着换（oj-i18n.js）
   $('lang').textContent = l === 'en' ? '中' : 'EN'; $('lang').title = l === 'en' ? '切回中文' : 'Switch to English';
   recsTabLabel();
-  if (CUR) { if (LT === 'desc' || LT === 'recs') ltab(LT); document.title = (l === 'en' && CUR.en ? CUR.en.title : CUR.title) + ' · 刷题' } else renderList();
+  if (CUR) { if (LT === 'desc' || LT === 'recs') ltab(LT); futPaint(); if (CT === 'case') ctab('case'); document.title = (l === 'en' && CUR.en ? CUR.en.title : CUR.title) + ' · 刷题' } else renderList();
 }
 $('lang').onclick = () => setLang(LANG === 'en' ? 'zh' : 'en');
 setTimeout(() => setLang(LANG));
@@ -532,7 +541,7 @@ async function openProb(id) {
   favPaint(); tmPaint(); recsTabLabel();
   document.title = (LANG === 'en' && d.en ? d.en.title : d.title) + ' · 刷题';
   LPOS = {}; LT = 'desc'; $('lbody').innerHTML = '';   // 换题：各标签从头开始
-  ltab('desc'); ctab('case'); worker();   // 题面先出来，编辑器脚本没下完也不挡
+  ltab('desc'); futPaint(); ctab('case'); worker();   // 题面先出来，编辑器脚本没下完也不挡
   if (!ED) {
     const w = setTimeout(() => toast(LANG === 'en' ? 'Editor is still loading…' : '编辑器还在加载…'), 1500);
     await CMREADY; clearTimeout(w);
@@ -763,9 +772,14 @@ function lrender(t, b) {
       const inp = x.ops ? opsShow(x.ops) : setupShow(x.setup, !!E) + (x.call && x.call !== d.tests[0].call ? (E ? ', ' : '，') + x.call.replace(/^Solution\(\)\./, '') : '');
       h += `<h3>${L('示例 ', 'Example ')}${i + 2}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(inp)}\n<b>${L('输出：', 'Output: ')}</b>${esc(x.out)}${x.why ? `\n<div class="exwhy"><b>${L('解释：', 'Explanation: ')}</b>${esc(E ? x.why_en || x.why : x.why)}</div>` : ''}</div>${x.setup ? exPic(x.setup, x.out) : ''}`;
     });
-    if (v.understand && v.understand.examples) v.understand.examples.forEach(x => { if (x.why) h += `<div class="ex" style="margin-top:8px"><b>${esc(x.name || L('说明', 'Note'))}${L('：', ': ')}</b>${esc(x.why)}</div>` });
+    if (v.understand && v.understand.examples) v.understand.examples.forEach(x => { if (x.why) h += `<div class="ex" style="margin-top:8px"><b>${esc(x.name || L('说明', 'Note'))}${L('：', ': ')}</b>${richText(x.why)}</div>` });
     h += consHTML(d.cons, !!E) + estBox(d, !!E, 'q');
     if (v.understand && v.understand.ask && v.understand.ask.length) h += `<h3>${L('面试时先问清楚', 'Clarify with the interviewer first')}</h3><ul class="plain">` + v.understand.ask.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>';
+    const futs = futList(d);
+    if (futs.length) {
+      h += `<h3>${L('题解里的 Follow-up（有用例，可以单独跑）', 'Follow-ups in the solution (each has its own test cases)')}</h3><div class="fu">`
+        + futs.map(x => `<a class="fu-j" href="#" data-fut="${x.k}"><span class="fu-k">Follow-up ${x.k}</span>${esc(E ? x.name_en : x.name)}<span class="fu-go">${futState(d, x.k) === 'ac' ? L('✓ 已通过', '✓ Accepted') : L('切过去写 →', 'Switch to it →')}</span></a>`).join('') + '</div>';
+    }
     if (d.fu && (d.fu.judge.length || d.fu.talk.length)) {
       h += `<h3>${L('面试追问', 'Interview follow-ups')}</h3><div class="fu">`;
       d.fu.judge.forEach((x, i) => { const s2 = P[x.id] && P[x.id].s; h += `<a class="fu-j" href="#/p/${esc(x.id)}"><span class="fu-k">${L('追问', 'Follow-up')} ${i + 1}</span>${esc(E ? x.te : x.t)}<span class="fu-go">${s2 === 'ac' ? L('✓ 已通过', '✓ Accepted') : L('去写代码 →', 'Solve it →')}</span></a>` });
@@ -788,6 +802,7 @@ function lrender(t, b) {
         `"Run" checks the example above; "Submit" runs the example${nh ? ` plus ${nh} edge cases (empty input, duplicates, extremes, …)` : ''}; every case is listed under "Test cases". Same environment as LeetCode: typing / collections / heapq / bisect / math / sortedcontainers are pre-imported, and ListNode / TreeNode are defined.${d.tests[0].any ? ' Any order of the answer is accepted.' : ''}${d.tests[0].random ? ' This is a randomized problem: only that it runs and the output shape are checked.' : ''}${d.tests[0].checker ? ' Multiple answers are valid; any correct one is accepted.' : ''}`)}</div>`;
     }
     b.innerHTML = h;
+    b.querySelectorAll('[data-fut]').forEach(a => a.onclick = ev => { ev.preventDefault(); futSet(+a.dataset.fut, true) });
   } else if (t === 'hint') {
     const H = (LANG === 'en' && d.en && d.en.hint) || d.hint || {}; const parts = [];
     if (H.algo && H.algo.length) parts.push(['算法', H.algo.join(LANG === 'en' ? ', ' : '、')]);
@@ -883,23 +898,58 @@ function confirmLike(msg) { if (Date.now() - armed < 3000) { armed = 0; return t
 $('ltabs').querySelectorAll('button').forEach(b => b.onclick = () => ltab(b.dataset.t));
 
 /* ----- 右下：测试用例 / 测试结果 ----- */
+/* 题解里的 Follow-up：每个都有自己的用例，上面一排按钮切换，运行 / 提交只跑选中的那个（数据 d.fut，~/lc-oj/fut/ 生成）。
+   成绩单独记在 P[题].fut[k]，不算原题的提交，也不进错题本 */
+const futList = d => (d && d.fut || []).filter(x => x.mock);
+const futCur = d => { const k = +localStorage.getItem('oj.fut.' + d.id); return k ? futList(d).find(x => x.k === k) || null : null };
+const futState = (d, k) => { const f = P[d.id] && P[d.id].fut && P[d.id].fut[k]; return f && f.s };
+const curMock = d => { const f = futCur(d); return f ? f.mock : d.mock };
+const mcKey = d => { const f = futCur(d); return 'oj.mcase.' + d.id + (f ? '.f' + f.k : '') };
+const hasDef = (code, name) => new RegExp('^(def|class) +' + name + '\\b', 'm').test(code);
+function futPaint() {
+  const el = $('futbar'), d = CUR, fs = futList(d), cur = d && futCur(d); el.classList.toggle('on', !!fs.length); if (!fs.length) { el.innerHTML = ''; return }
+  const E = LANG === 'en';
+  el.innerHTML = `<button data-k="0" class="${cur ? '' : 'on'}">${E ? 'Original' : '原题'}</button>`
+    + fs.map(x => `<button data-k="${x.k}" class="${cur === x ? 'on' : ''}" title="${esc(E ? x.name_en : x.name)}">Follow-up ${x.k}${futState(d, x.k) === 'ac' ? ' <b>✓</b>' : ''}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => futSet(+b.dataset.k));
+}
+function futSet(k, focus) {
+  const d = CUR; if (!d || d.busy) return;
+  if (k) localStorage.setItem('oj.fut.' + d.id, k); else localStorage.removeItem('oj.fut.' + d.id);
+  d.last = null; futPaint(); ctab('case');
+  if (focus) $('futbar').scrollIntoView({ block: 'nearest' });
+}
+function futStub() {   // 把这个 Follow-up 的签名骨架接到代码最后
+  const f = futCur(CUR); if (!f || !ED) return;
+  const code = ED.getValue(), n = f.mock.main, at = code.split('\n').findIndex(l => new RegExp('^(def|class) +' + n + '\\b').test(l));
+  if (at < 0) { const last = ED.lastLine(); ED.replaceRange((code.trim() ? '\n\n\n' : '') + stub(f.mock.signature), { line: last, ch: ED.getLine(last).length }) }
+  const line = at < 0 ? ED.getValue().split('\n').findIndex(l => new RegExp('^(def|class) +' + n + '\\b').test(l)) : at;
+  ED.focus(); ED.setCursor({ line: line + 1, ch: 4 }); ED.scrollIntoView({ line, ch: 0 }, 80);
+}
+function futIntro(f) {
+  const E = LANG === 'en', M = f.mock, has = ED && hasDef(ED.getValue(), M.main);
+  return `<div class="futq"><div class="t">Follow-up ${f.k} · ${esc(E ? f.name_en : f.name)}</div><div class="q">${esc(E ? f.q_en : f.q)}</div><pre class="code">${hl(M.signature)}</pre>`
+    + (M.provided_src && M.provided_src !== CUR.mock.provided_src ? `<pre class="code">${hl(M.provided_src.split('# ---- 判题用')[0].trim())}</pre>` : '')
+    + `<button class="btn" id="futstub" style="height:28px;font-size:12px">${has ? (E ? 'Go to ' : '跳到代码里的 ') + esc(M.main) : (E ? 'Add this signature to my code' : '把签名加到我的代码里')}</button></div>`;
+}
 let CT = 'case';
 function ctab(t) {
   CT = t; $('ctabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   const d = CUR, b = $('cbody');
   if (t === 'case') {
     if (d.judge === 'mock') {
-      const M = d.mock, cls = M.is_class === true || M.is_class === 'True', canC = !/__decode_arg__/.test(M.provided_src || '');
-      const txt = localStorage.getItem('oj.mcase.' + d.id) ?? (M.custom0 || '');
+      const fut = futCur(d), MK = mcKey(d), M = curMock(d), cls = M.is_class === true || M.is_class === 'True', canC = !/__decode_arg__/.test(M.provided_src || '');
+      const txt = localStorage.getItem(MK) ?? (M.custom0 || '');
       const V = M.view || [];
-      b.innerHTML = `<div class="q" style="color:var(--sub);margin-bottom:8px">「提交」跑全部 ${M.n_cases || V.length || ''} 个用例。「运行」：没改下面的输入时跑前 3 个用例；改过就跑你写的这组，期望答案用参考解现场算。</div>`
+      b.innerHTML = (fut ? futIntro(fut) : '') + `<div class="q" style="color:var(--sub);margin-bottom:8px">「提交」跑全部 ${M.n_cases || V.length || ''} 个用例。「运行」：没改下面的输入时跑前 3 个用例；改过就跑你写的这组，期望答案用参考解现场算。</div>`
         + (canC ? `<div class="kv"><div class="k">${cls ? `自定义用例：一行一个调用，第一行先构造 ${esc(M.main)}(...)` : `自定义用例：写 ${esc(M.main)}(...) 括号里的参数，多个参数用逗号隔开`}</div><textarea class="setup" id="msetup" spellcheck="false" placeholder="${cls ? esc(M.main) + '()\nmethod(1, 2)' : '[1, 2, 3], 5'}">${esc(txt)}</textarea></div>
           <button class="btn" id="mrst" style="height:28px;font-size:12px">恢复默认（第 1 个用例）</button>` : '<div class="q" style="color:var(--sub)">这道题的参数要经过转换，暂时不支持自定义用例。</div>')
         + allCasesHTML(V.map((c, i) => ({ n: i + 1, inp: c.in, exp: c.exp, run: i < 3 })), canC);
+      if ($('futstub')) $('futstub').onclick = futStub;
       if (canC) {
-        $('msetup').oninput = e => { const v = e.target.value; if (v === (M.custom0 || '')) localStorage.removeItem('oj.mcase.' + d.id); else localStorage.setItem('oj.mcase.' + d.id, v) };
-        $('mrst').onclick = () => { localStorage.removeItem('oj.mcase.' + d.id); ctab('case') };
-        b.querySelectorAll('[data-fill]').forEach(x => x.onclick = () => { const v = V[+x.dataset.fill].in; localStorage.setItem('oj.mcase.' + d.id, v); ctab('case'); toast('已填到上面的自定义用例，点「运行」就跑这组') });
+        $('msetup').oninput = e => { const v = e.target.value; if (v === (M.custom0 || '')) localStorage.removeItem(MK); else localStorage.setItem(MK, v) };
+        $('mrst').onclick = () => { localStorage.removeItem(MK); ctab('case') };
+        b.querySelectorAll('[data-fill]').forEach(x => x.onclick = () => { const v = V[+x.dataset.fill].in; localStorage.setItem(MK, v); ctab('case'); toast('已填到上面的自定义用例，点「运行」就跑这组') });
       }
     } else {
       const T = d.tests[0], C = CUR.cases && CUR.cases.length ? CUR.cases : (CUR.cases = [T.setup || '']);
@@ -924,6 +974,7 @@ function ctab(t) {
     if (!R) { b.innerHTML = '<div class="lock">先运行或提交</div>'; return }
     if (R.pending) { b.innerHTML = `<div class="verdict pend"><span class="spin"></span>${R.pending}</div>`; return }
     b.innerHTML = resultHTML(R);
+    b.querySelectorAll('[data-fut]').forEach(x => x.onclick = () => { futSet(+x.dataset.fut); go(R.kind) });
     b.querySelectorAll('.cases button').forEach(x => x.onclick = () => { R.sel = +x.dataset.i; ctab('res') });
   }
 }
@@ -951,13 +1002,18 @@ function verdictOf(r) {
   return ['解答错误', 'wa'];
 }
 const ms = r => r.seconds != null ? Math.round(r.seconds * 1000) : r.results && r.results.length ? r.results.reduce((a, x) => a + (x.ms || 0), 0) : 0;
+function futHint(R) {   // 没写原题的函数、却写了某个 Follow-up 的：给个按钮直接切过去跑
+  const code = ED ? ED.getValue() : '', f = futList(CUR).filter(x => x.k !== R.fut && x.mock.main !== (R.M || {}).main && hasDef(code, x.mock.main)), E = LANG === 'en';
+  if (R.fut && CUR.mock && hasDef(code, CUR.mock.main)) f.push({ k: 0, mock: CUR.mock });
+  return f.length ? `<div class="kv"><div class="v">${E ? 'Your code does define:' : '你的代码里写了：'} ${f.map(x => `<button class="btn" data-fut="${x.k}" style="height:28px;font-size:12px;margin:4px 6px 0 0">${E ? 'Run' : '改跑'} ${x.k ? 'Follow-up ' + x.k : E ? 'the original' : '原题'} · ${esc(x.mock.main)}</button>`).join('')}</div></div>` : '';
+}
 function resultHTML(R) {
   const r = R.res, [v, cls] = verdictOf(r);
-  const pass = r.results.filter(x => x.ok).length, total = R.kind === 'submit' && CUR.judge === 'mock' ? (CUR.mock.n_cases || r.results.length) : r.results.length;
-  let h = `<div class="verdict ${cls}">${R.kind === 'run' && cls === 'ac' ? '✓ 运行通过' : v}</div><div class="vsub">${R.kind === 'submit' ? '提交' : '运行'}${r.timeout || r.compile ? '' : ` · 通过 ${pass} / ${total} 个用例`}${ms(r) ? ' · 用时 ' + ms(r) + ' ms' : ''}</div>`;
+  const pass = r.results.filter(x => x.ok).length, total = R.kind === 'submit' && CUR.judge === 'mock' ? ((R.M || CUR.mock).n_cases || r.results.length) : r.results.length;
+  let h = `<div class="verdict ${cls}">${R.kind === 'run' && cls === 'ac' ? '✓ 运行通过' : v}</div><div class="vsub">${R.fut ? `<span>Follow-up ${R.fut} · </span>` : ''}${R.kind === 'submit' ? '提交' : '运行'}${r.timeout || r.compile ? '' : ` · 通过 ${pass} / ${total} 个用例`}${ms(r) ? ' · 用时 ' + ms(r) + ' ms' : ''}</div>`;
   if (r.timeout) return h + '<div class="kv"><div class="v bad">跑了太久被停下了：可能死循环，或者复杂度太高。</div></div>'
     + (r.last && r.last.input ? `<div class="kv"><div class="k">最后执行的输入（第 ${r.last.i + 1} 个用例）</div><div class="v">${esc(r.last.input.replace(/,\s*$/, ''))}</div></div>` : '');
-  if (r.compile) return h + `<div class="kv"><div class="v bad">${esc(r.compile)}</div></div>`
+  if (r.compile) return h + `<div class="kv"><div class="v bad">${esc(r.compile)}</div></div>` + (/^没找到/.test(r.compile) ? futHint(R) : '')
     + (r.stdout ? `<div class="kv"><div class="k">标准输出（print）</div><div class="v">${esc(r.stdout)}</div></div>` : '');
   // 默认选第一个错的用例
   if (R.sel == null) { const k = r.results.findIndex(x => !x.ok); R.sel = k < 0 ? 0 : k }
@@ -983,10 +1039,9 @@ async function go(kind) {
   const d = CUR, code = ED.getValue(); CUR.busy = true;
   $('run').disabled = $('submit').disabled = true;
   CUR.last = { pending: wReady ? (kind === 'submit' ? '提交中…' : '运行中…') : 'Python 环境加载中…（第一次要下载约 6 MB，之后就快了）' }; ctab('res');
-  let res;
+  let res; const fut = d.judge === 'mock' ? futCur(d) : null, M = d.judge === 'mock' ? curMock(d) : null;
   if (d.judge === 'mock') {
-    const M = d.mock;
-    const mc = localStorage.getItem('oj.mcase.' + d.id);
+    const mc = localStorage.getItem(mcKey(d));
     if (kind === 'run' && mc != null && mc.trim() && mc !== (M.custom0 || '')) res = await judge('mockc', [M.mod, M.provided_src, d.ref, code, M.main, M.is_class === true || M.is_class === 'True', mc, 6, M.checker || ''], 12000);
     else res = await judge('mock', [M.mod, M.provided_src, code, M.main, M.is_class === true || M.is_class === 'True', M.cases, kind === 'submit' ? 12 : 6, M.checker || '', kind === 'submit' ? 0 : 3], kind === 'submit' ? 25000 : 12000);
   } else {
@@ -995,8 +1050,14 @@ async function go(kind) {
   }
   CUR.busy = false; $('run').disabled = $('submit').disabled = false;
   if (CUR !== d) return;
-  CUR.last = { kind, res }; ctab('res');
-  if (kind === 'submit') {
+  CUR.last = { kind, res, M, fut: fut && fut.k }; ctab('res');
+  if (kind === 'submit' && fut) {   // Follow-up 单独记：不动原题的提交记录、通过状态和错题本
+    const [v, cls] = verdictOf(res), ok = cls === 'ac', p = P[d.id] = P[d.id] || {}, F = p.fut = p.fut || {}, o = F[fut.k] || {};
+    F[fut.k] = { s: ok ? 'ac' : o.s || 'try', t: Date.now(), v, pass: res.results.filter(x => x.ok).length, total: M.n_cases, ...(ok && code.length < 20000 ? { code } : o.code ? { code: o.code } : {}) };
+    p.code = code; p.last = Date.now(); save(); futPaint();
+    if (ok) toast((LANG === 'en' ? '🎉 Accepted: ' : '🎉 通过 ') + 'Follow-up ' + fut.k);
+    if (LT === 'desc') ltab(LT);
+  } else if (kind === 'submit') {
     const [v, cls] = verdictOf(res), ok = cls === 'ac';
     const p = P[d.id] = P[d.id] || {};
     if (ok && TM[d.id] && TM[d.id].t0) { TM[d.id].acc += Date.now() - TM[d.id].t0; TM[d.id].t0 = 0; tmSave(); tmPaint() }
