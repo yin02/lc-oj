@@ -263,6 +263,8 @@ textarea.setup { width: 100%; min-height: 90px; border: 1px solid var(--line); b
 .fu-t { border: 1px dashed var(--line); border-radius: 8px; padding: 6px 12px }
 .fu-t summary { cursor: pointer }
 .fu-t .in { margin-top: 6px; color: var(--sub); white-space: pre-wrap }
+.fu-ex { margin: 0 0 4px 12px; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); font-size: 13px } .fu-t .fu-ex { margin: 8px 0 }
+.fu-ex .io { font: 12.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-word } .fu-ex .io b { color: var(--sub); font-weight: 500 } .fu-ex .wy { color: var(--sub); margin-top: 2px }
 small.fub { color: #7c3aed }
 .bar2 .tip { font-size: 12px; color: var(--faint) }
 #env { font-size: 12px; color: var(--faint) }
@@ -563,6 +565,9 @@ function initEditor() {
     }),
   }));
   PyRun.attach(ED);
+  // 编辑器样式是异步下的，可能比编辑器晚到：到齐了再量一次宽度，不然行号栏会占满整行、代码看不见
+  const css = [...document.querySelectorAll('link[href*="codemirror@"]')], re = () => { ED.refresh(); requestAnimationFrame(() => ED.refresh()) };
+  css.forEach(l => { if (!l.sheet || l.media === 'print') l.addEventListener('load', () => setTimeout(re)) }); setTimeout(re, 300);
   ED.setOption('theme', document.body.classList.contains('dark') ? 'material-darker' : 'default');
   ED.on('change', () => {
     if (LOADING_CODE) return;   // 打开题目时填代码，不算改动（重置 / 载入题解这些照样保存）
@@ -745,7 +750,8 @@ function ltab(t) {
   let b = paneOf(t); if (!b) { b = document.createElement('div'); b.dataset.p = t; box.append(b) }
   [...box.children].forEach(x => { x.hidden = x !== b });
   const back = () => { if (LT === t) box.scrollTop = LPOS[t] || 0 };
-  if ((t === 'sol' || t === 'hint') && b.firstChild && b.dataset.l === LANG) { if (b.again) b.again(); return back() }
+  if ((t === 'sol' || t === 'hint' || t === 'note' && b.querySelector('.nbed')) && b.firstChild && b.dataset.l === LANG)   // 笔记写到一半切走，回来接着写
+    { if (b.again) b.again(); return back() }
   const op = [...b.querySelectorAll('details')].map(x => x.open); b.dataset.l = LANG;
   const wait = lrender(t, b), dt = b.querySelectorAll('details'); if (op.length && op.length === dt.length) dt.forEach((x, i) => { x.open = op[i] });
   back(); if (wait) wait.then(back);
@@ -767,7 +773,7 @@ function lrender(t, b) {
     if (d.plain) h += `<div class="note">${L('题面是按代码和样例写的白话转述，细节以力扣原题为准', 'This statement is paraphrased from the reference code and examples; check the original problem for exact details.')}</div>`;
     if (v.understand && v.understand.plain) h += `<h3>${L('题意拆解', 'Understanding the problem')}</h3><ul class="plain">` + v.understand.plain.map(x => `<li>${richText(x)}</li>`).join('') + '</ul>';
     const exs = d.exs || [];
-    h += `<h3>${L(exs.length ? '示例 1' : '示例', exs.length ? 'Example 1' : 'Example')}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(v.ex_in)}\n<b>${L('输出：', 'Output: ')}</b>${esc(v.ex_out)}</div>${d.tests && d.tests[0] ? exPic(d.tests[0].setup, d.tests[0].exp) : ''}`;
+    h += `<h3>${L(exs.length ? '示例 1' : '示例', exs.length ? 'Example 1' : 'Example')}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(v.ex_in)}\n<b>${L('输出：', 'Output: ')}</b>${esc(v.ex_out)}${d.ex_why ? `\n<div class="exwhy"><b>${L('解释：', 'Explanation: ')}</b>${esc(d.ex_why[E ? 1 : 0])}</div>` : ''}</div>${d.tests && d.tests[0] ? exPic(d.tests[0].setup, d.tests[0].exp) : ''}`;
     exs.forEach((x, i) => {
       const inp = x.ops ? opsShow(x.ops) : setupShow(x.setup, !!E) + (x.call && x.call !== d.tests[0].call ? (E ? ', ' : '，') + x.call.replace(/^Solution\(\)\./, '') : '');
       h += `<h3>${L('示例 ', 'Example ')}${i + 2}</h3><div class="ex"><b>${L('输入：', 'Input: ')}</b>${esc(inp)}\n<b>${L('输出：', 'Output: ')}</b>${esc(x.out)}${x.why ? `\n<div class="exwhy"><b>${L('解释：', 'Explanation: ')}</b>${esc(E ? x.why_en || x.why : x.why)}</div>` : ''}</div>${x.setup ? exPic(x.setup, x.out) : ''}`;
@@ -778,18 +784,18 @@ function lrender(t, b) {
     const futs = futList(d);
     if (futs.length) {
       h += `<h3>${L('题解里的 Follow-up（有用例，可以单独跑）', 'Follow-ups in the solution (each has its own test cases)')}</h3><div class="fu">`
-        + futs.map(x => `<a class="fu-j" href="#" data-fut="${x.k}"><span class="fu-k">Follow-up ${x.k}</span>${esc(E ? x.name_en : x.name)}<span class="fu-go">${futState(d, x.k) === 'ac' ? L('✓ 已通过', '✓ Accepted') : L('切过去写 →', 'Switch to it →')}</span></a>`).join('') + '</div>';
+        + futs.map(x => `<a class="fu-j" href="#" data-fut="${x.k}"><span class="fu-k">Follow-up ${x.k}</span>${esc(E ? x.name_en : x.name)}<span class="fu-go">${futState(d, x.k) === 'ac' ? L('✓ 已通过', '✓ Accepted') : L('切过去写 →', 'Switch to it →')}</span></a>${nbExHTML(x.mock && x.mock.view && x.mock.view[0] && { in: x.mock.view[0].in, out: x.mock.view[0].exp, why: x.why, why_en: x.why_en })}`).join('') + '</div>';
     }
     if (d.fu && (d.fu.judge.length || d.fu.talk.length)) {
       h += `<h3>${L('面试追问', 'Interview follow-ups')}</h3><div class="fu">`;
-      d.fu.judge.forEach((x, i) => { const s2 = P[x.id] && P[x.id].s; h += `<a class="fu-j" href="#/p/${esc(x.id)}"><span class="fu-k">${L('追问', 'Follow-up')} ${i + 1}</span>${esc(E ? x.te : x.t)}<span class="fu-go">${s2 === 'ac' ? L('✓ 已通过', '✓ Accepted') : L('去写代码 →', 'Solve it →')}</span></a>` });
+      d.fu.judge.forEach((x, i) => { const s2 = P[x.id] && P[x.id].s; h += `<a class="fu-j" href="#/p/${esc(x.id)}"><span class="fu-k">${L('追问', 'Follow-up')} ${i + 1}</span>${esc(E ? x.te : x.t)}<span class="fu-go">${s2 === 'ac' ? L('✓ 已通过', '✓ Accepted') : L('去写代码 →', 'Solve it →')}</span></a>${nbExHTML(x.ex)}` });
       if (d.fu.talk.length) h += `<div class="fu-note">${L('口头追问（不少是接着上面的追问题问的，题设以追问题为准）', 'Discussion follow-ups (many build on the coding follow-ups above)')}</div>`;
-      d.fu.talk.forEach(x => { h += `<details class="fu-t"><summary>💬 ${esc(E ? x.q_en : x.q)}</summary><div class="in">${esc(E ? x.a_en : x.a)}</div></details>` });
+      d.fu.talk.forEach(x => { h += `<details class="fu-t"><summary>💬 ${esc(E ? x.q_en : x.q)}</summary>${nbExHTML(x.ex)}<div class="in">${esc(E ? x.a_en : x.a)}</div></details>` });
       h += '</div>';
     }
     if (d.talk && d.talk.length) {
       h += `<h3>${L('口头追问', 'Discussion follow-ups')}</h3><div class="fu">`;
-      d.talk.forEach(x => { h += `<details class="fu-t"><summary>💬 ${esc(E ? x.q_en : x.q)}</summary><div class="in">${esc(E ? x.a_en : x.a)}</div></details>` });
+      d.talk.forEach(x => { h += `<details class="fu-t"><summary>💬 ${esc(E ? x.q_en : x.q)}</summary>${nbExHTML(x.ex)}<div class="in">${esc(E ? x.a_en : x.a)}</div></details>` });
       h += '</div>';
     }
     if (d.judge === 'mock') {
@@ -833,11 +839,13 @@ function lrender(t, b) {
     $('soltabs').querySelectorAll('[data-k]').forEach(bt => bt.onclick = () => show(+bt.dataset.k));
     show(0); b.again = () => crowdInit(d, en, tabs.map(x => x.code)); b.again(); const sb = $('solbody'); if (!MEM) memReady().then(() => { if ($('solbody') === sb) { const k = [...$('soltabs').querySelectorAll('[data-k]')].findIndex(x => x.classList.contains('on')); if (!$('anbox').querySelector('.an')) show(Math.max(0, k)) } });
   } else if (t === 'note') {
-    const solved = P[d.id] && P[d.id].s === 'ac';
-    const md = noteMD(d), it = NB['p:' + d.id];
-    b.innerHTML = `<div class="nbbar"><button class="btn" id="cpnote">📋 复制 Markdown</button>${it && !it.del ? `<span class="faint">已在复习本 · ${esc(nbNextLabel(it))}</span>` : `<button class="btn" id="addnb">＋ 记进今天的复习本</button>`}<a href="notebook.html#p:${encodeURIComponent(d.id)}">打开复习本 ›</a></div><div class="md">${mdHTML(md)}</div>`;
-    $('cpnote').onclick = async () => toast(await nbCopy(md) ? '已复制，可以直接贴进你的笔记本' : '复制失败，手动选中复制吧');
-    if ($('addnb')) $('addnb').onclick = () => { nbTouchProblem(d, P[d.id] && P[d.id].s); toast('已记进今天的复习本'); ltab('note') };
+    const it = NB['p:' + d.id] && !NB['p:' + d.id].del ? NB['p:' + d.id] : null, again = () => { b.innerHTML = ''; ltab('note') };
+    b.innerHTML = `<div class="nbbar"><button class="btn" id="cpnote">📋 复制 Markdown</button><button class="btn" id="ednote">${it && it.md ? NBT('✏️ 改笔记', '✏️ Edit note') : NBT('✏️ 写自己的笔记', '✏️ Write my own')}</button>${it && it.md ? `<button class="btn" id="renote">${NBT('↺ 换回自动笔记', '↺ Back to the auto note')}</button>` : ''}${it ? `<span class="faint">已在复习本 · ${esc(nbNextLabel(it))}</span>` : `<button class="btn" id="addnb">＋ 记进今天的复习本</button>`}<a href="notebook.html#p:${encodeURIComponent(d.id)}">打开复习本 ›</a></div><div id="notebody" class="md">${mdHTML(it && it.md || noteMD(d))}</div><div id="notefu"></div>`;
+    $('cpnote').onclick = async () => toast(await nbCopy(await nbFullMD(d, NB['p:' + d.id])) ? '已复制，可以直接贴进你的笔记本' : '复制失败，手动选中复制吧');
+    if ($('addnb')) $('addnb').onclick = () => { nbTouchProblem(d, P[d.id] && P[d.id].s); toast('已记进今天的复习本'); again() };
+    $('ednote').onclick = () => { $('notebody').className = ''; nbEditProblem($('notebody'), d, it, r => { if (r === 'empty') return toast(NBT('还没写东西', 'Nothing written yet')); again(); if (r) toast(NBT('笔记已保存', 'Note saved')) }) };
+    if ($('renote')) $('renote').onclick = () => { if (confirmLike(NBT('自己写的笔记会删掉', 'This deletes your own note'))) { nbResetProblem(d); again(); toast(NBT('已换回自动笔记', 'Back to the auto note')) } };
+    nbFuBox($('notefu'), d, () => nbFuSel(NB['p:' + d.id], nbFus(d)).map(x => x.k), keys => nbSetFu(d, keys));
   } else if (t === 'recs') {
     return recsRender(d, b);
   } else if (t === 'subs') {

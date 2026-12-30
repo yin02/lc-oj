@@ -63,7 +63,12 @@
     out.sort((a, b) => rank[a.kind] - rank[b.kind] || pri(a.text) - pri(b.text) || a.text.length - b.text.length || (a.text < b.text ? -1 : 1));
     return { list: out.slice(0, 12).map(o => ({ text: o.text, render: el => { el.innerHTML = '<span>' + esc(o.text) + '</span><i>' + o.kind + '</i>' } })), from: CodeMirror.Pos(cur.line, s), to: CodeMirror.Pos(cur.line, cur.ch) };
   }
-  function showHint(cm) { if (cm.showHint) cm.showHint({ hint, completeSingle: false }) }
+  // 单词已经自己打完了再按回车：要的是换行，不要被补全菜单吃掉
+  const hintEnter = (cm, h) => {
+    const w = cm.state.completionActive && cm.state.completionActive.widget, it = w && w.data.list[w.selectedHint], c = cm.getCursor(), word = (cm.getLine(c.line).slice(0, c.ch).match(/\w+$/) || [''])[0];
+    if (it && it.text === word) { h.close(); cm.execCommand('newlineAndIndent') } else h.pick();
+  };
+  function showHint(cm) { if (cm.showHint) cm.showHint({ hint, completeSingle: false, extraKeys: { Enter: hintEnter } }) }
   function backspace(cm) {   // 光标在行首缩进里：一次退一整级（4 格），回到上一层缩进
     if (cm.somethingSelected()) return CodeMirror.Pass;
     const c = cm.getCursor(), before = cm.getLine(c.line).slice(0, c.ch);
@@ -241,5 +246,5 @@ li.CodeMirror-hint-active i{color:#dbeafe}
     mask.querySelectorAll('[data-a]').forEach(b => b.onclick = () => b.dataset.a === 'reset' ? ed.setValue(o.code || '') : run(b.dataset.a));
   }
 
-  window.PyRun = { worker, judge, ready: () => wReady, onStatus: f => { statusCb = f; if (W) f(wReady ? 'ready' : 'loading') }, hint, showHint, backspace, attach, editorKeys, editorOpts, open };
+  window.PyRun = { worker, judge, ready: () => wReady, onStatus: f => { statusCb = f; if (W) f(wReady ? 'ready' : 'loading') }, hint, showHint, backspace, attach, editorKeys, editorOpts, loadCM, open };
 })();

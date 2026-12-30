@@ -10,6 +10,7 @@
 <script src="pyhl.js"></script>
 <script src="copycode.js"></script>
 <script src="note.js"></script>
+<script src="runner.js" defer></script>
 <style>
 :root {
   --bg: #f7f8fa; --panel: #fff; --line: #e6e8eb; --ink: #262626; --sub: #6b7280; --faint: #9ca3af;
@@ -65,8 +66,9 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
 .aibox { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 12px 14px; margin: 0 0 12px; font-size: 13.5px; line-height: 1.7 } .aibox input, .aibox select { border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; font: inherit; background: var(--panel); color: inherit } .aibox .r { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 } .aibox input { flex: 1 1 240px; min-width: 0 } .aierr { color: var(--red); font-size: 13px; margin: 8px 0 }
 .empty { padding: 26px; text-align: center; color: var(--sub) }
 #add { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0 }
-#add input, #add textarea { width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; margin-bottom: 8px }
-#add textarea { font: 13px/1.5 var(--mono); min-height: 140px }
+#addT { width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; font: inherit; margin-bottom: 8px }
+#sug { border: 1px solid var(--line); border-radius: 7px; margin: -4px 0 8px; overflow: hidden } #sug:empty { display: none } #sug button { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: var(--panel); padding: 6px 10px; color: inherit } #sug button:first-child { border-top: 0 } #sug button:hover, #sug button.on { background: var(--blue-bg) }
+#lnk { margin: 0 0 8px; font-size: 13px } #lnk a { cursor: pointer; margin-left: 8px } #add .nbed { border: 0; padding: 0; margin: 0 }
 .tip { color: var(--faint); font-size: 12px }
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #111; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9 }
 .toast.on { opacity: .92 }
@@ -98,9 +100,9 @@ nav a { white-space: nowrap }
     <span class="seg" id="kind"><button data-k="" class="on" data-zh="全部" data-en="All">全部</button><button data-k="p" data-zh="题" data-en="Problems">题</button><button data-k="c" data-zh="知识点" data-en="Concepts">知识点</button></span>
   </div>
   <div id="add">
-    <input id="addT" placeholder="标题，比如：LRU cache 为什么用 OrderedDict" data-zh-ph="标题，比如：LRU cache 为什么用 OrderedDict" data-en-ph="Title, e.g.: why LRU cache uses OrderedDict">
-    <textarea id="addM" placeholder="Markdown 笔记，越短越好：一句话 + 代码" data-zh-ph="Markdown 笔记，越短越好：一句话 + 代码" data-en-ph="Markdown note, the shorter the better: one line + code"></textarea>
-    <div class="bar" style="margin:0"><button class="btn pri" id="addOK" data-zh="保存到今天" data-en="Save to today">保存到今天</button><button class="btn" id="addNo" data-zh="取消" data-en="Cancel">取消</button><span class="tip" data-zh="每晚的定时任务也会自动把当天学的东西整理进来" data-en="A nightly job also gathers what you learned each day">每晚的定时任务也会自动把当天学的东西整理进来</span></div>
+    <input id="addT" autocomplete="off" data-zh-ph="标题，或者输题号 / 题名选一道题，比如：146" data-en-ph="A title, or type a problem number / name to pick one, e.g. 146">
+    <div id="sug"></div><div id="lnk" hidden></div>
+    <div id="addE"></div><div id="addF"></div>
   </div>
   <div class="list" id="list"></div>
   </div>
@@ -126,7 +128,9 @@ async function probOf(pid) {
   if (!PROB[pid]) PROB[pid] = fetch('oj/p/' + encodeURIComponent(pid) + '.json').then(r => r.ok ? r.json() : null).catch(() => null);
   return PROB[pid];
 }
-async function mdOf(id) { const it = NB[id]; if (!it) return ''; if (it.md) return it.md; if (it.kind === 'p' && it.pid) { const d = await probOf(it.pid); return d ? noteMD(d) : `### ${it.t}\n` } return `### ${it.t}\n` }
+async function mdOf(id) { const it = NB[id]; if (!it) return ''; if (it.kind === 'p' && it.pid) { const d = await probOf(it.pid); if (d) return nbFullMD(d, it) } return it.md || `### ${it.t}\n` }
+let TE = {}, TEP = null;   // 英文题名（以前记的条目里没存）
+const teLoad = () => { if (NB_EN() && !TEP && Object.values(NB).some(v => v && v.kind === 'p' && !v.te)) TEP = fetch('oj/index.json').then(r => r.json()).then(o => { o.items.forEach(e => { if (e.te) TE[e.id] = e.te }); render() }).catch(() => { TEP = null }) };
 const live = () => Object.entries(NB).filter(([, v]) => v && !v.del && v.kind !== 'w');
 const wrongs = () => Object.entries(NB).filter(([, v]) => v && !v.del && v.kind === 'w' && !v.sum);   // sum = 置顶的总结，不算一道错题
 const wName = v => NB_EN() ? v.te || v.t : v.t;
@@ -250,7 +254,8 @@ async function backfill() {
 }
 function render() {
   if (document.activeElement && document.activeElement.classList.contains('whybox')) return renderTabs();   // 正在写「为什么错」，别把输入框刷掉
-  renderTabs(); if (TAB) return renderWrong();
+  if (!TAB && EDIT && EDIT === OPEN && document.querySelector('.item .nbed')) return renderTabs();   // 正在写笔记，同步回来也不刷掉
+  renderTabs(); if (TAB) return renderWrong(); teLoad();
   const all = live(), today = nbToday();
   const due = all.filter(([, v]) => isDue(v)).sort((a, b) => a[1].due - b[1].due);
   const nToday = all.filter(([, v]) => v.day === today).length;
@@ -267,21 +272,36 @@ function render() {
 }
 function itemHTML(id, v, inDue) {
   const nl = nbNextLabel(v);
-  return `<div class="item" data-id="${esc(id)}" data-due="${inDue ? 1 : ''}"><div class="row"><span class="dot m${v.m || 0}"></span><span class="t">${esc(v.t)}</span>
+  return `<div class="item" data-id="${esc(id)}" data-due="${inDue ? 1 : ''}"><div class="row"><span class="dot m${v.m || 0}"></span><span class="t">${esc(NB_EN() ? v.te || TE[v.pid] || v.t : v.t)}</span>
     <span class="chip ${v.kind}">${v.kind === 'p' ? NBT('题', 'Problem') : NBT('知识点', 'Concept')} · ${esc(v.src || '')}</span>${inDue ? `<span class="chip">${NBT(fmtDay(v.day) + '学的', 'learned ' + fmtDay(v.day))}</span>` : ''}<span class="next ${isDue(v) ? 'due' : ''}">${esc(nl)}</span></div>
     ${OPEN === id && (!!inDue) === !!OPEN_DUE ? '<div class="open"></div>' : ''}</div>`;
 }
-let OPEN_DUE = false;
-function bindItem(el) { el.querySelector('.row').onclick = () => { const id = el.dataset.id; if (OPEN === id && OPEN_DUE === !!el.dataset.due) OPEN = null; else { OPEN = id; OPEN_DUE = !!el.dataset.due; history.replaceState(null, '', '#' + id) } render() } }
+let OPEN_DUE = false, EDIT = null;   // EDIT：正在写哪一条的笔记
+function bindItem(el) { el.querySelector('.row').onclick = () => { const id = el.dataset.id; EDIT = null; if (OPEN === id && OPEN_DUE === !!el.dataset.due) OPEN = null; else { OPEN = id; OPEN_DUE = !!el.dataset.due; history.replaceState(null, '', '#' + id) } render() } }
 async function fillOpen(id) {
   const box = document.querySelector(`.item[data-id="${CSS.escape(id)}"] .open`); if (!box) return;
-  const v = NB[id]; const md = await mdOf(id);
+  const v = NB[id], d = v.kind === 'p' && v.pid ? await probOf(v.pid) : null; if (!box.isConnected) return;
+  const base = v.md || (d ? noteMD(d) : `### ${v.t}\n`), code = v.own ? v.own.code : v.kind === 'p' ? v.md ? mdToOwn(v.md).code : d && (d.nc || d.ref) || '' : mdToOwn(v.md).code;
   const go = v.kind === 'p' && v.pid ? `<a class="btn" style="line-height:28px" href="oj.html#/p/${encodeURIComponent(v.pid)}">${NBT('💻 去刷这题', '💻 Solve it')}</a>` : '';
   const src = v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${v.kind === 'p' && /leetcode/.test(v.url) ? NBT('力扣原题 ↗', 'LeetCode ↗') : NBT('原文 ↗', 'Source ↗')}</a>` : '';
-  box.innerHTML = `<div class="acts"><button class="btn" data-a="cp">${NBT('📋 复制 Markdown', '📋 Copy Markdown')}</button><span class="lv">${NB_LEVELS.filter(Boolean).map(L => `<button data-m="${L.k}" class="${v.m === L.k ? 'on' : ''}">${L.icon} ${NBT(L.name, L.en)}</button>`).join(' ')}</span>${go}${src}<button class="del" data-a="del">${NBT('删除', 'Delete')}</button></div><div class="md">${mdHTML(md)}</div>`;
-  box.querySelector('[data-a=cp]').onclick = async () => toast(await nbCopy(md) ? NBT('已复制，贴进你的笔记本就行', 'Copied, paste it into your notes') : NBT('复制失败，手动选中复制吧', 'Copy failed, select and copy by hand'));
-  box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { nbMark(id, +b.dataset.m); const L = NB_LEVELS[+b.dataset.m]; toast(L.icon + ' ' + L.name + '：' + nbNextLabel(NB[id])); render() });
+  box.innerHTML = `<div class="acts"><button class="btn" data-a="cp">${NBT('📋 复制 Markdown', '📋 Copy Markdown')}</button><span class="lv">${NB_LEVELS.filter(Boolean).map(L => `<button data-m="${L.k}" class="${v.m === L.k ? 'on' : ''}">${L.icon} ${NBT(L.name, L.en)}</button>`).join(' ')}</span>${go}${src}<button class="del" data-a="del">${NBT('删除', 'Delete')}</button></div><div class="nt"><div class="acts"><button class="btn" data-a="ed">${v.md ? NBT('✏️ 改笔记', '✏️ Edit note') : NBT('✏️ 写自己的笔记', '✏️ Write my own')}</button>${/^\s*(def|class|import|from)\b/m.test(code) ? `<button class="btn" data-a="run">${NBT('▶ 运行', '▶ Run')}</button>` : ''}${d && v.md ? `<button class="btn" data-a="re">${NBT('↺ 换回自动笔记', '↺ Back to the auto note')}</button>` : ''}</div><div class="md">${mdHTML(base)}</div></div><div class="fubox"></div>`;
+  bindNote(id, box, d, code);
+  box.querySelector('[data-a=cp]').onclick = async () => toast(await nbCopy(await mdOf(id)) ? NBT('已复制，贴进你的笔记本就行', 'Copied, paste it into your notes') : NBT('复制失败，手动选中复制吧', 'Copy failed, select and copy by hand'));
+  box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { nbMark(id, +b.dataset.m); const L = NB_LEVELS[+b.dataset.m]; toast(L.icon + ' ' + NBT(L.name + '：', L.en + ': ') + nbNextLabel(NB[id])); render() });
   box.querySelector('[data-a=del]').onclick = () => { if (confirmLike(NBT('从复习本删掉这条', 'Delete this entry'))) { NB[id].del = true; NB[id].last = Date.now(); nbSave(); OPEN = null; render(); toast(NBT('已删除', 'Deleted')) } };
+}
+function bindNote(id, box, d, code) {
+  const nt = box.querySelector('.nt'), v = NB[id], q = a => nt.querySelector(`[data-a=${a}]`);
+  if (d) nbFuBox(box.querySelector('.fubox'), d, () => nbFuSel(NB[id], nbFus(d)).map(x => x.k), keys => nbSetFu(d, keys));
+  const done = r => { if (r === 'empty') return toast(NBT('还没写东西', 'Nothing written yet')); EDIT = null; render(); if (r) toast(NBT('笔记已保存', 'Note saved')) };
+  const edit = () => {
+    EDIT = id; if (d) return nbEditProblem(nt, d, v, done);
+    nbEditor(nt, { key: id, own: v.own || mdToOwn(v.md), md: v.md, mode: v.own || mdPure(v.md) ? 'code' : 'md', toMD: o => codeMD(NB[id].t, o), empty: () => done('empty'), cancel: () => done(false),
+      save: r => { const e = NB[id]; e.md = r.md; if (r.own) e.own = r.own; else delete e.own; e.last = Date.now(); nbSave(); done(true) } });
+  };
+  q('ed').onclick = edit; if (EDIT === id) edit();
+  if (q('run')) q('run').onclick = () => PyRun.open({ title: v.t, code, ojid: d && d.id });
+  if (q('re')) q('re').onclick = () => { if (confirmLike(NBT('自己写的笔记会删掉', 'This deletes your own note'))) { nbResetProblem(d); render(); toast(NBT('已换回自动笔记', 'Back to the auto note')) } };
 }
 let armed = 0; function confirmLike(msg) { if (Date.now() - armed < 3000) { armed = 0; return true } armed = Date.now(); toast(msg + NBT('？再点一次确认', '? Tap again to confirm')); return false }
 $('kind').querySelectorAll('button').forEach(b => b.onclick = () => { KIND = b.dataset.k; $('kind').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render() });
@@ -291,14 +311,41 @@ $('cpday').onclick = async () => {
   const parts = []; for (const [id] of rows) parts.push((await mdOf(id)).trim());
   toast(await nbCopy(`## ${DAY} 复习本\n\n` + parts.join('\n\n') + '\n') ? NBT(`已复制 ${rows.length} 条`, `Copied ${rows.length} entries`) : NBT('复制失败', 'Copy failed'));
 };
-$('addbtn').onclick = () => { $('add').style.display = 'block'; $('addT').focus() };
-$('addNo').onclick = () => { $('add').style.display = 'none' };
-$('addOK').onclick = () => {
-  const t = $('addT').value.trim(), m = $('addM').value.trim(); if (!t) return toast(NBT('写个标题', 'Add a title'));
-  const id = 'c:' + nbToday() + ':' + Date.now().toString(36), now = Date.now();
-  NB[id] = { kind: 'c', t, src: '自己记的', md: m.startsWith('#') ? m : `### ${t}\n\n${m}`, day: nbToday(), m: 0, due: now + NB_DAY, streak: 0, n: 0, seen: now, last: now };
-  nbSave(); $('addT').value = $('addM').value = ''; $('add').style.display = 'none'; DAY = nbToday(); OPEN = id; OPEN_DUE = false; render(); toast(NBT('已记进今天', 'Saved to today'));
+/* ＋ 记一条：默认代码笔记；标题里输题号 / 题名可以选一道题，选了就带上这题的代码和 Follow-up */
+let ADD = null, IDXA = null;   // ADD = { ed, d, fu }
+const idxAll = () => IDXA = IDXA || fetch('oj/index.json').then(r => r.json()).then(o => o.items.filter(e => !e.p)).catch(() => { IDXA = null; return [] });
+async function addOpen() {
+  $('add').style.display = 'block'; $('addT').focus(); idxAll(); if (ADD) return;
+  ADD = { d: null, fu: null };
+  ADD.ed = await nbEditor($('addE'), { key: 'new', mode: 'code', toMD: o => ADD && ADD.d ? noteMD(ADD.d, o) : codeMD($('addT').value.trim(), o), save: addSave, cancel: addClose, empty: () => toast(NBT('还没写东西', 'Nothing written yet')) });
+}
+function addClose() { $('add').style.display = 'none'; $('addE').innerHTML = $('addF').innerHTML = $('sug').innerHTML = ''; $('addT').value = ''; $('lnk').hidden = true; ADD = null }
+function addSave(r) {
+  const t = $('addT').value.trim(), now = Date.now(); if (!t && !ADD.d) { toast(NBT('写个标题', 'Add a title')); $('addT').focus(); return false }
+  let id, was = false;
+  if (ADD.d) { id = 'p:' + ADD.d.id; was = !!(NB[id] && !NB[id].del); const e = nbTouchProblem(ADD.d, 'view'); if (ADD.fu) e.fu = ADD.fu }
+  else { id = 'c:' + nbToday() + ':' + now.toString(36); NB[id] = { kind: 'c', t, src: '自己记的', day: nbToday(), m: 0, due: now + NB_DAY, streak: 0, n: 0, seen: now, last: now }; if (!r.own && !/^#{1,4}\s/.test(r.md)) r.md = `### ${t}\n\n${r.md}` }
+  const e = NB[id]; e.md = r.md; if (r.own) e.own = r.own; else delete e.own; e.last = Date.now(); nbSave(); setTimeout(addClose);
+  KIND = ''; $('kind').querySelectorAll('button').forEach(x => x.classList.toggle('on', !x.dataset.k));
+  DAY = e.day; OPEN = id; OPEN_DUE = false; EDIT = null; render(); toast(was ? NBT('这题已经在复习本里，笔记更新了', 'Already in the notebook; note updated') : NBT('已记进今天', 'Saved to today'));
+}
+async function addLink(e) {
+  $('sug').innerHTML = ''; const d = await probOf(e.id); if (!d || !ADD) return;
+  const id = 'p:' + d.id, it = NB[id] && !NB[id].del ? NB[id] : null; ADD.d = d; ADD.fu = it && it.fu || null; $('addT').value = NB_EN() && e.te || e.t;
+  $('lnk').hidden = false; $('lnk').innerHTML = `🔗 ${NBT('关联到这道题，下面可以勾 Follow-up', 'Linked to this problem; tick follow-ups below')}<a>${NBT('不关联', 'Unlink')}</a>`;
+  $('lnk').querySelector('a').onclick = () => { ADD.d = ADD.fu = null; $('lnk').hidden = true; $('addF').innerHTML = '' };
+  if (ADD.ed.isEmpty()) { const o = it && it.own || (it && it.md ? mdToOwn(it.md) : { one: ((NB_EN() && d.en && d.en.hint) || d.hint || {}).one || '', code: (d.nc || d.ref || '').trim() }); ADD.ed.setCode(o.code, o.one) }
+  nbFuBox($('addF'), d, () => nbFuSel(ADD && ADD.fu ? { fu: ADD.fu } : null, nbFus(d)).map(x => x.k), keys => { ADD.fu = keys });
+}
+let sugN = 0;
+$('addT').oninput = async () => {
+  const q = $('addT').value.trim().toLowerCase(), my = ++sugN; if (!ADD || ADD.d || !q) { $('sug').innerHTML = ''; return }
+  const L = await idxAll(); if (my !== sugN) return; const num = /^\d+$/.test(q);
+  const hit = L.map(e => { const a = (e.t || '').toLowerCase(), b = (e.te || '').toLowerCase(); return [num ? (a.startsWith(q + '.') ? 0 : a.startsWith(q) ? 1 : 9) : a.replace(/^\d+\.\s*/, '').startsWith(q) || b.replace(/^\d+\.\s*/, '').startsWith(q) ? 0 : a.includes(q) || b.includes(q) ? 1 : 9, e] }).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, 7).map(x => x[1]);
+  $('sug').innerHTML = hit.map((e, i) => `<button data-i="${i}">${esc(NB_EN() && e.te || e.t)} <span class="tip">${esc(e.g || '')}</span></button>`).join('');
+  $('sug').querySelectorAll('button').forEach((b, i) => b.onclick = () => addLink(hit[i]));
 };
+$('addbtn').onclick = addOpen;
 // #p:<题号> 从做题页跳过来：打开那一条；还没记过就先给看笔记、可以一键记进来
 async function fromHash() {
   const h = decodeURIComponent(location.hash.slice(1)); if (!h || h === 'wrong') return;
