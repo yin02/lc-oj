@@ -739,7 +739,7 @@ function anInit(d, x, en) {
   };
 }
 // 小人版动画（skit.js）：有小人短剧的题写在这里，按力扣 slug 认，两个题库同一道题都有
-const SKIT_SLUGS = ['longest-substring-without-repeating-characters'];
+const SKIT_SLUGS = ['longest-substring-without-repeating-characters', 'binary-search', 'daily-temperatures', 'rotting-oranges'];
 let skLoad = null;
 function skInit(d, en) {
   const slug = d.parent ? '' : (/\/problems\/([\w-]+)/.exec(d.url || '') || [])[1], box = $('skbox'); if (!box || !SKIT_SLUGS.includes(slug)) return;
@@ -747,7 +747,7 @@ function skInit(d, en) {
   box.innerHTML = `<button class="btn pri" style="margin:0 0 12px">${txt}</button>`; const bt = box.firstChild;
   bt.onclick = async () => {
     bt.disabled = true; bt.textContent = en ? 'Loading…' : '加载中…';
-    try { await (skLoad = skLoad || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'skit.js'; s.onload = ok; s.onerror = no; document.head.append(s) })); SKIT.open(box, slug, en) }
+    try { await (skLoad = skLoad || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'skit.js'; s.onload = ok; s.onerror = no; document.head.append(s) })); SKIT.open(box, slug, en, d) }
     catch (e) { skLoad = null; bt.disabled = false; bt.textContent = en ? 'Could not load, try again' : '没加载出来，点一下重试' }
   };
 }
