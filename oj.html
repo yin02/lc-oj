@@ -738,6 +738,19 @@ function anInit(d, x, en) {
     OjAnim.open(box, { prob: d.mock ? { mock: d.mock } : { tests: d.tests }, code: x.code, notes: p.notes, t: p.t, en, judge });
   };
 }
+// 小人版动画（skit.js）：有小人短剧的题写在这里，按力扣 slug 认，两个题库同一道题都有
+const SKIT_SLUGS = ['longest-substring-without-repeating-characters'];
+let skLoad = null;
+function skInit(d, en) {
+  const slug = d.parent ? '' : (/\/problems\/([\w-]+)/.exec(d.url || '') || [])[1], box = $('skbox'); if (!box || !SKIT_SLUGS.includes(slug)) return;
+  const txt = en ? '🤸 Watch the silly stick-figure version' : '🤸 小人版动画（搞怪）';
+  box.innerHTML = `<button class="btn pri" style="margin:0 0 12px">${txt}</button>`; const bt = box.firstChild;
+  bt.onclick = async () => {
+    bt.disabled = true; bt.textContent = en ? 'Loading…' : '加载中…';
+    try { await (skLoad = skLoad || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'skit.js'; s.onload = ok; s.onerror = no; document.head.append(s) })); SKIT.open(box, slug, en) }
+    catch (e) { skLoad = null; bt.disabled = false; bt.textContent = en ? 'Could not load, try again' : '没加载出来，点一下重试' }
+  };
+}
 /* 看数据范围推算法：题目里默认展开、题解里默认收起，点过就记住 */
 function estBox(d, en, at) { const v = estGet('oj.est.' + at); return `<div data-est="${at}">${EST.html(d.est, en, v == null ? at === 'q' : v === '1')}</div>` }
 function estGet(k) { try { return localStorage.getItem(k) } catch (e) { return null } }
@@ -845,9 +858,10 @@ function lrender(t, b) {
       anInit(d, x, en);
       $('cpsol').onclick = () => { if (confirmLike('会覆盖你编辑器里的代码')) { ED.setValue(x.code); toast(en ? 'Copied to the editor' : '已复制到编辑器') } };
     };
-    b.innerHTML = `${tabs.length > 1 ? `<div class="soltabs" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}<button id="crowdgo" hidden></button></div>` : '<div class="soltabs" id="soltabs" style="margin:0"><button id="crowdgo" hidden></button></div>'}${estBox(d, en, 'sol')}<div id="solbody"></div><div id="crowd"></div>`;
+    b.innerHTML = `${tabs.length > 1 ? `<div class="soltabs" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}<button id="crowdgo" hidden></button></div>` : '<div class="soltabs" id="soltabs" style="margin:0"><button id="crowdgo" hidden></button></div>'}<div id="skbox"></div>${estBox(d, en, 'sol')}<div id="solbody"></div><div id="crowd"></div>`;
     $('crowdgo').onclick = () => $('crowd').scrollIntoView({ behavior: 'smooth' });
     $('soltabs').querySelectorAll('[data-k]').forEach(bt => bt.onclick = () => show(+bt.dataset.k));
+    skInit(d, en);
     show(0); b.again = () => crowdInit(d, en, tabs.map(x => x.code)); b.again(); const sb = $('solbody'); if (!MEM) memReady().then(() => { if ($('solbody') === sb) { const k = [...$('soltabs').querySelectorAll('[data-k]')].findIndex(x => x.classList.contains('on')); if (!$('anbox').querySelector('.an')) show(Math.max(0, k)) } });
   } else if (t === 'note') {
     const it = NB['p:' + d.id] && !NB['p:' + d.id].del ? NB['p:' + d.id] : null, again = () => { b.innerHTML = ''; ltab('note') };
