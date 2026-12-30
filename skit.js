@@ -1,5 +1,6 @@
 /* 小人版动画（12-30）：把算法演成小人搞怪短剧，挂在题解最上面。用到才由 oj.html 载入。
-   加新题：写一个 (box, en, d) => stage(box, en, {...})，在 SKITS 里按力扣 slug 登记，再把 slug 写进 oj.html 的 SKIT_SLUGS。
+   大多数题走剧本（~/lc-oj/skit/，文件最下面的 show），下面四道是手写的样板。
+   手写新题：写一个 (box, en, d) => stage(box, en, {...})，在 SKITS 里按力扣 slug 登记，再把 slug 写进 oj.html 的 SKIT_SLUGS。
    步骤必须真跑算法得到，不手写数值；code 要和站里排第一的题解一字不差（.pw/skit.py 会查）。 */
 (function () {
 const CSS = `.skit{border:1px solid var(--line);border-radius:10px;padding:10px 13px 13px;margin:0 0 12px}
@@ -22,8 +23,8 @@ const CSS = `.skit{border:1px solid var(--line);border-radius:10px;padding:10px 
 .skit .ask{cursor:pointer}
 .skit .msg{font-size:15px;line-height:1.6;min-height:3.2em;margin:6px 0 8px}
 .skit .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
-.skit .vars{font-family:var(--mono);font-size:13px;color:var(--sub)}
-.skit .cd{font-family:var(--mono);font-size:13px;line-height:1.65;overflow-x:auto}
+.skit .vars{overflow-wrap:anywhere;min-width:0;font-family:var(--mono);font-size:13px;color:var(--sub)}
+.skit .cd{font-family:var(--mono);font-size:13px;line-height:1.65;overflow:auto;max-height:360px}
 .skit .cd div{padding:0 8px;white-space:pre;min-width:max-content}.skit .cd .on{background:var(--amber-bg);color:var(--amber)}`;
 
 /* ---- 小人零件：以后的题复用 ---- */
@@ -49,6 +50,7 @@ const people = n => Array.from({ length: n }, (_, i) => `<g class="mv p" data-j=
 
 /* 播放器。o：view / aria / svg（人用 .p[data-j]）/ code / T（步骤）/ draw(s, q, P) 只管画，返回气泡位置 [x, 底边 y]
    步骤：line 高亮行、say 气泡、m 说明、vars；要问人时 ask = {can:[能点的 j], ok:[对的 j], no:j => 点错的话, lab:j => 读屏文字} */
+const tick2 = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 function stage(box, en, o) {
   const Z = (zh, e) => en ? e : zh, T = o.T;
   box.innerHTML = `<div class="skit"><svg viewBox="${o.view}" role="group" aria-label="${o.aria}"><g class="st">${o.svg}</g><g class="bub"></g></svg>
@@ -63,14 +65,15 @@ function stage(box, en, o) {
       if (a) { p.setAttribute('role', 'button'); p.setAttribute('tabindex', '0'); p.setAttribute('aria-label', s.ask.lab(j)) } else ['role', 'tabindex', 'aria-label'].forEach(z => p.removeAttribute(z));
     });
     const bw = [...s.say].reduce((a, c) => a + (c > '\u2e80' ? 17 : 9), 0) + 22, bx = Math.max(vx + 4, Math.min(vx + vw - 4 - bw, cx - bw / 2));
-    q('.bub').innerHTML = `<rect x="${bx}" y="${by - 30}" width="${bw}" height="30" rx="8" fill="var(--panel)" stroke="var(--faint)"/><text x="${bx + bw / 2}" y="${by - 9}" text-anchor="middle">${s.say}</text>`;
-    q('.msg').textContent = s.m; q('.vars').textContent = s.vars;
-    [...q('.cd').children].forEach((d, n) => d.classList.toggle('on', (s.line || []).includes(n)));
+    q('.bub').innerHTML = `<rect x="${bx}" y="${by - 30}" width="${bw}" height="30" rx="8" fill="var(--panel)" stroke="var(--faint)"/><text x="${bx + bw / 2}" y="${by - 9}" text-anchor="middle">${o.esc ? esc(s.say) : s.say}</text>`;
+    q('.msg').innerHTML = tick2(s.m); q('.vars').textContent = s.vars;
+    const cd = q('.cd'), on = [...cd.children].filter((d, n) => { const y = (s.line || []).includes(n); d.classList.toggle('on', y); return y });
+    if (on.length && cd.scrollHeight > cd.clientHeight) { const a = on[0].offsetTop - cd.offsetTop, z = on[on.length - 1].offsetTop - cd.offsetTop + 22; if (a < cd.scrollTop || z > cd.scrollTop + cd.clientHeight) cd.scrollTop = a - 40 }
   }
   const stop = () => { clearInterval(timer); timer = null; play.textContent = Z('▶ 播放', '▶ Play') };
   const tick = () => { if (!box.isConnected || !box.offsetParent) return stop(); go(i + 1); if (T[i].ask) { stop(); resume = true } else if (i === T.length - 1) stop() };   // 切到别的标签就停
   const start = () => { stop(); resume = false; if (i === T.length - 1) go(0); play.textContent = Z('⏸ 暂停', '⏸ Pause'); timer = setInterval(tick, 1900) };
-  const pick = p => { const j = +p.dataset.j, a = T[i].ask; if (!a) return; if (a.ok.includes(j)) { const r = resume; go(i + 1); if (r && !T[i].ask) start() } else q('.msg').textContent = a.no(j) };
+  const pick = p => { const j = +p.dataset.j, a = T[i].ask; if (!a) return; if (a.ok.includes(j)) { const r = resume; go(i + 1); if (r && !T[i].ask) start() } else q('.msg').innerHTML = tick2(a.no(j)) };
   play.onclick = () => { if (timer) stop(); else { start(); tick() } };
   q('[data-a=prev]').onclick = () => { stop(); resume = false; go(i - 1) }; q('[data-a=next]').onclick = () => { stop(); resume = false; go(i + 1) };
   q('.st').onclick = e => { const p = e.target.closest('.ask'); if (p) pick(p) };
@@ -222,6 +225,110 @@ function sneeze(box, en, d) {   // 994. 腐烂的橘子：打喷嚏一圈圈传�
       return [482, 66];   // 放在时钟上面：格子里放不下，会挡脸
     } });
 }
+/* ---- 按剧本放（oj/sk/<slug>.json，由 ~/lc-oj/skit/build.py 真跑题解得到）：排队 / 叠罗汉 / 屋子 / 格子 / 树 / 链表 / 图 / 变量小人 ---- */
+const GREY = ['#D3D1C7', '#444441'], esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const wid = s => [...String(s)].reduce((a, c) => a + (c > '\u2e80' ? 1 : .6), 0), fit = (s, w, m) => Math.min(m, w / Math.max(.6, wid(s)));
+const CAP = (h, y) => h ? `<text y="${y}" text-anchor="middle" style="font-size:25px">${h}</text>` : '';
+// 全身小人：肚子上写字，字长就举牌子（mw = 牌子最宽多少）
+function guy(c, col, f, hat, mw) {
+  c = String(c); if (wid(c) <= 1.3) return man(esc(c), col, f) + CAP(hat, -93);
+  const w = Math.max(34, Math.min(mw, wid(c) * 17 + 10)), fs = fit(c, w - 6, 17);
+  return man('', col, f) + `<rect x="${-w / 2}" y="-56" width="${w}" height="26" rx="5" fill="${col[0]}" stroke="${col[1]}"/><text y="${-43 + fs * .36}" text-anchor="middle" style="font:500 ${fs}px var(--mono);fill:${col[1]}">${esc(c)}</text>` + CAP(hat, -93);
+}
+// 大头小人：格子、树、图里用，数字写在下巴底下
+const noggin = (c, col, f, hat, mw) => { const fs = fit(c, mw, 17); return `<g transform="translate(0 56)"><circle cy="-77" r="19" fill="${f === 'sick' ? '#B9DB8C' : '#FFE3C4'}" stroke="${col[1]}" stroke-width="2.5"/><path d="M-4-95q-3-8 3-10M3-95q4-6 8-5" stroke="#878787" stroke-width="2" stroke-linecap="round" fill="none"/>${FACE[f]}${CAP(hat, -93)}</g>` + (String(c) ? `<rect x="${-Math.max(11, wid(c) * fs / 2 + 4)}" y="0" width="${Math.max(22, wid(c) * fs + 8)}" height="21" rx="6" fill="${col[0]}" stroke="${col[1]}"/><text y="${10.5 + fs * .36}" text-anchor="middle" style="font:500 ${fs}px var(--mono);fill:${col[1]}">${esc(c)}</text>` : '') };
+
+function show(box, en, d, R) {
+  const V = R.v.find(v => v.ids.includes(d.id)) || R.v[0], S = V.T, li = en ? 'en' : 'zh', ride = V.host && V.host.ride, L0 = ride ? 12 : 66;
+  for (let i = 1; i < S.length; i++) S[i].p = S[i].p.map((p, k) => p || S[i - 1].p[k]);
+  const towers = V.P.filter(p => p.k === 'tower').length, W = 560 - towers * 112, G = []; let y = 6, base = 0, tx = W;
+  V.P.forEach((p, i) => {
+    const N = S.map(s => s.p[i]), n = Math.max(1, ...N.map(x => x.v.length)), sub = N.some(x => x.s && x.s.some(z => z)), at = N.some(x => x.at && x.at.length), g = { p, i, base, sub, at }, top = ride && !i ? 62 : 0;
+    const lab = p.label ? p.label[en ? 1 : 0] || '' : p.n; g.lab = p.label ? lab : p.k === 'cast' ? '' : p.n; g.x0 = i ? 12 : L0; const w = W - g.x0 - 8;
+    if (p.k === 'room' || p.k === 'queue') {   // 按「内容 + 第几个相同的」认人，换位置会自己走过去
+      const id = {}; g.slot = N.map(x => { const c = {}; return x.v.map(v => { const k = v + '#' + (c[v] = (c[v] || 0) + 1); return id[k] ??= Object.keys(id).length }) }); g.n = Object.keys(id).length || 1;
+    } else { g.n = n; g.slot = N.map(x => x.v.map((_, j) => j)) }
+    if (['row', 'room', 'queue', 'link', 'cast'].includes(p.k)) {
+      const m = Math.max(n, p.k === 'link' ? 3 : 4), pw = Math.min(p.k === 'link' ? 104 : 84, w / m), s = Math.min(V.P.length > 2 ? .72 : .9, pw / 50); g.pw = pw; g.s = s; g.y = y + 40 + top + 106 * s; g.mw = (pw - 4) / s;
+      g.pos = j => [g.x0 + pw * (j + .5), g.y, s]; g.idx = p.k === 'row' && !p.noidx; y = g.y + 8 + (g.idx || p.k === 'cast' ? 18 : 0) + (sub ? 19 : 0) + (at ? 18 : 0) + 6; g.y1 = y - 8;
+    } else if (p.k === 'tower') { const s = Math.min(.72, 250 / (97 * n + 20)); g.s = s; g.mw = 104 / s; g.x = tx + 56; tx += 112; g.pos = j => [g.x, g.y - j * 86 * s, s] }
+    else if (p.k === 'grid') {
+      const r = Math.max(1, ...N.map(x => x.r || 0)), c = Math.max(1, ...N.map(x => x.c || 0)), cs = Math.min(66, w / c, Math.max(34, 330 / r)); g.cs = cs; g.r = r; g.c = c; g.y = y + 36 + top; g.s = cs / 74; g.mw = 66; g.x0 += Math.max(0, (w - c * cs) / 2);
+      g.pos = (j, x) => [g.x0 + cs * (j % x.c + .5), g.y + cs * ((j / x.c | 0) + .62), g.s]; y = g.y + r * cs + 10;
+    } else if (p.k === 'tree') {
+      const memo = new Map(), lay = x => { const key = JSON.stringify([x.k, x.v.length]); if (memo.has(key)) return memo.get(key); const P = [], ch = new Set(x.k.flat()), seen = new Set(); let c = 0, dm = 0;
+        const go = (v, dp) => { if (v < 0 || seen.has(v)) return; seen.add(v); dm = Math.max(dm, dp); const k = x.k[v] || [], h = Math.ceil(k.length / 2); k.slice(0, h).forEach(z => go(z, dp + 1)); P[v] = [c++, dp]; k.slice(h).forEach(z => go(z, dp + 1)) };
+        x.v.forEach((_, v) => { if (!ch.has(v)) go(v, 0) }); x.v.forEach((_, v) => go(v, 0)); const o = { P, c, dm }; memo.set(key, o); return o };
+      const c = Math.max(...N.map(x => lay(x).c), 1), dm = Math.max(...N.map(x => lay(x).dm)), pw = Math.min(64, w / c), s = Math.min(.95, pw / 40), rh = Math.min(84, Math.max(62, 330 / (dm + 1))) + (sub ? 10 : 0); g.s = Math.max(.5, s); g.mw = 46; g.y = y + 58 + top; g.x0 += (w - pw * c) / 2;
+      g.pos = (j, x) => { const [a, b] = lay(x).P[j] || [0, 0]; return [g.x0 + pw * (a + .5), g.y + 22 + b * rh, g.s] }; y = g.y + (dm + 1) * rh + 10;
+    } else if (p.k === 'graph') {
+      const x0 = N.find(x => x.v.length === n) || N[0], P = []; g.mw = 60;
+      if (p.tree) { const adj = x0.v.map(() => []); N.forEach(x => (x.e || []).forEach(([a, b]) => { adj[a].push(b); adj[b].push(a) })); const seen = new Set(); let c = 0, dm = 0; const go = (v, dp) => { seen.add(v); dm = Math.max(dm, dp); const k = adj[v].filter(z => !seen.has(z)), u = [...new Set(k)]; const h = Math.ceil(u.length / 2); u.slice(0, h).forEach(z => seen.has(z) || go(z, dp + 1)); P[v] = [c++, dp]; u.slice(h).forEach(z => seen.has(z) || go(z, dp + 1)) }; x0.v.forEach((_, v) => seen.has(v) || go(v, 0));
+        const pw = Math.min(76, w / Math.max(1, c)), rh = Math.min(92, Math.max(70, 330 / (dm + 1))) + (sub ? 10 : 0); g.s = Math.min(.9, Math.max(.5, pw / 44)); g.y = y + 58 + top; const x1 = g.x0 + (w - pw * c) / 2; g.pos = j => [x1 + pw * (P[j][0] + .5), g.y + 22 + P[j][1] * rh, g.s]; y = g.y + (dm + 1) * rh + 10 }
+      else { const r = Math.min(150, 60 + n * 9), rx = Math.min(w / 2 - 34, r * 1.45); g.s = n > 9 ? .7 : .9; g.y = y + 66 + top; g.pos = j => [g.x0 + w / 2 + rx * Math.sin(j / n * 2 * Math.PI), g.y + r - r * Math.cos(j / n * 2 * Math.PI) + 8, g.s]; y = g.y + 2 * r + (sub ? 64 : 46) }
+    }
+    base += g.n; G.push(g);
+  });
+  const ask = S.some(s => s.q), qn = Math.max(0, ...S.map(s => s.q ? s.q.length : 0)), qb = base; let qy = 0;
+  let H = y; if (towers) { const tw = G.filter(g => g.p.k === 'tower'); H = Math.max(H, ...tw.map(g => (g.n - 1) * 86 * g.s + 112 * g.s + 86)); tw.forEach(g => g.y = H - 40) }
+  if (ask) { qy = H + 104; H = qy + 12 }
+  const big = g => ['grid', 'tree', 'graph'].includes(g.p.k), hy = G[0].p.k === 'tower' ? G[0].y : Math.min(big(G[0]) ? G[0].y + 96 : G[0].y, H - 24);
+  const T = S.map((s, n) => {
+    const o = { line: s.l, say: s[li][0], m: s[li][1], vars: s.v, n };
+    if (s.a) { const g = s.a.p < 0 ? null : G[s.a.p], b = j => g ? g.base + g.slot[n][j] : qb + j, back = {}; s.a.c.forEach(j => back[b(j)] = j); o.ask = { can: s.a.c.map(b), ok: s.a.k.map(b), no: j => (s.a.n[back[j]] || ['', ''])[en ? 1 : 0].replace(/。?$/, en ? '' : '。') + (en ? ' Try again.' : '再点一次。'), lab: j => g ? (en ? 'Pick ' : '选 ') + s.p[s.a.p].v[back[j]] : s.q[back[j]][en ? 1 : 0] } }
+    return o;
+  });
+  let last = null;
+  stage(box, en, { view: `0 0 560 ${Math.ceil(H)}`, aria: en ? 'Stick figures act out the algorithm' : '小人演这道题的算法', code: V.code, T, esc: 1,
+    svg: `<g class="bg"></g><g class="ed"></g>${people(qb + qn)}<g class="mv host"><g class="in"></g></g><g class="fg"></g>`,
+    draw(o, q, P) {
+      const n = o.n, s = S[n], b = n && last !== n ? S[n - 1] : null, bg = [], ed = [], fg = []; let head = null; const used = new Set(), can = new Set(o.ask ? o.ask.can : []); last = n;
+      G.forEach((g, i) => {
+        const p = g.p, x = s.p[i], px = b && b.p[i], ov = {}; (s.o || []).forEach(([a, j, m, k]) => { if (a === i) ov[j] = [m, k] }); const at = {}; (x.at || []).forEach(([m, j]) => (at[j] = at[j] || []).push(m)); const pat = {}; px && (px.at || []).forEach(([m, j]) => (pat[j] = pat[j] || []).push(m));
+        const head1 = big(g), mk = new Set(x.m || []), gn = new Set(x.g || []), dd = new Set(x.d || []), pg = new Set(px && px.g || []);
+        if (g.lab) bg.push(p.k === 'tower' ? g.lab.split(/(?=（)| (?=\()/).slice(0, 2).map((t, u) => `<text x="${g.x}" y="${g.y + 18 + u * 14}" text-anchor="middle" style="font-size:${fit(t, 108, 14)}px">${esc(t)}</text>`).join('') : ride && !i ? [W - 10 - wid(g.lab) * 14, 18, g.lab] : [i ? 12 : L0, g.y - (p.k === 'grid' ? 22 : head1 ? 40 : 106 * g.s + 22), g.lab]);
+        if (p.k === 'room' || p.k === 'queue') bg.push(`<rect x="${g.x0 - 4}" y="${g.y - 106 * g.s - 16}" width="${W - g.x0}" height="${106 * g.s + 22 + (g.sub ? 19 : 0)}" rx="8" fill="var(--blue-bg)" stroke="#378ADD" stroke-width="1.5" stroke-dasharray="6 4"/>`, x.v.length ? '' : `<text x="${g.x0 + (W - g.x0) / 2}" y="${g.y - 40 * g.s}" text-anchor="middle">${en ? '(empty)' : '（空）'}</text>`);
+        else if (p.k === 'tower') bg.push(`<line x1="${g.x - 48}" x2="${g.x + 48}" y1="${g.y}" y2="${g.y}" stroke="#378ADD" stroke-width="3"/>`);
+        else if (!head1) bg.push(`<line x1="${g.x0}" x2="${W - 8}" y1="${g.y}" y2="${g.y}" stroke="var(--faint)"/>`);
+        if (x.w) { const [a, c] = x.w, X = g.pos(a)[0] - g.pw / 2 + 1; bg.push(`<rect x="${X}" y="${g.y - 106 * g.s - 14}" width="${(c - a + 1) * g.pw - 2}" height="${106 * g.s + 18}" rx="8" fill="var(--blue-bg)" stroke="#378ADD" stroke-width="2" stroke-dasharray="6 4"/>`) }
+        if (p.k === 'grid') x.v.forEach((v, j) => { if (v === '\0') return; const X = g.x0 + g.cs * (j % x.c), Y = g.y + g.cs * (j / x.c | 0), wall = (p.wall || []).includes(v); bg.push(`<rect x="${X + 1}" y="${Y + 1}" width="${g.cs - 2}" height="${g.cs - 2}" rx="5" fill="${wall ? 'var(--faint)' : mk.has(j) ? 'var(--blue-bg)' : 'none'}" stroke="var(--line)" ${at[j] ? 'style="stroke:#E24B4A;stroke-width:2.5"' : ''}/>`) });
+        const seg = (a, c, t, arrow, bend, dash) => { let [x1, y1] = g.pos(a, x), [x2, y2] = g.pos(c, x); if (big(g)) { y1 -= 2; y2 -= 2 } const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, r = 27 * g.s; const ax = x1 + dx / L * r, ay = y1 + dy / L * r, bx = x2 - dx / L * r, by = y2 - dy / L * r; ed.push(`<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#878787" stroke-width="2.5"/>`); if (arrow) { const u = Math.atan2(dy, dx); ed.push(`<path d="M${bx} ${by}L${bx - 10 * Math.cos(u - .45)} ${by - 10 * Math.sin(u - .45)}M${bx} ${by}L${bx - 10 * Math.cos(u + .45)} ${by - 10 * Math.sin(u + .45)}" stroke="#878787" stroke-width="2.5" stroke-linecap="round"/>`) } if (t !== undefined) fg.push(`<text x="${(ax + bx) / 2}" y="${(ay + by) / 2 + 4}" text-anchor="middle" style="font-size:14px;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:5px">${esc(t)}</text>`) };
+        if (p.k === 'tree') x.k.forEach((k, a) => { if (!gn.has(a)) k.forEach(c => { if (c >= 0 && !gn.has(c)) seg(a, c) }) });
+        if (p.k === 'graph') { const dn = new Set(); (x.e || []).forEach(([a, c, t]) => { const key = p.dir ? a + '>' + c : Math.min(a, c) + '-' + Math.max(a, c); if (dn.has(key) || gn.has(a) || gn.has(c)) return; dn.add(key); seg(a, c, t, p.dir) }) }
+        if (p.k === 'link') { const arc = (a, c, col, up) => { const [x1] = g.pos(a), [x2] = g.pos(c), Y = g.y - 46 * g.s, r = 17 * g.s, w = Math.abs(a - c); if (a === c) return; const dirn = x2 > x1 ? 1 : -1, X1 = x1 + dirn * r, X2 = x2 - dirn * (r + 3); let my = Y; if (w > 1 || dirn < 0) my = Y + (up ? -1 : 1) * Math.min(58, 26 + w * 12) * g.s; const u = w > 1 || dirn < 0 ? Math.atan2(Y - my, (X2 - X1) / 2) : 0; fg.push(`<path d="M${X1} ${Y}Q${(X1 + X2) / 2} ${my} ${X2} ${Y}M${X2 - 9 * Math.cos(u - .5)} ${Y - 9 * Math.sin(u - .5)}L${X2} ${Y}L${X2 - 9 * Math.cos(u + .5)} ${Y - 9 * Math.sin(u + .5)}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`) }; x.x.forEach((c, a) => { if (c >= 0 && !gn.has(a) && !gn.has(c)) arc(a, c, '#378ADD') }); (x.y || []).forEach((c, a) => { if (c >= 0) arc(a, c, '#D85A30', 1) }) }
+        const slot = g.slot[n], ps = b ? g.slot[n - 1] : [], done = new Set();
+        const one = (sl, j, X, gone) => {
+          const v = X.v[j], e = P[g.base + sl]; done.add(sl); let [xx, yy, sc] = g.pos(j, X), f = 'sleep', k = '', col = C2, was = ps.indexOf(sl), chg = b && !gone && (was < 0 || px.v[was] !== v), cn = can.has(g.base + sl), spk = s.w && s.w[0] === i && s.w[1] === j;
+          if (['room', 'queue', 'tower', 'cast', 'link'].includes(p.k)) f = 'happy';
+          if (x.w && j >= x.w[0] && j <= x.w[1]) { f = 'happy'; col = C1 }
+          if (mk.has(j)) { f = 'happy'; col = C3 }
+          if (at[j]) { col = C4; f = 'happy'; if (b && at[j].some(m => !(pat[j] || []).includes(m))) k = 'hop' }
+          if (chg) { k = 'hop'; f = 'happy' } if (dd.has(j)) { f = 'dead'; col = GREY; k = '' } if (cn) { f = 'panic'; k = 'shake' } if (spk) { k = k || 'hop'; if (f === 'sleep') f = 'happy' }
+          if (gone) { f = 'dead'; k = 'fly' } if (ov[j] && !gone) { f = FACE[ov[j][0]] ? ov[j][0] : f; k = ov[j][1] || k }
+          const blank = p.k === 'grid' && (v === '\0' || v === '' && !X.s || (p.wall || []).includes(v) || (p.empty || []).includes(v) && !at[j] && !mk.has(j)), hidden = p.k !== 'grid' ? gn.has(j) && !gone : false;
+          put(e, xx, yy, sc, (head1 ? noggin : guy)(v, col, f, p.hat || '', g.mw), k, !blank && !hidden); used.add(g.base + sl); if (spk) head = [xx, yy - (head1 ? 52 : 104) * sc - (p.hat ? 14 * sc : 4)];
+          if (hidden || gone) return; const sv = X.s && X.s[j]; let ty = g.y + 8;
+          if (head1) { if (sv && !blank) fg.push(p.k === 'grid' ? `<text x="${xx}" y="${yy + 35 * sc}" text-anchor="middle" style="font-size:11px">${esc(sv)}</text>` : `<text x="${xx}" y="${yy + 38 * sc}" text-anchor="middle" style="font-size:13px;fill:#378ADD">${esc(sv)}</text>`); if (at[j] && p.k !== 'grid') fg.push(`<text x="${xx + 23 * sc}" y="${yy - 28 * sc}" style="font-size:13px;fill:#E24B4A;paint-order:stroke;stroke:var(--panel);stroke-width:4px">${esc(at[j].join('='))}</text>`) }
+          else if (p.k !== 'tower') { const pw = g.pw - 2, tx = (t, y, c) => fg.push(`<text x="${xx}" y="${y}" text-anchor="middle" style="font-size:${fit(t, pw, 14)}px${c ? ';fill:' + c : ''}">${esc(t)}</text>`); if (g.idx) { ty += 12; tx(j, ty); ty += 6 } if (p.k === 'cast') { ty += 12; tx(X.n[j], ty, 'var(--ink)'); ty += 6 } if (g.sub) { ty += 13; if (sv) tx(sv, ty, '#378ADD'); ty += 6 } if (at[j]) tx(at[j].join('='), ty + 12, '#E24B4A') }
+          else if (sv) fg.push(`<text x="${xx + 22}" y="${yy - 60 * sc}" style="font-size:12px;fill:#378ADD">${esc(sv)}</text>`);
+        };
+        slot.forEach((sl, j) => { if (gn.has(j) && b && !pg.has(j) && ps.includes(sl) && p.k !== 'grid') one(sl, j, x, 1); else one(sl, j, x, 0) });
+        ps.forEach((sl, j) => { if (!done.has(sl) && !(px.g || []).includes(j)) one(sl, j, px, 1) });
+      });
+      if (s.q) s.q.forEach((z, j) => { const w = (560 - 20) / s.q.length; put(P[qb + j], 10 + w * (j + .5), qy, .85, guy(z[en ? 1 : 0], [C1, C3, C4, C2][j % 4], 'panic', '', w / .85 - 8), 'shake', 1); used.add(qb + j) });
+      P.forEach((e, j) => { if (!used.has(j)) e.style.display = 'none' });
+      const h = q('.host'); let hx = 36, yy = hy, hs = Math.min(.8, G[0].s && !big(G[0]) ? Math.max(.62, G[0].s) : .75);
+      if (ride && s.r && !(s.p[s.r[0]].g || []).includes(s.r[1])) { const g = G[s.r[0]], [a, c, z] = g.pos(s.r[1], s.p[s.r[0]]); hx = a; yy = c - (big(g) ? 42 : 98) * z; hs = .5 } else if (ride) { hx = 30; yy = G[0].y - (big(G[0]) ? 0 : 100 * G[0].s); hs = .5 }
+      put(h, hx, yy, hs, guy('', ['#3C3489', '#26215C'], !s.w && s.a ? 'angry' : 'happy', V.host ? V.host.hat : '🎤', 40), s.w ? '' : 'hop', 1);
+      if (!head) head = [hx, yy - 112 * hs - 4]; head[1] = Math.max(33, head[1]);
+      const bw = Math.min(540, wid(o.say) * 17 + 26), bx = Math.max(4, Math.min(556 - bw, head[0] - bw / 2));   // 面板名字躲开气泡
+      q('.bg').innerHTML = bg.map(t => { if (typeof t === 'string') return t; const [x, y, l] = t, lw = wid(l) * 14 + 6, hit = y > head[1] - 32 && y - 14 < head[1] + 2 && x < bx + bw && x + lw > bx, rt = W - 10; return hit && rt - lw < bx + bw && rt > bx ? '' : `<text x="${hit ? rt : x}" y="${y}" ${hit ? 'text-anchor="end"' : ''} style="font-size:14px">${esc(l)}</text>` }).join(''); q('.ed').innerHTML = ed.join(''); q('.fg').innerHTML = fg.join('');
+      return head;
+    } });
+}
+async function play(box, slug, en, d) { const r = await fetch('oj/sk/' + slug + '.json'); if (!r.ok) throw Error(r.status); show(box, en, d, await r.json()) }
 const SKITS = { 'longest-substring-without-repeating-characters': bouncer, 'binary-search': slasher, 'daily-temperatures': tower, 'rotting-oranges': sneeze };
-window.SKIT = { open(box, slug, en, d) { if (!document.getElementById('skit-css')) { const s = document.createElement('style'); s.id = 'skit-css'; s.textContent = CSS; document.head.append(s) } SKITS[slug](box, en, d) } };
+// 其余的题都按 oj/sk/ 里的剧本放：oj.html 的 SKIT_SLUGS 就是登记表（~/lc-oj/skit/batch.py 验收过才写进去）
+if (typeof SKIT_SLUGS !== 'undefined') for (const s of SKIT_SLUGS) SKITS[s] ??= (box, en, d) => play(box, s, en, d);
+window.SKIT = { open(box, slug, en, d) { if (!document.getElementById('skit-css')) { const s = document.createElement('style'); s.id = 'skit-css'; s.textContent = CSS; document.head.append(s) } return SKITS[slug](box, en, d) } };
 })();
