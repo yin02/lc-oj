@@ -249,7 +249,7 @@ function body(x, p) {
   const pin = p >= 2 && x.one ? `<div class="pin">💡 ${esc(x.one)}</div>` : '';
   if (p === 0) return lab + `<div class="q">${esc(x.q)}</div>` +
     (st.deck === 'labuladong' || st.deck === 'lingcha' ? `<div class="sub" style="margin-top:6px">${T('题意是白话转述，样例是真跑出来的；原题点标题', 'Paraphrased statement; the example was actually run. Tap the title for the original problem.')}</div>` : '') +
-    (x.i || x.o ? `<div class="ex"><b>${T('输入', 'Input')}</b><code>${esc(x.i)}</code><b>${T('输出', 'Output')}</b><code>${esc(x.o)}</code></div>` : '');
+    [[x.i, x.o], x.e2 || []].map(([i, o]) => i || o ? `<div class="ex"><b>${T('输入', 'Input')}</b><code>${esc(i)}</code>${o ? `<b>${T('输出', 'Output')}</b><code>${esc(T(o, o.replace(/^抛出 /, 'raises ')))}</code>` : ''}</div>` : '').join('');
   if (p === 1) return lab + `<div class="one">${esc(x.one)}</div>`;
   if (p === 2) return pin + lab + `<ol class="three">${x.three.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
   if (p === 3) return pin + lab + `<ol class="steps">${x.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
