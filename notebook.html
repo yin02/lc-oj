@@ -10,6 +10,7 @@
 <script src="pyhl.js"></script>
 <script src="copycode.js"></script>
 <script src="note.js"></script>
+<script src="review.js"></script>
 <script src="runner.js" defer></script>
 <style>
 :root {
@@ -73,7 +74,12 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #111; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9 }
 .toast.on { opacity: .92 }
 nav a { white-space: nowrap }
-@media (max-width: 640px) { #logo { display: none } nav a:not(.on):not(.keep) { display: none } .open { padding-left: 14px } #sync { display: none }
+.rvp { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px } .rvp > div:first-child b { font-size: 16px; display: block } .rvp > div:first-child span { color: var(--sub); font-size: 12.5px }
+.rvc { display: flex; gap: 6px; flex-wrap: wrap; flex: 1 } .rvc button { border: 1px solid var(--line); background: var(--bg); border-radius: 14px; padding: 2px 10px; font-size: 12.5px; color: var(--sub) } .rvc button b { color: var(--ink) }
+.rving #mainBox > :not(#rvBox) { display: none } .rvh { display: flex; align-items: center; gap: 12px; color: var(--sub); font-size: 12.5px } .rvh i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden } .rvh u { display: block; height: 100%; background: var(--blue) }
+.rvk { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; margin: 12px 0; min-height: 240px } .rvk h3 { font-size: 19px; margin: 12px 0 4px } .rvk h5 { margin: 14px 0 2px; font-size: 13px } .rvk .md p, .rvk li { color: var(--ink) } .rvq { font-size: 17px; margin-top: 12px } #rvb { border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 8px; overflow-wrap: anywhere } .rvend { text-align: center } .rvend .acts { justify-content: center }
+.rvt { display: flex; gap: 6px; align-items: center } .rvr { display: flex; gap: 8px; position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 calc(10px + env(safe-area-inset-bottom)) } .rvr .btn { flex: 1; height: 44px; font-size: 15px }
+@media (max-width: 640px) { #logo { display: none } .rvc { flex-basis: 100%; order: 2 } .rvgo { order: 3; width: 100%; height: 40px } .rvk { padding: 14px 14px } .rvc button { white-space: nowrap } nav a:not(.on):not(.keep) { display: none } .open { padding-left: 14px } #sync { display: none }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px } .stat { min-width: 0; padding: 8px 8px } .stat b { font-size: 18px } .stat span { font-size: 11px }
   h2 small { display: none } .row { padding: 10px 10px; gap: 8px } .row .next { display: none } }
 </style>
@@ -81,7 +87,7 @@ nav a { white-space: nowrap }
 <body>
 <div class="top">
   <a class="logo" id="logo" href="notebook.html">📒 复习本</a>
-  <nav><a class="keep" href="oj.html" data-zh="刷题站" data-en="Practice">刷题站</a><a href="flip.html" data-zh="翻页卡" data-en="Flip cards">翻页卡</a><a href="./" id="navrev" data-zh="复习卡" data-en="Review">复习卡</a><a class="keep on" id="navnb" href="notebook.html" data-zh="复习本" data-en="Notebook">复习本</a><a class="keep" id="navwr" href="notebook.html#wrong">错题本</a></nav>
+  <nav><a class="keep" href="oj.html" data-zh="刷题站" data-en="Practice">刷题站</a><a href="flip.html" data-zh="翻页卡" data-en="Flip cards">翻页卡</a><a href="./" id="navrev" data-zh="卡库" data-en="All cards">卡库</a><a class="keep on" id="navnb" href="notebook.html" data-zh="复习本" data-en="Notebook">复习本</a><a class="keep" id="navwr" href="notebook.html#wrong">错题本</a></nav>
   <span class="sp"></span><span id="sync"></span><button class="btn" id="lang" title="中文 / English" style="margin-left:8px">EN</button>
 </div>
 <main>
@@ -89,6 +95,7 @@ nav a { white-space: nowrap }
   <div id="aiset" class="aibox" hidden></div>
   <div id="wrongBox" hidden></div>
   <div id="mainBox">
+  <div id="rvBox"></div>
   <div class="stats" id="stats"></div>
   <div id="dueBox"></div>
   <h2><span data-zh="学过的" data-en="Learned">学过的</span> <small data-zh="点一条展开笔记；😵 不会 / 🤔 模糊 / ✅ 会了 决定下次什么时候再出现" data-en="Tap an entry to open its note; 😵 Lost / 🤔 Fuzzy / ✅ Got it decides when it comes back">点一条展开笔记；😵 不会 / 🤔 模糊 / ✅ 会了 决定下次什么时候再出现</small></h2>
@@ -97,7 +104,7 @@ nav a { white-space: nowrap }
     <button class="btn" id="cpday" data-zh="📋 复制这天全部 Markdown" data-en="📋 Copy the whole day as Markdown">📋 复制这天全部 Markdown</button>
     <button class="btn" id="addbtn" data-zh="＋ 记一条" data-en="＋ Add a note">＋ 记一条</button>
     <span class="sp"></span>
-    <span class="seg" id="kind"><button data-k="" class="on" data-zh="全部" data-en="All">全部</button><button data-k="p" data-zh="题" data-en="Problems">题</button><button data-k="c" data-zh="知识点" data-en="Concepts">知识点</button></span>
+    <span class="seg" id="kind"></span>
   </div>
   <div id="add">
     <input id="addT" autocomplete="off" data-zh-ph="标题，或者输题号 / 题名选一道题，比如：146" data-en-ph="A title, or type a problem number / name to pick one, e.g. 146">
@@ -255,7 +262,10 @@ async function backfill() {
 function render() {
   if (document.activeElement && document.activeElement.classList.contains('whybox')) return renderTabs();   // 正在写「为什么错」，别把输入框刷掉
   if (!TAB && EDIT && EDIT === OPEN && document.querySelector('.item .nbed')) return renderTabs();   // 正在写笔记，同步回来也不刷掉
-  renderTabs(); if (TAB) return renderWrong(); teLoad();
+  renderTabs(); if (TAB) return renderWrong(); if (RVQ) return; teLoad(); rvPanel();
+  const cc = {}; live().forEach(([, v]) => { const c = rvCat(v); cc[c] = (cc[c] || 0) + 1 }); if (KIND && !cc[KIND]) KIND = '';
+  $('kind').innerHTML = `<button data-k="" class="${KIND ? '' : 'on'}">${NBT('按天', 'By day')}</button>` + RV_CATS.filter(c => cc[c[0]]).map(c => `<button data-k="${c[0]}" class="${KIND === c[0] ? 'on' : ''}">${NBT(c[1], c[2])} ${cc[c[0]]}</button>`).join('');
+  $('kind').querySelectorAll('button').forEach(b => b.onclick = () => { KIND = b.dataset.k; OPEN = null; render() }); $('days').hidden = $('cpday').hidden = !!KIND;
   const all = live(), today = nbToday();
   const due = all.filter(([, v]) => isDue(v)).sort((a, b) => a[1].due - b[1].due);
   const nToday = all.filter(([, v]) => v.day === today).length;
@@ -265,7 +275,7 @@ function render() {
   if (!days.includes(DAY)) DAY = today;
   $('days').innerHTML = days.map(d => `<button data-d="${d}" class="${d === DAY ? 'on' : ''}">${fmtDay(d)} · ${all.filter(([, v]) => v.day === d).length}</button>`).join('');
   $('days').querySelectorAll('button').forEach(b => b.onclick = () => { DAY = b.dataset.d; OPEN = null; render() });
-  const rows = all.filter(([, v]) => v.day === DAY && (!KIND || v.kind === KIND)).sort((a, b) => (a[1].seen || a[1].last || 0) - (b[1].seen || b[1].last || 0));
+  const rows = all.filter(([, v]) => KIND ? rvCat(v) === KIND : v.day === DAY).sort((a, b) => (KIND ? b[1].day.localeCompare(a[1].day) : 0) || (a[1].seen || a[1].last || 0) - (b[1].seen || b[1].last || 0));
   $('list').innerHTML = rows.length ? rows.map(([id, v]) => itemHTML(id, v, false)).join('') : `<div class="empty">${DAY === today ? NBT('今天还没记东西。去刷题站交一道题会自动记进来；也可以点「＋ 记一条」。', 'Nothing yet today. Submit a problem on the practice site and it is logged automatically; or tap "＋ Add a note".') : NBT('这天没有记录', 'No entries this day')}</div>`;
   document.querySelectorAll('.item').forEach(bindItem);
   if (OPEN) fillOpen(OPEN);
@@ -273,7 +283,7 @@ function render() {
 function itemHTML(id, v, inDue) {
   const nl = nbNextLabel(v);
   return `<div class="item" data-id="${esc(id)}" data-due="${inDue ? 1 : ''}"><div class="row"><span class="dot m${v.m || 0}"></span><span class="t">${esc(NB_EN() ? v.te || TE[v.pid] || v.t : v.t)}</span>
-    <span class="chip ${v.kind}">${v.kind === 'p' ? NBT('题', 'Problem') : NBT('知识点', 'Concept')} · ${esc(v.src || '')}</span>${inDue ? `<span class="chip">${NBT(fmtDay(v.day) + '学的', 'learned ' + fmtDay(v.day))}</span>` : ''}<span class="next ${isDue(v) ? 'due' : ''}">${esc(nl)}</span></div>
+    <span class="chip ${v.kind}">${rvCatName(rvCat(v))} · ${esc(v.src || '')}</span>${KIND && !inDue ? `<span class="chip">${fmtDay(v.day)}</span>` : ''}${inDue ? `<span class="chip">${NBT(fmtDay(v.day) + '学的', 'learned ' + fmtDay(v.day))}</span>` : ''}<span class="next ${isDue(v) ? 'due' : ''}">${esc(nl)}</span></div>
     ${OPEN === id && (!!inDue) === !!OPEN_DUE ? '<div class="open"></div>' : ''}</div>`;
 }
 let OPEN_DUE = false, EDIT = null;   // EDIT：正在写哪一条的笔记
@@ -284,8 +294,9 @@ async function fillOpen(id) {
   const base = v.md || (d ? noteMD(d) : `### ${v.t}\n`), code = v.own ? v.own.code : v.kind === 'p' ? v.md ? mdToOwn(v.md).code : d && (d.nc || d.ref) || '' : mdToOwn(v.md).code;
   const go = v.kind === 'p' && v.pid ? `<a class="btn" style="line-height:28px" href="oj.html#/p/${encodeURIComponent(v.pid)}">${NBT('💻 去刷这题', '💻 Solve it')}</a>` : '';
   const src = v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${v.kind === 'p' && /leetcode/.test(v.url) ? NBT('力扣原题 ↗', 'LeetCode ↗') : NBT('原文 ↗', 'Source ↗')}</a>` : '';
-  box.innerHTML = `<div class="acts"><button class="btn" data-a="cp">${NBT('📋 复制 Markdown', '📋 Copy Markdown')}</button><span class="lv">${NB_LEVELS.filter(Boolean).map(L => `<button data-m="${L.k}" class="${v.m === L.k ? 'on' : ''}">${L.icon} ${NBT(L.name, L.en)}</button>`).join(' ')}</span>${go}${src}<button class="del" data-a="del">${NBT('删除', 'Delete')}</button></div><div class="nt"><div class="acts"><button class="btn" data-a="ed">${v.md ? NBT('✏️ 改笔记', '✏️ Edit note') : NBT('✏️ 写自己的笔记', '✏️ Write my own')}</button>${/^\s*(def|class|import|from)\b/m.test(code) ? `<button class="btn" data-a="run">${NBT('▶ 运行', '▶ Run')}</button>` : ''}${d && v.md ? `<button class="btn" data-a="re">${NBT('↺ 换回自动笔记', '↺ Back to the auto note')}</button>` : ''}</div><div class="md">${mdHTML(base)}</div></div><div class="fubox"></div>`;
+  box.innerHTML = `<div class="acts"><button class="btn" data-a="cp">${NBT('📋 复制 Markdown', '📋 Copy Markdown')}</button><span class="lv">${NB_LEVELS.filter(Boolean).map(L => `<button data-m="${L.k}" class="${v.m === L.k ? 'on' : ''}">${L.icon} ${NBT(L.name, L.en)}</button>`).join(' ')}</span>${v.kind === 'c' ? `<select class="btn" data-a="cat" title="${NBT('归到哪一类', 'Category')}">${RV_CATS.map(c => `<option value="${c[0]}"${rvCat(v) === c[0] ? ' selected' : ''}>${rvCatName(c[0])}</option>`).join('')}</select>` : ''}${go}${src}${rvAu(v)}<button class="del" data-a="del">${NBT('删除', 'Delete')}</button></div><div class="nt"><div class="acts"><button class="btn" data-a="ed">${v.md ? NBT('✏️ 改笔记', '✏️ Edit note') : NBT('✏️ 写自己的笔记', '✏️ Write my own')}</button>${/^\s*(def|class|import|from)\b/m.test(code) ? `<button class="btn" data-a="run">${NBT('▶ 运行', '▶ Run')}</button>` : ''}${d && v.md ? `<button class="btn" data-a="re">${NBT('↺ 换回自动笔记', '↺ Back to the auto note')}</button>` : ''}</div><div class="md">${mdHTML(base)}</div></div><div class="fubox"></div>`;
   bindNote(id, box, d, code);
+  const cs = box.querySelector('[data-a=cat]'); if (cs) cs.onchange = () => { NB[id].cat = cs.value; NB[id].last = Date.now(); nbSave(); render() };
   box.querySelector('[data-a=cp]').onclick = async () => toast(await nbCopy(await mdOf(id)) ? NBT('已复制，贴进你的笔记本就行', 'Copied, paste it into your notes') : NBT('复制失败，手动选中复制吧', 'Copy failed, select and copy by hand'));
   box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { nbMark(id, +b.dataset.m); const L = NB_LEVELS[+b.dataset.m]; toast(L.icon + ' ' + NBT(L.name + '：', L.en + ': ') + nbNextLabel(NB[id])); render() });
   box.querySelector('[data-a=del]').onclick = () => { if (confirmLike(NBT('从复习本删掉这条', 'Delete this entry'))) { NB[id].del = true; NB[id].last = Date.now(); nbSave(); OPEN = null; render(); toast(NBT('已删除', 'Deleted')) } };
@@ -304,9 +315,8 @@ function bindNote(id, box, d, code) {
   if (q('re')) q('re').onclick = () => { if (confirmLike(NBT('自己写的笔记会删掉', 'This deletes your own note'))) { nbResetProblem(d); render(); toast(NBT('已换回自动笔记', 'Back to the auto note')) } };
 }
 let armed = 0; function confirmLike(msg) { if (Date.now() - armed < 3000) { armed = 0; return true } armed = Date.now(); toast(msg + NBT('？再点一次确认', '? Tap again to confirm')); return false }
-$('kind').querySelectorAll('button').forEach(b => b.onclick = () => { KIND = b.dataset.k; $('kind').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render() });
 $('cpday').onclick = async () => {
-  const rows = live().filter(([, v]) => v.day === DAY && (!KIND || v.kind === KIND)).sort((a, b) => (a[1].seen || a[1].last || 0) - (b[1].seen || b[1].last || 0));
+  const rows = live().filter(([, v]) => v.day === DAY && (!KIND || rvCat(v) === KIND)).sort((a, b) => (a[1].seen || a[1].last || 0) - (b[1].seen || b[1].last || 0));
   if (!rows.length) return toast(NBT('这天没有可复制的', 'Nothing to copy this day'));
   const parts = []; for (const [id] of rows) parts.push((await mdOf(id)).trim());
   toast(await nbCopy(`## ${DAY} 复习本\n\n` + parts.join('\n\n') + '\n') ? NBT(`已复制 ${rows.length} 条`, `Copied ${rows.length} entries`) : NBT('复制失败', 'Copy failed'));
@@ -326,7 +336,7 @@ function addSave(r) {
   if (ADD.d) { id = 'p:' + ADD.d.id; was = !!(NB[id] && !NB[id].del); const e = nbTouchProblem(ADD.d, 'view'); if (ADD.fu) e.fu = ADD.fu }
   else { id = 'c:' + nbToday() + ':' + now.toString(36); NB[id] = { kind: 'c', t, src: '自己记的', day: nbToday(), m: 0, due: now + NB_DAY, streak: 0, n: 0, seen: now, last: now }; if (!r.own && !/^#{1,4}\s/.test(r.md)) r.md = `### ${t}\n\n${r.md}` }
   const e = NB[id]; e.md = r.md; if (r.own) e.own = r.own; else delete e.own; e.last = Date.now(); nbSave(); setTimeout(addClose);
-  KIND = ''; $('kind').querySelectorAll('button').forEach(x => x.classList.toggle('on', !x.dataset.k));
+  KIND = '';
   DAY = e.day; OPEN = id; OPEN_DUE = false; EDIT = null; render(); toast(was ? NBT('这题已经在复习本里，笔记更新了', 'Already in the notebook; note updated') : NBT('已记进今天', 'Saved to today'));
 }
 async function addLink(e) {
@@ -350,12 +360,12 @@ $('addbtn').onclick = addOpen;
 async function fromHash() {
   const h = decodeURIComponent(location.hash.slice(1)); if (!h || h === 'wrong') return;
   if (h.startsWith('w:')) { TAB = 'wrong'; if (NB[h]) { WF = NB[h].ok ? 'done' : 'todo'; OPEN = h } return render() }
-  if (NB[h] && !NB[h].del) { DAY = NB[h].day; OPEN = h; OPEN_DUE = false; render(); setTimeout(() => { const e = document.querySelector(`.item[data-id="${CSS.escape(h)}"]`); e && e.scrollIntoView({ block: 'center' }) }, 50); return }
+  if (NB[h] && !NB[h].del) { KIND = ''; DAY = NB[h].day; OPEN = h; OPEN_DUE = false; render(); setTimeout(() => { const e = document.querySelector(`.item[data-id="${CSS.escape(h)}"]`); e && e.scrollIntoView({ block: 'center' }) }, 50); return }
   const m = h.match(/^p:(.+)$/); if (!m) return;
   const d = await probOf(m[1]); if (!d) return;
   nbTouchProblem(d, 'view'); DAY = nbToday(); OPEN = h; OPEN_DUE = false; render(); toast(NBT('这题还没记过，已记进今天的复习本', 'Not in the notebook yet; added to today'));
 }
-nbOnChange = render;
+nbOnChange = render; rvInit();
 addEventListener('hashchange', () => { if (VIEW) return; const w = /^#w(rong$|:|%3A)/i.test(location.hash); if (w !== (TAB === 'wrong')) { TAB = w ? 'wrong' : ''; OPEN = null; scrollTo(0, 0) } render(); fromHash() });
 $('navnb').onclick = e => { if (TAB && !VIEW) { e.preventDefault(); history.pushState(null, '', location.pathname + location.search); TAB = ''; OPEN = null; scrollTo(0, 0); render() } };
 addEventListener('popstate', () => { if (!location.hash && TAB && !VIEW) { TAB = ''; OPEN = null; render() } });

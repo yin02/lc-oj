@@ -148,7 +148,7 @@ function mdHTML(md) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, (m, t, u) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`);
-  const out = []; const L = md.split('\n'); let i = 0, list = null;
+  const out = []; const L = md.split('\n'); let i = 0, list = null, deep = 0;
   const flush = () => { if (list) { out.push('<ul>' + list.map(x => '<li>' + inline(x) + '</li>').join('') + '</ul>'); list = null } };
   while (i < L.length) {
     const l = L[i];
@@ -159,14 +159,18 @@ function mdHTML(md) {
       out.push(`<pre class="code">${lang === 'python' && typeof pyHL === 'function' ? pyHL(src).join('\n') : esc(src)}</pre>`); continue;
     }
     let m;
-    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { flush(); out.push(`<h${m[1].length + 1}>${inline(m[2])}</h${m[1].length + 1}>`) }
+    // 折叠块（12-31）：<details> / <summary>标题</summary> / </details> 各占一行，别的 HTML 一律照样转义
+    if ((m = l.match(/^<details( open)?>\s*$/))) { flush(); deep++; out.push(`<details${m[1] || ''} class="fold">`) }
+    else if ((m = l.match(/^<summary>(.*)<\/summary>\s*$/)) && deep) { flush(); out.push(`<summary style="cursor:pointer;font-weight:600;padding:6px 0">${inline(m[1])}</summary>`) }
+    else if (/^<\/details>\s*$/.test(l) && deep) { flush(); deep--; out.push('</details>') }
+    else if ((m = l.match(/^(#{1,4})\s+(.*)/))) { flush(); out.push(`<h${m[1].length + 1}>${inline(m[2])}</h${m[1].length + 1}>`) }
     else if ((m = l.match(/^>\s?(.*)/))) { flush(); out.push(`<blockquote>${inline(m[1])}</blockquote>`) }
     else if ((m = l.match(/^\s*[-*]\s+(.*)/))) { (list = list || []).push(m[1]) }
     else if (l.trim()) { flush(); out.push(`<p>${inline(l)}</p>`) }
     else flush();
     i++;
   }
-  flush(); return out.join('');
+  flush(); while (deep-- > 0) out.push('</details>'); return out.join('');
 }
 async function nbCopy(text) {
   try { await navigator.clipboard.writeText(text); return true } catch (e) {
