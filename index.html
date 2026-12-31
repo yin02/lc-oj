@@ -189,7 +189,9 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
 .lock { text-align: center; padding: 30px 10px; color: var(--sub) }
 .recl { display: flex; flex-direction: column; gap: 6px } .recl h4 { margin: 10px 0 2px; font-size: 13px; color: var(--sub) }
 .recl a.it { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; color: inherit }
-.recl a.it .src { display: inline-block; margin-right: 7px; padding: 0 6px; border-radius: 5px; font-size: 11px; line-height: 18px; color: #fff; background: #00799e } .recl a.it .src.yt { background: #c4302b } .recl .rel { padding: 1px 6px; border-radius: 5px; font-size: 11px; color: #fff; background: #1a7f37 }
+.recl a.it .src { display: inline-block; margin-right: 7px; padding: 0 6px; border-radius: 5px; font-size: 11px; line-height: 18px; color: #fff; background: #00799e } .recl a.it .src.yt { background: #c4302b } .relc { border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; line-height: 1.6 } .relc .rt { display: flex; gap: 7px; align-items: baseline } .relc .rt .rel { flex: none } .relc .rq { font-size: 13px; margin-top: 3px } .relc .rw { font-size: 13px; color: var(--sub); margin-top: 2px } .relc .rl { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 5px; font-size: 13px } .relc .src { display: inline-block; margin-right: 5px; padding: 0 6px; border-radius: 5px; font-size: 11px; line-height: 18px; color: #fff; background: #00799e } .relc .src.yt { background: #c4302b }
+.recl .rel { padding: 1px 6px; border-radius: 5px; font-size: 11px; color: #fff; background: #1a7f37 } .relc .rel.near { background: #6e7781 }
+.recl a.webv { flex-wrap: wrap; gap: 2px 10px } .recl a.webv > span:first-child { flex: 1 1 250px; min-width: 0 }
 .recl a.it:hover { border-color: var(--acc, #2f6feb) } .recl .when { color: var(--sub); font-size: 12px; white-space: nowrap }
 .nbbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px }
 .nbbar .faint { color: var(--sub); font-size: 13px }
@@ -908,26 +910,44 @@ async function recsInit() {
 let WEBV = null;
 const webvReady = () => WEBV ? Promise.resolve(WEBV) : fetch('oj/videos.json').then(r => { if (!r.ok) throw 0; return r.json() }).then(x => WEBV = x).catch(() => null);
 const WEBV_SRC = { ling: ['灵茶山艾府', 'EndlessCheng (灵茶山艾府)'], labu: ['labuladong', 'labuladong'], carl: ['代码随想录', 'Carl (代码随想录)'], neet: ['NeetCode', 'NeetCode'], wis: ['残酷刷题 Huifeng Guan', 'Huifeng Guan'], hua: ['花花酱', 'Hua Hua (花花酱)'], cspi: ['Edward Shi', 'Edward Shi'], ame: ['Algorithms Made Easy', 'Algorithms Made Easy'], techdose: ['Techdose', 'Techdose'] };
+const WEBV_LANG = { ling: ['中文', 'Chinese'], labu: ['中文', 'Chinese'], carl: ['中文', 'Chinese'], wis: ['中文', 'Chinese'], hua: ['中文', 'Chinese'], cspi: ['中文', 'Chinese'], neet: ['英文', 'English'], ame: ['英文', 'English'], techdose: ['英文', 'English'] };
+/* 「强相关的类似题」：每题最多 2 道（oj/rel/<题>.json，~/lc-oj/vlinks/rel.py 生成）。
+   一道 = {id 站内编号, t/te 题名, q/qe 简介, u 力扣 slug, w/we 像在哪, v: [来源, 网址, 原视频标题]} */
+const REL = {};
+function relKey(d) {
+  const e = BYID[d.parent || d.id] || {}, m = /leetcode\.(?:com|cn)\/problems\/([\w-]+)/.exec(e.u || d.url || '');
+  return e.d !== 'google' && m ? m[1] : d.parent || d.id;
+}
+const relReady = d => { const k = relKey(d); return k in REL ? Promise.resolve(REL[k]) : fetch('oj/rel/' + k + '.json').then(r => r.ok ? r.json() : r.status === 404 ? [] : Promise.reject()).then(x => REL[k] = x).catch(() => null) };
+function relHTML(d, L) {
+  const list = REL[relKey(d)], en = LANG === 'en'; if (!list || !list.length) return '';
+  return `<h4>${L('类似题', 'Similar problems')}</h4>` + list.map(x => {
+    const [s, u, vt] = x.v, bili = u.includes('bilibili.com'), who = (WEBV_SRC[s] || [s.replace(/^@/, ''), s.replace(/^@/, '')])[en ? 1 : 0], t = en ? x.te : x.t;
+    return `<div class="relc"><div class="rt"><b class="rel${x.k ? '' : ' near'}">${x.k ? L('强相关', 'Closely related') : L('相近', 'Somewhat related')}</b><b>${esc(t)}</b></div>`
+      + `<div class="rq">${esc(en ? x.qe : x.q)}</div><div class="rw"><b>${L('像在哪：', 'Why: ')}</b>${esc(en ? x.we : x.w)}</div>`
+      + `<div class="rl">${x.id ? `<a href="#/p/${esc(x.id)}">${L('在本站做', 'Solve here')} →</a>` : ''}${x.u ? `<a href="https://leetcode.${en ? 'com' : 'cn'}/problems/${esc(x.u)}/" target="_blank" rel="noopener">${L('力扣原题', 'LeetCode')} ↗</a>` : ''}`
+      + `<a class="relv" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(vt || '')}"><b class="src${bili ? '' : ' yt'}">${bili ? L('B站', 'Bilibili') : 'YouTube'}</b>${esc(who)}${L(' 讲解', '')} ↗</a></div></div>`;
+  }).join('');
+}
 function webvHTML(d, L) {
   const e = BYID[d.parent || d.id] || {}, url = e.u || d.url || '', slug = (/leetcode\.(?:com|cn)\/problems\/([\w-]+)/.exec(url) || [])[1];
   const list = (WEBV && (WEBV[slug || d.parent || d.id])) || [], en = LANG === 'en', goog = e.d === 'google';
-  const sim = (WEBV && WEBV['~' + (d.parent || d.id)]) || [];   // 谷歌面经题：强相关的类似题讲解，最多 2 条
   const row = ([s, u, k, zh, eng]) => {
     const bili = u.includes('bilibili.com'), t = /[?&]t=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/.exec(u), sec = t ? (+t[1] || 0) * 3600 + (+t[2] || 0) * 60 + (+t[3] || 0) : 0;
     const at = sec ? L('从 ', 'from ') + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + L(' 开始讲', '') : '';
-    const kind = k === 'sim' ? `<b class="rel">${L('强相关', 'Closely related')}</b>` : k === 'topic' ? L('专题课', 'Topic lesson') : goog && slug ? L('相近的力扣题', 'Related LeetCode problem') : d.parent ? L('讲原题', 'Original problem') : L('讲这道题', 'This problem');
-    return `<a class="it webv" href="${esc(u)}" target="_blank" rel="noopener"><span><b class="src${bili ? '' : ' yt'}">${bili ? L('B站', 'Bilibili') : 'YouTube'}</b>${esc((WEBV_SRC[s] || [s.replace(/^@/, ''), s.replace(/^@/, '')])[en ? 1 : 0])}${(en ? eng : zh) || at ? ` <span class="faint" style="font-size:12px">${esc([(en ? eng : zh), at].filter(Boolean).join(' · '))}</span>` : ''}</span><span class="when">${kind} ↗</span></a>`;
+    const kind = k === 'topic' ? L('专题课', 'Topic lesson') : goog && slug ? L('相近的力扣题', 'Related LeetCode problem') : d.parent ? L('讲原题', 'Original problem') : L('讲这道题', 'This problem');
+    return `<a class="it webv" href="${esc(u)}" target="_blank" rel="noopener"><span><b class="src${bili ? '' : ' yt'}">${bili ? L('B站', 'Bilibili') : 'YouTube'}</b>${esc((WEBV_SRC[s] || [s, s])[en ? 1 : 0])}${(en ? eng : zh) || at ? ` <span class="faint" style="font-size:12px">${esc([(en ? eng : zh), at].filter(Boolean).join(' · '))}</span>` : ''}</span><span class="when">${(WEBV_LANG[s] || ['', ''])[en ? 1 : 0]} · ${kind} ↗</span></a>`;
   };
   // 题名：去掉前面的序号、后面的难度分和「（会员题）」
   const clean = t => (t || '').replace(/^追问.*$|^Follow-up.*$/, '').replace(/\s+\d{3,4}$/, '').replace(/（会员题）/g, '').replace(goog ? /^\d+\.\s*/ : /^$/, '').trim();
   const zt = clean(e.t || d.title), et = clean(e.te || (d.en && d.en.title) || e.t || d.title), q = encodeURIComponent;
   const more = `<div class="faint" style="margin-top:4px;font-size:12px">${L('想看别的：', 'Look for more: ')}<a href="https://search.bilibili.com/all?keyword=${q((goog ? '' : '力扣 ') + zt)}" target="_blank" rel="noopener">${L('在 B站搜这题 ↗', 'search Bilibili ↗')}</a> · <a href="https://www.youtube.com/results?search_query=${q('leetcode ' + et)}" target="_blank" rel="noopener">${L('在 YouTube 搜这题 ↗', 'search YouTube ↗')}</a></div>`;
-  return `<h4>${L('网上的视频讲解（点了跳到原站）', 'Video explanations (open on the original site)')}</h4>` + (list.length ? list.map(row).join('') : `<div class="lock">${WEBV ? L('这道题还没挑到合适的讲解视频，可以点下面直接搜。', 'No video picked for this problem yet. Try the searches below.') : L('视频列表没加载出来，切到别的标签再回来会重试。', 'Could not load the video list. Switch tabs and come back to retry.')}</div>`) + (sim.length ? `<h4>${L('强相关的类似题讲解', 'Closely related problems')}</h4>` + sim.map(row).join('') : '') + more;
+  return `<h4>${L('网上的视频讲解（点了跳到原站）', 'Video explanations (open on the original site)')}</h4>` + (list.length ? list.map(row).join('') : `<div class="lock">${WEBV ? L('这道题还没挑到合适的讲解视频，可以点下面直接搜。', 'No video picked for this problem yet. Try the searches below.') : L('视频列表没加载出来，切到别的标签再回来会重试。', 'Could not load the video list. Switch tabs and come back to retry.')}</div>`) + more + relHTML(d, L);
 }
 async function recsRender(d, b) {
   const L = (zh, en) => LANG === 'en' ? en : zh;
   b.innerHTML = '<div class="lock">' + L('读取中…', 'Loading…') + '</div>';
-  await Promise.all([vidsLoad(true), webvReady()]); recsTabLabel();
+  await Promise.all([vidsLoad(true), webvReady(), relReady(d)]); recsTabLabel();
   if (CUR !== d || LT !== 'recs') return;
   const v = vidsFor(d), when = c => c ? new Date(c).toLocaleString(LANG === 'en' ? 'en-US' : 'zh-CN', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
   // 录屏标题是「题名 · 日期时间」：这页就是这道题，只显示日期时间；一段录屏里做了几道题（「… 等 3 题」）再把题名带上
