@@ -244,7 +244,7 @@ function show(box, en, d, R) {
   const towers = V.P.filter(p => p.k === 'tower').length, W = 560 - towers * 112, G = []; let y = 6, base = 0, tx = W;
   V.P.forEach((p, i) => {
     const N = S.map(s => s.p[i]), n = Math.max(1, ...N.map(x => x.v.length)), sub = N.some(x => x.s && x.s.some(z => z)), at = N.some(x => x.at && x.at.length), g = { p, i, base, sub, at }, top = ride && !i ? 62 : 0;
-    const lab = p.label ? p.label[en ? 1 : 0] || '' : p.n; g.lab = p.label ? lab : p.k === 'cast' ? '' : p.n; g.x0 = i ? 12 : L0; const w = W - g.x0 - 8;
+    const lab = p.label ? p.label[en ? 1 : 0] || '' : p.n; g.lab = p.label ? lab : p.k === 'cast' ? '' : p.n; g.x0 = L0; const w = W - g.x0 - 8;
     if (p.k === 'room' || p.k === 'queue') {   // 按「内容 + 第几个相同的」认人，换位置会自己走过去
       const id = {}; g.slot = N.map(x => { const c = {}; return x.v.map(v => { const k = v + '#' + (c[v] = (c[v] || 0) + 1); return id[k] ??= Object.keys(id).length }) }); g.n = Object.keys(id).length || 1;
     } else { g.n = n; g.slot = N.map(x => x.v.map((_, j) => j)) }
@@ -286,7 +286,7 @@ function show(box, en, d, R) {
       G.forEach((g, i) => {
         const p = g.p, x = s.p[i], px = b && b.p[i], ov = {}; (s.o || []).forEach(([a, j, m, k]) => { if (a === i) ov[j] = [m, k] }); const at = {}; (x.at || []).forEach(([m, j]) => (at[j] = at[j] || []).push(m)); const pat = {}; px && (px.at || []).forEach(([m, j]) => (pat[j] = pat[j] || []).push(m));
         const head1 = big(g), mk = new Set(x.m || []), gn = new Set(x.g || []), dd = new Set(x.d || []), pg = new Set(px && px.g || []);
-        if (g.lab) bg.push(p.k === 'tower' ? g.lab.split(/(?=（)| (?=\()/).slice(0, 2).map((t, u) => `<text x="${g.x}" y="${g.y + 18 + u * 14}" text-anchor="middle" style="font-size:${fit(t, 108, 14)}px">${esc(t)}</text>`).join('') : ride && !i ? [W - 10 - wid(g.lab) * 14, 18, g.lab] : [i ? 12 : L0, g.y - (p.k === 'grid' ? 22 : head1 ? 40 : 106 * g.s + 22), g.lab]);
+        if (g.lab) bg.push(p.k === 'tower' ? g.lab.split(/(?=（)| (?=\()/).slice(0, 2).map((t, u) => `<text x="${g.x}" y="${g.y + 18 + u * 14}" text-anchor="middle" style="font-size:${fit(t, 108, 14)}px">${esc(t)}</text>`).join('') : ride && !i ? [W - 10 - wid(g.lab) * 14, 18, g.lab] : [L0, g.y - (p.k === 'grid' ? 22 : head1 ? 40 : 106 * g.s + 22), g.lab]);
         if (p.k === 'room' || p.k === 'queue') bg.push(`<rect x="${g.x0 - 4}" y="${g.y - 106 * g.s - 16}" width="${W - g.x0}" height="${106 * g.s + 22 + (g.sub ? 19 : 0)}" rx="8" fill="var(--blue-bg)" stroke="#378ADD" stroke-width="1.5" stroke-dasharray="6 4"/>`, x.v.length ? '' : `<text x="${g.x0 + (W - g.x0) / 2}" y="${g.y - 40 * g.s}" text-anchor="middle">${en ? '(empty)' : '（空）'}</text>`);
         else if (p.k === 'tower') bg.push(`<line x1="${g.x - 48}" x2="${g.x + 48}" y1="${g.y}" y2="${g.y}" stroke="#378ADD" stroke-width="3"/>`);
         else if (!head1) bg.push(`<line x1="${g.x0}" x2="${W - 8}" y1="${g.y}" y2="${g.y}" stroke="var(--faint)"/>`);
