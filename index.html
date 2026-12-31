@@ -922,11 +922,11 @@ const relReady = d => { const k = relKey(d); return k in REL ? Promise.resolve(R
 function relHTML(d, L) {
   const list = REL[relKey(d)], en = LANG === 'en'; if (!list || !list.length) return '';
   return `<h4>${L('类似题', 'Similar problems')}</h4>` + list.map(x => {
-    const [s, u, vt] = x.v, bili = u.includes('bilibili.com'), who = (WEBV_SRC[s] || [s.replace(/^@/, ''), s.replace(/^@/, '')])[en ? 1 : 0], t = en ? x.te : x.t;
+    const t = en ? x.te : x.t;
     return `<div class="relc"><div class="rt"><b class="rel${x.k ? '' : ' near'}">${x.k ? L('强相关', 'Closely related') : L('相近', 'Somewhat related')}</b><b>${esc(t)}</b></div>`
       + `<div class="rq">${esc(en ? x.qe : x.q)}</div><div class="rw"><b>${L('像在哪：', 'Why: ')}</b>${esc(en ? x.we : x.w)}</div>`
       + `<div class="rl">${x.id ? `<a href="#/p/${esc(x.id)}">${L('在本站做', 'Solve here')} →</a>` : ''}${x.u ? `<a href="https://leetcode.${en ? 'com' : 'cn'}/problems/${esc(x.u)}/" target="_blank" rel="noopener">${L('力扣原题', 'LeetCode')} ↗</a>` : ''}`
-      + `<a class="relv" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(vt || '')}"><b class="src${bili ? '' : ' yt'}">${bili ? L('B站', 'Bilibili') : 'YouTube'}</b>${esc(who)}${L(' 讲解', '')} ↗</a></div></div>`;
+      + [x.v, x.v2].filter(Boolean).map(([s, u, vt]) => { const bili = u.includes('bilibili.com'), who = (WEBV_SRC[s] || [s.replace(/^@/, ''), s.replace(/^@/, '')])[en ? 1 : 0]; return `<a class="relv" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(vt || '')}"><b class="src${bili ? '' : ' yt'}">${bili ? L('B站', 'Bilibili') : 'YouTube'}</b>${esc(who)}${L(' 讲解', '')} ↗</a>` }).join('') + `</div></div>`;
   }).join('');
 }
 function webvHTML(d, L) {
