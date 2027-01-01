@@ -51,6 +51,59 @@ window.MockCode = (function () {
     }
     return L;
   }
+  /* ---- 系统设计 / 八股（mockx.html）：笔记 + 白板 ---- */
+  // 现在是哪道题：系统设计看 topic，八股看队列里的当前题
+  function keyX(kind, room, queue) {
+    if (kind === 'sd') { const t = room.get('topic'); return t ? (t.src === 'lib' ? t.id : 'm:' + ((t.item || {}).id || (t.item || {}).title || '')) : '' }
+    return queue.length ? queue.get(Math.max(0, Math.min(room.get('cur') || 0, queue.length - 1))).k : '';
+  }
+  const openX = Y => { const d = new Y.Doc(); return { d, notes: d.getText('notes'), ex: d.getMap('ex'), room: d.getMap('room'), queue: d.getArray('queue'), reveal: d.getMap('reveal') } };
+  const live = ex => { const L = []; ex.forEach(e => { if (!e.isDeleted) L.push(e) }); return L };
+  const sigX = els => els.map(e => e.id + ':' + e.version + ':' + e.versionNonce).sort().join();
+  // → [{ key, title, topic | q, k, start, at, notes, els, touched, marks: [{ k, at, why }] }]；marks 是值得回头看的时刻（k = 第几条记录）
+  function parseX(Y, recs, kind) {
+    const x = openX(Y), by = new Map(); let cur = null, notes = '', els = [], sig = '', stage = '', good = -1, seeded = false;
+    const mark = why => { if (!cur || good < 0) return; const s = notes + '\n' + sig, p = cur.marks[cur.marks.length - 1]; if (p && p.s === s) { if (why === 'last') p.last = true; return } cur.marks.push({ k: good, at: cur.at, why, s, last: why === 'last' }) };
+    recs.forEach(([ms, u], k) => {
+      let exd = false; const f = () => { exd = true }; x.ex.observe(f);
+      try { Y.applyUpdate(x.d, u) } catch (e) { return } finally { x.ex.unobserve(f) }
+      const key = keyX(kind, x.room, x.queue), st = (x.room.get('stage') || {}).key || '';
+      if (cur && cur.key === key) {
+        if (kind === 'sd' && st !== stage && stage) mark(stage);          // 换到下一步之前写成什么样
+        if (kind === 'bagu' && x.reveal.get(key) && !cur.shown) { cur.shown = true; if (cur.touched) mark('reveal') }   // 看答案之前
+      } else {
+        if (cur) { cur.notes = notes; cur.els = els; if (cur.touched) mark('last') }
+        cur = by.get(key);
+        if (!cur) {
+          by.set(key, cur = { key, k, start: ms, at: ms, touched: false, marks: [] });
+          if (kind === 'sd') { cur.topic = x.room.get('topic') || null; cur.title = x.room.get('ptitle') || '' } else { const q = x.queue.toArray().find(q => q.k === key); cur.q = q || null; cur.title = q ? q.q : '' }
+        }
+      }
+      stage = st;
+      const n = x.notes.toString(); let ch = n !== notes;
+      if (exd) { const e = live(x.ex), s = sigX(e); if (s !== sig) { ch = true; sig = s; els = e } }
+      const sd = !!x.room.get('seeded'), tpl = sd && !seeded; seeded = sd;   // 刚放进来的空模板不算写过
+      if (ch) { cur.at = ms; if (k > cur.k && !tpl) cur.touched = true }
+      notes = n; cur.notes = n; cur.els = els; good = k;
+    });
+    if (cur && cur.touched) mark('last');
+    return [...by.values()].filter(c => c.key || c.touched);
+  }
+  // 房间里的历史线：笔记和白板一起走，连着改算一步 → [{ at, notes, els, key }]
+  function stepsX(Y, recs, kind) {
+    const x = openX(Y), L = []; let last = 0, from = 0, els = [], sig = '';
+    for (const [ms, u] of recs) {
+      let exd = false; const f = () => { exd = true }; x.ex.observe(f);
+      try { Y.applyUpdate(x.d, u) } catch (e) { continue } finally { x.ex.unobserve(f) }
+      const n = x.notes.toString(), p = L[L.length - 1];
+      if (exd) { const e = live(x.ex); sig = sigX(e); els = e }
+      if (p && p.notes === n && p.sig === sig) continue;
+      const s = { at: ms, notes: n, els, sig, key: keyX(kind, x.room, x.queue) };
+      if (p && L.length > 1 && p.key === s.key && ms - last < 3000 && ms - from < 20000) L[L.length - 1] = s; else { L.push(s); from = ms }
+      last = ms;
+    }
+    return L;
+  }
   let job = null;
   function all() { return job = job || load().catch(e => { job = null; throw e }) }
   async function load() {   // 我参加过的每一场编程 mock → [{ room, created, members, probs }]
@@ -70,5 +123,5 @@ window.MockCode = (function () {
     try { localStorage.setItem(CK, JSON.stringify(N)) } catch (e) { try { localStorage.removeItem(CK) } catch (e2) {} }   // 存不下就每次现算
     return out;
   }
-  return { records, parse, versions, steps, all };
+  return { records, parse, versions, steps, all, keyX, parseX, stepsX, live, sigX };
 })();
