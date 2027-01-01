@@ -40,6 +40,7 @@ window.PRE = {}; ['oj/index.json', 'oj/lists.json', 'oj/links.json'].forEach(u =
 <script src="pyhl.js"></script>
 <script src="copycode.js"></script>
 <script src="tpl.js"></script>
+<script src="mockcode.js"></script>
 <script src="est.js"></script>
 <script src="note.js"></script>
 <script src="rec.js" defer></script>
@@ -201,6 +202,7 @@ pre.code .kw { color: #a626a4 } pre.code .st { color: #50a14f } pre.code .cm { c
 .md h4 { margin: 4px 0 6px; font-size: 17px } .md blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--blue); background: var(--blue-bg); border-radius: 0 6px 6px 0 }
 .md p { margin: 4px 0; color: var(--sub) }
 .subs td { font-size: 13px }
+.mkc { margin-bottom: 16px } .mkc h3 { margin: 4px 0 8px } .mkc details { border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; margin: 7px 0 } .mkc summary { cursor: pointer; font-size: 13px } .mkc .mka { display: flex; gap: 14px; margin: 8px 0 4px; font-size: 13px; flex-wrap: wrap }
 .gut { cursor: col-resize; border-radius: 3px } .gut:hover { background: #dbe3f0 }
 .right { display: grid; grid-template-rows: 1fr 6px minmax(120px, 36%); gap: 0; min-height: 0 }
 .right .pane.ed { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px }
@@ -549,7 +551,8 @@ async function openProb(id) {
   favPaint(); tmPaint(); recsTabLabel();
   document.title = (LANG === 'en' && d.en ? d.en.title : d.title) + ' · 刷题';
   LPOS = {}; LT = 'desc'; $('lbody').innerHTML = '';   // 换题：各标签从头开始
-  ltab('desc'); futPaint(); ctab('case'); worker();   // 题面先出来，编辑器脚本没下完也不挡
+  ltab('desc'); if (FROMMOCK) { if (FROMFUT && futList(d).some(x => x.k === FROMFUT)) localStorage.setItem('oj.fut.' + d.id, FROMFUT); ltab('subs'); FROMMOCK = ''; FROMFUT = 0; history.replaceState(null, '', location.pathname + location.hash) }   // 从 mock 回放过来：直接看当时写的代码
+  futPaint(); ctab('case'); worker();   // 题面先出来，编辑器脚本没下完也不挡
   if (!ED) {
     const w = setTimeout(() => toast(LANG === 'en' ? 'Editor is still loading…' : '编辑器还在加载…'), 1500);
     await CMREADY; clearTimeout(w);
@@ -888,7 +891,27 @@ function lrender(t, b) {
     const subs = (P[d.id] && P[d.id].subs) || [];
     b.innerHTML = subs.length ? `<table class="subs"><thead><tr><th>时间</th><th>结果</th><th>用例</th><th>耗时</th><th>做题用时</th><th></th></tr></thead><tbody>${subs.slice().reverse().map((s, i) => `<tr><td>${new Date(s.t).toLocaleString('zh-CN', { hour12: false })}</td><td class="${s.ok ? 'ok' : ''}" style="${s.ok ? '' : 'color:var(--red)'}">${esc(s.v)}</td><td>${s.pass}/${s.total}</td><td>${s.ms ?? '-'} ms</td><td>${s.tm ? fmtT(s.tm * 1000) : '-'}</td><td>${s.code ? `<a href="#" data-i="${subs.length - 1 - i}">载入代码</a>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="lock">还没提交过</div>';
     b.querySelectorAll('a[data-i]').forEach(a => a.onclick = ev => { ev.preventDefault(); ED.setValue(subs[+a.dataset.i].code); toast('已载入那次提交的代码') });
+    const mk = document.createElement('div'); mk.className = 'mkc'; b.prepend(mk); return mockCodes(d, mk);
   }
+}
+/* mock 里写过的代码（2027-01-01）：这道题在我参加过的哪几场 mock 里写过、每次运行时是什么样。从回放点「打开这道题」过来时直接展开那一场。
+   两个题库里的同一道力扣题算同一题；谷歌题挂的力扣链接只是相近题，不合并 */
+let FROMMOCK = new URLSearchParams(location.search).get('mock') || '', FROMFUT = +new URLSearchParams(location.search).get('fut') || 0;
+async function mockCodes(d, el) {
+  if (STATIC) return;
+  const E = LANG === 'en', T = (z, n) => E ? n : z, from = FROMMOCK, ff = FROMFUT, p2 = n => String(n).padStart(2, '0');
+  if (from) el.innerHTML = `<div class="note">${T('正在找 mock 时写的代码…', 'Loading your mock code…')}</div>`;
+  let R; try { R = await MockCode.all() } catch (e) { el.innerHTML = from ? `<div class="note">${T('mock 的代码没读出来，刷新再试一次', 'Could not load the mock code. Refresh to retry.')}</div>` : ''; return }
+  if (CUR !== d || !el.isConnected) return;
+  const me = BYID[d.id] || {}, fu = id => /-f\d+$/.test(id), same = id => id === d.id || (!fu(id) && !fu(d.id) && me.u && me.d !== 'google' && BYID[id] && BYID[id].d !== 'google' && BYID[id].u === me.u), L = [];
+  R.forEach(r => r.probs.forEach(x => { if (x.pid && same(x.pid) && (x.touched || x.runs.length)) MockCode.versions(x).forEach(v => L.push({ r, x, v })) }));
+  const hit = o => o.r.room === from && o.x.fut === ff && o.x.pid === d.id; if (from) L.sort((a, b) => hit(b) - hit(a) || (b.r.room === from) - (a.r.room === from));
+  const none = from && !(L[0] && hit(L[0])) ? `<div class="note">${T('那场 mock 里这道题没有写代码。', 'No code was written for this problem in that mock.')}</div>` : '';
+  if (!L.length) { el.innerHTML = none; return }
+  const when = ms => { const t = new Date(ms); return `${t.getFullYear() === new Date().getFullYear() ? '' : t.getFullYear() + '-'}${p2(t.getMonth() + 1)}-${p2(t.getDate())} ${p2(t.getHours())}:${p2(t.getMinutes())}` };
+  el.innerHTML = none + `<h3>🎤 ${T('Mock 里写过的代码', 'Code from your mocks')}</h3>` + L.map(({ r, x, v }, i) => `<details ${i === 0 && from && !none ? 'open' : ''} data-i="${i}"><summary><b>${when(v.at)}</b> · ${v.last ? T('最后的代码', 'final code') : T('运行过的一版', 'a run')}${x.fut ? ' · Follow-up ' + x.fut : ''}${v.ok === true ? ` · <span class="ok">${T('✓ 当时跑过了', '✓ passed')}</span>` : v.ok === false ? ` · <span style="color:var(--red)">${T('✗ 当时没过', '✗ failed')}</span>` : ''}${r.members.length > 1 ? ' · ' + esc(r.members.join(T('、', ', '))) : ''}</summary>
+    <div class="mka"><a href="#" data-load="${i}">${T('载入编辑器', 'Load into editor')}</a><a href="mock.html?replay=${encodeURIComponent(r.room)}" target="_blank">${T('看这场回放 ↗', 'Open the replay ↗')}</a></div><pre class="code">${hl(v.code)}</pre></details>`).join('');
+  el.querySelectorAll('[data-load]').forEach(a => a.onclick = ev => { ev.preventDefault(); ED.setValue(L[+a.dataset.load].v.code); toast(T('已载入 mock 时的代码，⌘Z 可以撤回', 'Loaded the mock code; ⌘Z to undo')) });
 }
 /* 「🎬 录屏」：只列这道题的录屏（站长 / 管理员才有；数据是 Mac 上的录屏服务从 Notion 重建的列表，点一条跳到 Notion 那个视频） */
 let VIDS = null, VIDS_AT = 0;
