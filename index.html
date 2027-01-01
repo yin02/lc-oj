@@ -551,6 +551,7 @@ async function openProb(id) {
   favPaint(); tmPaint(); recsTabLabel();
   document.title = (LANG === 'en' && d.en ? d.en.title : d.title) + ' · 刷题';
   LPOS = {}; LT = 'desc'; $('lbody').innerHTML = '';   // 换题：各标签从头开始
+  const take = takeCode(d); if (take) { if (take.fut && futList(d).some(x => x.k === take.fut)) localStorage.setItem('oj.fut.' + d.id, take.fut); else localStorage.removeItem('oj.fut.' + d.id) }
   ltab('desc'); if (FROMMOCK) { if (FROMFUT && futList(d).some(x => x.k === FROMFUT)) localStorage.setItem('oj.fut.' + d.id, FROMFUT); ltab('subs'); FROMMOCK = ''; FROMFUT = 0; history.replaceState(null, '', location.pathname + location.hash) }   // 从 mock 回放过来：直接看当时写的代码
   futPaint(); ctab('case'); worker();   // 题面先出来，编辑器脚本没下完也不挡
   if (!ED) {
@@ -562,6 +563,7 @@ async function openProb(id) {
   }
   const saved = P[id] && P[id].code;
   LOADING_CODE = true; ED.setValue(saved || starterOf(d)); ED.clearHistory(); LOADING_CODE = false;
+  if (take && ED.getValue() !== take.code) { ED.setValue(take.code); toast(LANG === 'en' ? 'Loaded the code from the replay' + (saved ? '; ⌘Z brings your old code back' : '') : '已放好回放里的代码' + (saved ? '，⌘Z 能换回你原来写的' : '')) }
   setTimeout(() => { [1, -1].forEach(k => { const n = neighbor(k); if (n) getProb(n.id || n) }) }, 400);
 }
 const CMREADY = new Promise(f => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', f, { once: true }) : f());
@@ -896,6 +898,14 @@ function lrender(t, b) {
 }
 /* mock 里写过的代码（2027-01-01）：这道题在我参加过的哪几场 mock 里写过、每次运行时是什么样。从回放点「打开这道题」过来时直接展开那一场。
    两个题库里的同一道力扣题算同一题；谷歌题挂的力扣链接只是相近题，不合并 */
+// 回放里点「复制并去做这道题」过来：取出那一刻的代码，只用一次
+function takeCode(d) {
+  const n = new URLSearchParams(location.search).get('take'); if (!n) return null;
+  history.replaceState(null, '', location.pathname + location.hash);
+  let o = null; try { o = JSON.parse(localStorage.getItem('oj.take')) } catch (e) {}
+  if (!o || o.n !== n || o.id !== d.id) return null;
+  localStorage.removeItem('oj.take'); return o;
+}
 let FROMMOCK = new URLSearchParams(location.search).get('mock') || '', FROMFUT = +new URLSearchParams(location.search).get('fut') || 0;
 async function mockCodes(d, el) {
   if (STATIC) return;
