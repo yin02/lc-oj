@@ -39,6 +39,7 @@ window.PRE = {}; ['oj/index.json', 'oj/lists.json', 'oj/links.json'].forEach(u =
 <script src="oj-i18n.js"></script>
 <script src="pyhl.js"></script>
 <script src="copycode.js"></script>
+<script src="tpl.js"></script>
 <script src="est.js"></script>
 <script src="note.js"></script>
 <script src="rec.js" defer></script>
@@ -167,6 +168,7 @@ h3 { font-size: 14px; margin: 22px 0 8px }
 .soltabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 12px }
 .soltabs button { border: 1px solid var(--line); background: var(--panel); border-radius: 16px; padding: 4px 12px; font-size: 13px; cursor: pointer; color: inherit }
 .soltabs [hidden] { display: none }
+.soltabs.fold { display: block } .soltabs.fold > button[data-k] { display: block; width: 100%; text-align: left; border-radius: 10px; padding: 9px 12px; margin: 0 0 8px; font-size: 14px; line-height: 1.5 } .soltabs.fold > button[data-k]::before { content: '▸'; display: inline-block; width: 1.1em; color: var(--sub) } .soltabs.fold > button[data-k].on::before { content: '▾' } .soltabs.fold > #solbody { margin: 2px 0 16px }
 #crowd { margin-top: 26px } #crowd:empty { margin: 0 }
 .crowd { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0 }
 .crowd summary { cursor: pointer; font-size: 13.5px } .crowd summary span { color: var(--sub); font-size: 12px; margin-left: 6px } .crowd summary .r { float: right }
@@ -857,14 +859,14 @@ function lrender(t, b) {
     const show = k => {
       const x = tabs[k];
       $('solbody').innerHTML = `${tabs.length > 1 ? '' : `<h3 style="margin:0 0 6px">${esc(all[0].name)}</h3>`}${x.why ? `<p class="solidea"><b>${en ? 'Why it is best: ' : '为什么最好：'}</b>${esc(x.why)}</p>` : ''}${x.idea ? `<p class="solidea">${esc(x.idea)}</p>` : ''}${x.cx ? `<p class="solcx">⏱ ${esc(x.cx)}</p>` : ''}${x.src ? `<p class="solcx">${x.src}</p>` : ''}${memHTML(x.nm, en)}<div id="anbox"></div>${deepHTML(d, x, en)}<div class="meta"><button class="mini" id="cpsol" style="border:1px solid var(--line);border-radius:6px">${en ? 'Copy to editor' : '复制到编辑器'}</button></div><pre class="code">${hl(x.code)}</pre>`;
-      $('soltabs').querySelectorAll('[data-k]').forEach((bt, j) => bt.classList.toggle('on', j === k));
+      $('soltabs').querySelectorAll('[data-k]').forEach((bt, j) => { bt.classList.toggle('on', j === k); bt.setAttribute('aria-expanded', j === k); if (j === k) bt.after($('solbody')) }); $('solbody').hidden = false;   // 折叠：一次只展开一份，正文跟在它的标题下面
       anInit(d, x, en);
       $('cpsol').onclick = () => { if (confirmLike('会覆盖你编辑器里的代码')) { ED.setValue(x.code); toast(en ? 'Copied to the editor' : '已复制到编辑器') } };
     };
-    b.innerHTML = `${tabs.length > 1 ? `<div class="soltabs" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}<button id="crowdgo" hidden></button></div>` : '<div class="soltabs" id="soltabs" style="margin:0"><button id="crowdgo" hidden></button></div>'}<div id="skbox"></div>${estBox(d, en, 'sol')}<div id="solbody"></div><div id="crowd"></div>`;
+    b.innerHTML = `<div id="tplbox"></div>${tabs.length > 1 ? `<div class="soltabs fold" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}<button id="crowdgo" hidden></button></div>` : '<div class="soltabs" id="soltabs" style="margin:0"><button id="crowdgo" hidden></button></div>'}<div id="skbox"></div>${estBox(d, en, 'sol')}<div id="solbody"></div><div id="crowd"></div>`;
     $('crowdgo').onclick = () => $('crowd').scrollIntoView({ behavior: 'smooth' });
-    $('soltabs').querySelectorAll('[data-k]').forEach(bt => bt.onclick = () => show(+bt.dataset.k));
-    skInit(d, en);
+    $('soltabs').querySelectorAll('[data-k]').forEach(bt => bt.onclick = () => { if (!bt.classList.contains('on')) return show(+bt.dataset.k); bt.classList.remove('on'); bt.setAttribute('aria-expanded', false); $('solbody').hidden = true });
+    skInit(d, en); if (window.tplInit) tplInit($('tplbox'), d);
     show(0); b.again = () => crowdInit(d, en, tabs.map(x => x.code)); b.again(); const sb = $('solbody'); if (!MEM) memReady().then(() => { if ($('solbody') === sb) { const k = [...$('soltabs').querySelectorAll('[data-k]')].findIndex(x => x.classList.contains('on')); if (!$('anbox').querySelector('.an')) show(Math.max(0, k)) } });
   } else if (t === 'note') {
     const it = NB['p:' + d.id] && !NB['p:' + d.id].del ? NB['p:' + d.id] : null, again = () => { b.innerHTML = ''; ltab('note') };
