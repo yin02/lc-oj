@@ -177,6 +177,7 @@ h3 { font-size: 14px; margin: 22px 0 8px }
 .cnew { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px } .cnew textarea { flex: 1; min-width: 0; font: inherit; font-size: 13.5px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; resize: vertical; field-sizing: content }
 .soltabs button.on { border-color: #ffa116; background: rgba(255,161,22,.12); font-weight: 600 }
 .solidea { margin: 0 0 6px } .mem{border:1px solid var(--line);border-radius:10px;padding:0 13px;margin:0 0 12px}.mem>summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:14px}.mem>summary span{display:block;font-weight:400;font-size:13.5px;opacity:.8;margin-top:3px}.mem p{margin:0 0 9px;font-size:14px;line-height:1.65}.mem .ans{display:inline}.mem .ans[open]{display:block;margin-top:4px}.mem .ans summary{display:inline;color:#2f6fed;cursor:pointer}#anbox{margin:0 0 12px}
+.cxe { margin: -2px 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font: 12.5px/1.65 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere } .cxe i { color: var(--sub); font-style: normal }
 .solcx { color: var(--sub); font-size: 13px; margin: 0 0 8px; white-space: pre-line }
 .ex { border-left: 2px solid var(--line); padding: 2px 0 2px 14px; font-family: var(--mono); font-size: 13px; white-space: pre-wrap; word-break: break-word }
 .ex b { font-family: -apple-system, sans-serif; font-weight: 600; color: var(--ink) }
@@ -680,6 +681,11 @@ function srcHTML(k, u, en) {   // 题解出处：有原文网址的给链接，�
 let MEM = null;
 const memReady = () => MEM ? Promise.resolve(MEM) : fetch('oj/mem.json').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(x => MEM = x);
 function memCard(nm) { if (!nm || !MEM) return null; const ps = nm[0].replace(/（[^）]*）/g, '').split(' + ').map(x => x.trim()); const k = ps.find(p => MEM[p]); return k ? { k, en: MEM[k].en, m: MEM[k] } : null }
+function cxeHTML(d, k, en) {   // 复杂度代入例子（12-31）：每个字母在一个小例子里等于几，数值是 ~/lc-oj/cxe 真跑出来的
+  const c = d.cxe; if (!c || !c.S[k] || !c.S[k].length) return '';
+  const R = c.S[k].map(j => c.L[j]).map(([a, e, v, z, y]) => [e ? `${a} = ${e}` : `${a} = ${v}`, [e ? String(v) : '', en ? y : z].filter(Boolean).join(en ? ', ' : '，')]), w = Math.min(38, Math.max(...R.map(r => r[0].length)));
+  return `<pre class="cxe"><i># ${en ? 'Example' : '代入例子'}</i>\n${esc(c.in.join('\n'))}\n\n${R.map(([a, b]) => esc(a) + (b ? ' '.repeat(Math.max(2, w - a.length + 2)) + `<i># ${esc(b)}</i>` : '')).join('\n')}</pre>`;
+}
 function memHTML(nm, en) {
   const c = memCard(nm); if (!c) return ''; const i = en ? 1 : 0, m = c.m;
   const row = (t, v) => `<p><b>${t}</b>${esc(v[i])}</p>`, q = m.ask[i], at = Math.max(q.lastIndexOf('（'), q.lastIndexOf(' ('));
@@ -845,28 +851,28 @@ function lrender(t, b) {
     if (H.three && H.three.length) parts.push(['三句话展开', H.three.map((x, i) => (i + 1) + '. ' + x).join('\n')]);
     if (H.steps && H.steps.length) parts.push(['步骤', H.steps.map((x, i) => (i + 1) + '. ' + x).join('\n')]);
     if (H.pseudo) parts.push(['伪代码', null, H.pseudo]);
-    if (H.cx) parts.push(['复杂度', H.cx]);
-    b.innerHTML = parts.length ? '<div class="q" style="color:var(--sub);margin-bottom:12px">卡住了再一层层点开，先只看最上面的。</div>' + parts.map(([k, v, code]) => `<details class="hint"><summary>${k}</summary><div class="in">${code ? `<pre class="code">${esc(code)}</pre>` : esc(v)}</div></details>`).join('') : '<div class="lock">这题还没有提示卡</div>';
+    if (H.cx) parts.push(['复杂度', H.cx, null, cxeHTML(d, 0, LANG === 'en')]);
+    b.innerHTML = parts.length ? '<div class="q" style="color:var(--sub);margin-bottom:12px">卡住了再一层层点开，先只看最上面的。</div>' + parts.map(([k, v, code, ex]) => `<details class="hint"><summary>${k}</summary><div class="in">${code ? `<pre class="code">${esc(code)}</pre>` : esc(v) + (ex || '')}</div></details>`).join('') : '<div class="lock">这题还没有提示卡</div>';
   } else if (t === 'sol') {
     const en = LANG === 'en';
     const sk = (d.src || {}).k, refName = sk === 'lingcha' ? (en ? 'Lingcha original' : '灵茶山艾府原解') : (en ? 'Reference' : '参考解');
     const nmOf = k => { const v = (d.nm || {})[k]; return v ? v[en ? 1 : 0] : '' };   // 思路名字
-    const all = (d.sols || []).map(x => ({ key: x.name, nm: (d.nm || {})[x.name], name: nmOf(x.name) || (en ? x.name_en || x.name : x.name), idea: en ? x.idea_en || x.idea : x.idea, cx: en ? x.cx_en || x.cx : x.cx, src: srcHTML(x.by, '', en), code: x.code }))
-      .concat([{ key: 'ref', nm: (d.nm || {}).ref, name: nmOf('ref') ? nmOf('ref') + (sk === 'lingcha' ? (en ? ' (Lingcha)' : '（灵茶原解）') : '') : refName, cx: ((en && d.en && d.en.hint) || d.hint || {}).cx, src: srcHTML(sk, (d.src || {}).u, en), code: d.ref }]);
+    const all = (d.sols || []).map((x, xi) => ({ ce: cxeHTML(d, xi + 1, en), key: x.name, nm: (d.nm || {})[x.name], name: nmOf(x.name) || (en ? x.name_en || x.name : x.name), idea: en ? x.idea_en || x.idea : x.idea, cx: en ? x.cx_en || x.cx : x.cx, src: srcHTML(x.by, '', en), code: x.code }))
+      .concat([{ ce: cxeHTML(d, 0, en), key: 'ref', nm: (d.nm || {}).ref, name: nmOf('ref') ? nmOf('ref') + (sk === 'lingcha' ? (en ? ' (Lingcha)' : '（灵茶原解）') : '') : refName, cx: ((en && d.en && d.en.hint) || d.hint || {}).cx, src: srcHTML(sk, (d.src || {}).u, en), code: d.ref }]);
     // 第一个永远是最好的那份（d.best.o 是逐题比过的顺序）；没排过的先放参考解
     const ord = d.best ? d.best.o : ['ref'], pos = x => { const k = ord.indexOf(x.key); return k < 0 ? 99 : k };
     const tabs = all.map((x, i) => [pos(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((t, i) => ({ ...t[2], name: (i === 0 && d.best ? (en ? '🏆 Best · ' : '🏆 最佳 · ') : (en ? `Solution ${i + 1} · ` : `解法${'一二三四五'[i]} · `)) + t[2].name, why: i === 0 && d.best ? (en ? d.best.why_en : d.best.why) : '' }));
     const show = k => {
       const x = tabs[k];
-      $('solbody').innerHTML = `${tabs.length > 1 ? '' : `<h3 style="margin:0 0 6px">${esc(all[0].name)}</h3>`}${x.why ? `<p class="solidea"><b>${en ? 'Why it is best: ' : '为什么最好：'}</b>${esc(x.why)}</p>` : ''}${x.idea ? `<p class="solidea">${esc(x.idea)}</p>` : ''}${x.cx ? `<p class="solcx">⏱ ${esc(x.cx)}</p>` : ''}${x.src ? `<p class="solcx">${x.src}</p>` : ''}${memHTML(x.nm, en)}<div id="anbox"></div>${deepHTML(d, x, en)}<div class="meta"><button class="mini" id="cpsol" style="border:1px solid var(--line);border-radius:6px">${en ? 'Copy to editor' : '复制到编辑器'}</button></div><pre class="code">${hl(x.code)}</pre>`;
+      $('solbody').innerHTML = `${tabs.length > 1 ? '' : `<h3 style="margin:0 0 6px">${esc(all[0].name)}</h3>`}${x.why ? `<p class="solidea"><b>${en ? 'Why it is best: ' : '为什么最好：'}</b>${esc(x.why)}</p>` : ''}${x.idea ? `<p class="solidea">${esc(x.idea)}</p>` : ''}${x.cx ? `<p class="solcx">⏱ ${esc(x.cx)}</p>` : ''}${x.ce}${x.src ? `<p class="solcx">${x.src}</p>` : ''}${memHTML(x.nm, en)}<div id="anbox"></div>${deepHTML(d, x, en)}<div class="meta"><button class="mini" id="cpsol" style="border:1px solid var(--line);border-radius:6px">${en ? 'Copy to editor' : '复制到编辑器'}</button></div><pre class="code">${hl(x.code)}</pre>`;
       $('soltabs').querySelectorAll('[data-k]').forEach((bt, j) => { bt.classList.toggle('on', j === k); bt.setAttribute('aria-expanded', j === k); if (j === k) bt.after($('solbody')) }); $('solbody').hidden = false;   // 折叠：一次只展开一份，正文跟在它的标题下面
       anInit(d, x, en);
       $('cpsol').onclick = () => { if (confirmLike('会覆盖你编辑器里的代码')) { ED.setValue(x.code); toast(en ? 'Copied to the editor' : '已复制到编辑器') } };
     };
-    b.innerHTML = `<div id="tplbox"></div>${tabs.length > 1 ? `<div class="soltabs fold" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}<button id="crowdgo" hidden></button></div>` : '<div class="soltabs" id="soltabs" style="margin:0"><button id="crowdgo" hidden></button></div>'}<div id="skbox"></div>${estBox(d, en, 'sol')}<div id="solbody"></div><div id="crowd"></div>`;
+    b.innerHTML = `<div id="tplbox"></div><div id="bsbox"></div>${tabs.length > 1 ? `<div class="soltabs fold" id="soltabs">${tabs.map((x, i) => `<button data-k="${i}">${esc(x.name)}</button>`).join('')}<button id="crowdgo" hidden></button></div>` : '<div class="soltabs" id="soltabs" style="margin:0"><button id="crowdgo" hidden></button></div>'}<div id="skbox"></div>${estBox(d, en, 'sol')}<div id="solbody"></div><div id="crowd"></div>`;
     $('crowdgo').onclick = () => $('crowd').scrollIntoView({ behavior: 'smooth' });
     $('soltabs').querySelectorAll('[data-k]').forEach(bt => bt.onclick = () => { if (!bt.classList.contains('on')) return show(+bt.dataset.k); bt.classList.remove('on'); bt.setAttribute('aria-expanded', false); $('solbody').hidden = true });
-    skInit(d, en); if (window.tplInit) tplInit($('tplbox'), d);
+    skInit(d, en); if (window.tplInit) tplInit($('tplbox'), d); if (window.bsInit) bsInit($('bsbox'), d);
     show(0); b.again = () => crowdInit(d, en, tabs.map(x => x.code)); b.again(); const sb = $('solbody'); if (!MEM) memReady().then(() => { if ($('solbody') === sb) { const k = [...$('soltabs').querySelectorAll('[data-k]')].findIndex(x => x.classList.contains('on')); if (!$('anbox').querySelector('.an')) show(Math.max(0, k)) } });
   } else if (t === 'note') {
     const it = NB['p:' + d.id] && !NB['p:' + d.id].del ? NB['p:' + d.id] : null, again = () => { b.innerHTML = ''; ltab('note') };

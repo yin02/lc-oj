@@ -7,10 +7,21 @@
 .tpl pre.code{margin:0;padding:10px 0}.tpl pre.code .ln{display:block;padding:0 14px;min-height:1.55em;width:max-content;min-width:100%;box-sizing:border-box}.tpl pre.code .ln.r{background:var(--red-bg);box-shadow:inset 3px 0 var(--red)}.tpl pre.code .ln.r .cm{color:var(--red);font-style:normal}
 .tpl.hide pre.code .ln.r:not(.k){cursor:pointer}.tpl.hide pre.code .ln.r:not(.k)>*{visibility:hidden}.tpl.hide pre.code .ln.r:not(.k)::after{content:attr(data-h);color:var(--sub);float:left;position:absolute;left:18px}.tpl pre.code .ln{position:relative}
 .tpl ul{margin:4px 0 8px;padding-left:20px;line-height:1.7}.tpl h5{margin:10px 0 2px;font-size:13px}.tpl .same a{display:inline-block;margin:3px 10px 3px 0;font-size:13px}`;
+  s.textContent += `.tpl.bs pre.code .ln.r{background:rgba(64,128,255,.13);box-shadow:inset 3px 0 #4a86ff}.tpl.bs pre.code .ln.r .cm{color:inherit;opacity:.75}.tpl.bs .tb button.on{border-color:#4a86ff;background:rgba(64,128,255,.13)}`;
   document.head.append(s);
   let LIB = null; const Q = {};
   const get = u => fetch(u).then(r => r.ok ? r.json() : r.status === 404 ? null : Promise.reject());
   const code = (c, red) => { const R = new Set(red || []), src = c.split('\n'); return pyHL(c).map((h, i) => `<span class="ln${R.has(i) ? ' r' + (/🔴/.test(src[i]) ? ' k' : '') : ''}"${R.has(i) ? ` data-h="${LANG === 'en' ? 'fill this line, click to see' : '这行自己写，点一下看答案'}"` : ''}><span>${h || ' '}</span></span>`).join('') };
+  // 二分三种写法（12-31）：红蓝边界 / bisect / helper 函数，和另一种写法不一样的行标底色。数据 oj/bs/，由 ~/lc-oj/bs/build.py 生成
+  let BL = null; const BK = { rb: ['红蓝边界', 'Red-blue bounds'], bi: ['bisect 库', 'bisect'], fn: ['helper 函数', 'Helper function'] };
+  window.bsInit = async (box, d) => {
+    if (!box) return; const k = relKey(d), en = LANG === 'en' ? 1 : 0; let q;
+    try { BL = BL || new Set(await get('oj/bs/list.json')); if (!BL.has(k)) return; q = await get('oj/bs/' + k + '.json') } catch (e) { return }
+    if (!q || !box.isConnected) return;
+    box.innerHTML = `<details class="tpl bs"><summary>🔎 ${en ? 'Binary search, ' + q.v.length + ' ways: ' : '二分的 ' + q.v.length + ' 种写法：'}${q.v.map(v => BK[v.k][en]).join(' / ')}</summary>${d.parent ? `<div class="faint">${en ? '(of the original problem)' : '（这是原题的）'}</div>` : ''}<div class="tb">${q.v.map((v, i) => `<button data-b="${i}">${BK[v.k][en]}</button>`).join('')}</div><div class="how"></div><div class="tv"></div></details>`;
+    const show = i => { box.querySelectorAll('[data-b]').forEach((b, j) => b.classList.toggle('on', i === j)); const v = q.v[i]; box.querySelector('.how').textContent = v.how[en]; box.querySelector('.tv').innerHTML = `<pre class="code">${code(v.c[en], v.r)}</pre>`; box.querySelectorAll('.ln.r').forEach(l => l.classList.add('k')) };
+    box.querySelectorAll('[data-b]').forEach(b => b.onclick = () => show(+b.dataset.b)); show(0);
+  };
   window.tplInit = async (box, d) => {
     if (!box) return; const k = relKey(d), en = LANG === 'en' ? 1 : 0, L = (z, e) => en ? e : z;
     try { const [l, q] = await Promise.all([LIB || get('oj/tpl/lib.json'), k in Q ? Q[k] : get('oj/tpl/q/' + k + '.json')]); LIB = l; Q[k] = q } catch (e) { return }
