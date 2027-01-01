@@ -16,6 +16,8 @@ body.dark .cpb button,.cpw.dk .cpb button{background:#2b2f3a;color:#d5d9e4}body.
       let ok = false; try { ok = document.execCommand('copy') } catch (e2) { } a.remove(); return ok;
     }
   }
+  // 模版 / 二分的代码是一行一个 .ln 色块，中间没有换行符，要自己接上
+  const text = p => { const L = p.querySelectorAll('.ln'); return L.length ? [...L].map(x => x.textContent.trimEnd()).join('\n') : p.textContent };
   function add(p) {
     const w = document.createElement('div'), b = document.createElement('div'), k = document.createElement('button');
     w.className = 'cpw'; b.className = 'cpb'; k.type = 'button'; k.dataset.noI18n = ''; k.textContent = en() ? 'Copy' : '复制'; k.title = en() ? 'Copy this code' : '复制这段代码';
@@ -23,7 +25,7 @@ body.dark .cpb button,.cpw.dk .cpb button{background:#2b2f3a;color:#d5d9e4}body.
     w.style.margin = getComputedStyle(p).margin; p.style.margin = 0;   // 外边距挪到外层，按钮才贴着代码框右上角
     p.replaceWith(w); b.append(k); w.append(b, p);
     k.onclick = async e => {
-      e.stopPropagation(); e.preventDefault(); const ok = await copy(p.textContent.replace(/\s+$/, '') + '\n');
+      e.stopPropagation(); e.preventDefault(); const ok = await copy(text(p).replace(/\s+$/, '') + '\n');
       k.textContent = ok ? (en() ? '✓ Copied' : '✓ 已复制') : (en() ? 'Copy failed' : '没复制成功'); k.classList.toggle('ok', ok);
       clearTimeout(k._t); k._t = setTimeout(() => { k.textContent = en() ? 'Copy' : '复制'; k.classList.remove('ok') }, 1500);
     };
