@@ -65,11 +65,13 @@
     const a = 'color:inherit;text-decoration:none;cursor:pointer;border-bottom:1px dotted currentColor';
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     d.innerHTML = '<span>👤 ' + esc(me.u) + '</span>'
-      + (me.role === 'admin' ? '<a href="admin.html" style="' + a + '">' + (en() ? 'Admin' : '后台') + '</a>' : '')
+      + (me.role === 'admin' ? '<a id="lc-adm" href="admin.html" style="' + a + '">' + (en() ? 'Admin' : '后台') + '</a>' : '')
       + '<a id="lc-out" style="' + a + '">' + (en() ? 'Log out' : '退出') + '</a>';
     d.onmouseenter = () => d.style.opacity = '1'; d.onmouseleave = () => d.style.opacity = '.85';
     document.body.appendChild(d);
     document.getElementById('lc-out').onclick = window.lcLogout;
+    let was = en();   // 页面上切了中英文，这里的字也跟着换
+    document.addEventListener('click', () => setTimeout(() => { if (en() === was) return; was = en(); document.getElementById('lc-out').textContent = was ? 'Log out' : '退出'; const m = document.getElementById('lc-adm'); if (m) m.textContent = was ? 'Admin' : '后台' }, 60));
     if (window.LC_NEW) newVer();
   }
 })();

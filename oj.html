@@ -515,14 +515,14 @@ function stub(sig) {   // 谷歌题：只给签名骨架
 }
 const starterOf = d => d.judge === 'mock' ? stub(d.mock.signature) : d.starter;
 function hl(src) { try { return pyHL(src).join('\n') } catch (e) { return esc(src) } }
-// 题目中文 / 英文一键切换（记在本机）：只换题名、题面、样例和原题链接，提示和题解保持中文
+// 中文 / 英文一键切换（记在本机）：正开着的标签马上重画，别的标签点到时再画
 let LANG = localStorage.getItem('oj.lang') === 'en' ? 'en' : 'zh';
 function setLang(l) {
   LANG = l; localStorage.setItem('oj.lang', l);
   if (window.OJI18N) OJI18N.set(l);   // 界面文字也跟着换（oj-i18n.js）
   $('lang').textContent = l === 'en' ? '中' : 'EN'; $('lang').title = l === 'en' ? '切回中文' : 'Switch to English';
   recsTabLabel();
-  if (CUR) { if (LT === 'desc' || LT === 'recs') ltab(LT); futPaint(); if (CT === 'case') ctab('case'); document.title = (l === 'en' && CUR.en ? CUR.en.title : CUR.title) + ' · 刷题' } else renderList();
+  if (CUR) { ltab(LT); futPaint(); if (ED || CT === 'case') ctab(CT); document.title = (l === 'en' && CUR.en ? CUR.en.title : CUR.title) + ' · 刷题' } else renderList();
 }
 $('lang').onclick = () => setLang(LANG === 'en' ? 'zh' : 'en');
 setTimeout(() => setLang(LANG));
@@ -789,7 +789,7 @@ function ltab(t) {
   let b = paneOf(t); if (!b) { b = document.createElement('div'); b.dataset.p = t; box.append(b) }
   [...box.children].forEach(x => { x.hidden = x !== b });
   const back = () => { if (LT === t) box.scrollTop = LPOS[t] || 0 };
-  if ((t === 'sol' || t === 'hint' || t === 'note' && b.querySelector('.nbed')) && b.firstChild && b.dataset.l === LANG)   // 笔记写到一半切走，回来接着写
+  if (b.firstChild && ((t === 'sol' || t === 'hint') && b.dataset.l === LANG || t === 'note' && b.querySelector('.nbed')))   // 笔记写到一半切走 / 切语言，回来接着写
     { if (b.again) b.again(); return back() }
   const op = [...b.querySelectorAll('details')].map(x => x.open); b.dataset.l = LANG;
   const wait = lrender(t, b), dt = b.querySelectorAll('details'); if (op.length && op.length === dt.length) dt.forEach((x, i) => { x.open = op[i] });
