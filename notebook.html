@@ -82,12 +82,63 @@ nav a { white-space: nowrap }
 @media (max-width: 640px) { #logo { display: none } .rvc { flex-basis: 100%; order: 2 } .rvgo { order: 3; width: 100%; height: 40px } .rvk { padding: 14px 14px } .rvc button { white-space: nowrap } nav a:not(.on):not(.keep) { display: none } .open { padding-left: 14px } #sync { display: none }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px } .stat { min-width: 0; padding: 8px 8px } .stat b { font-size: 18px } .stat span { font-size: 11px }
   h2 small { display: none } .row { padding: 10px 10px; gap: 8px } .row .next { display: none } }
+/* ---------- 外观和动效（12-31）：一叠索引卡，每类一个颜色 ---------- */
+:root { --bg: #eef1f6; --line: #dfe4ec; --ink: #1b2340; --sub: #5d6782; --faint: #8e97ad; --night: #1d2748; --ease: cubic-bezier(.2, .8, .25, 1) }
+[data-cat] { --c: #64748b; --cb: #edf0f4 } [data-cat=note] { --c: #a05c00; --cb: #fff0d3 } [data-cat=diff] { --c: #3b7a1e; --cb: #e5f4db } [data-cat=code] { --c: #2f64ea; --cb: #e7eeff } [data-cat=tpl] { --c: #d9542b; --cb: #ffece4 } [data-cat=sd] { --c: #0b8579; --cb: #dcf5f1 } [data-cat=ai] { --c: #7546d8; --cb: #f0e9ff } [data-cat=ja] { --c: #cf3468; --cb: #ffe7ef }
+.top { background: rgba(255, 255, 255, .88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px) }
+nav a { position: relative; padding: 13px 0 } nav a:hover { text-decoration: none; color: var(--ink) } nav a::after { content: ''; position: absolute; left: 0; right: 0; bottom: 4px; height: 3px; border-radius: 2px; background: #2f64ea; transform: scaleX(0); transition: transform .28s var(--ease) } nav a:hover::after { transform: scaleX(.5) } nav a.on::after { transform: scaleX(1) }
+.btn { border-radius: 9px; transition: transform .15s var(--ease), border-color .15s, box-shadow .15s } .btn:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(27, 35, 64, .09) } .btn:active { transform: scale(.96) } .btn.pri { background: #2f64ea; border-color: #2f64ea }
+button:focus-visible, a:focus-visible, .row:focus-visible { outline: 3px solid #8fb0ff; outline-offset: 2px }
+/* 顶上的今日复习 */
+.rvp { position: relative; flex-wrap: nowrap; gap: 24px; background: var(--night); color: #fff; border: 0; border-radius: 20px; padding: 26px 30px; overflow: hidden; margin-bottom: 12px }
+.rvl { flex: 1; min-width: 0 } .rvl h1 { font-size: 27px; line-height: 1.25; margin: 0; letter-spacing: -.01em } .rvl p { margin: 4px 0 16px; color: #b9c3e0; font-size: 13.5px }
+.rvgo { height: 44px; padding: 0 24px; font-size: 15.5px; font-weight: 600; background: #ffd35c !important; border-color: #ffd35c !important; color: #1b2340 !important; border-radius: 12px }
+.rvp .rvc { margin-top: 16px } .rvc button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: rgba(255, 255, 255, .1); color: #e3e8f7; border-radius: 9px; padding: 5px 11px; transition: background .15s, transform .15s var(--ease) } .rvc button::before { content: ''; width: 9px; height: 9px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .55) } .rvc button b { color: #fff } .rvc button:hover { background: rgba(255, 255, 255, .2); transform: translateY(-2px) }
+.rvs { position: relative; width: 190px; height: 158px; flex: none } .rvs > i { position: absolute; left: 50px; top: 14px; width: 94px; height: 128px; border-radius: 12px; background: #fff; border-top: 24px solid var(--c); box-shadow: 0 8px 20px rgba(8, 13, 34, .32); transform-origin: 50% 120%; transform: rotate(var(--r)); transition: transform .45s var(--ease) } .rvs > i::after { content: ''; position: absolute; left: 13px; right: 13px; top: 16px; height: 42px; background: repeating-linear-gradient(#dfe4ec 0 4px, transparent 4px 14px) }
+.rvs > i:last-of-type::after { display: none } .rvp:hover .rvs > i { transform: rotate(calc(var(--r) * 1.45)) translateY(-3px) } .rvs > span { position: absolute; left: 50px; top: 38px; width: 94px; height: 104px; display: grid; place-content: center; text-align: center; color: #1b2340; font-size: 11.5px } .rvs > span b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums }
+.rvg { height: 5px; background: rgba(255, 255, 255, .14); position: absolute; left: 0; right: 0; bottom: 0 } .rvg u { display: block; height: 100%; background: #ffd35c; transform-origin: 0 50%; transition: width .7s var(--ease) }
+/* 这一周 + 总数 */
+.stats { align-items: stretch; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 20px; gap: 0; margin-bottom: 20px } .stat { flex: 1; min-width: 84px; border: 0; background: none; padding: 4px 0; align-self: center } .stat b { font-size: 24px; font-variant-numeric: tabular-nums }
+.wk { display: flex; gap: 7px; align-items: flex-end; flex: 2; min-width: 210px; height: 62px } .wk div { flex: 1; text-align: center; font-size: 11px; color: var(--faint); display: flex; flex-direction: column; justify-content: flex-end; height: 100% } .wk i { display: block; background: #c9d6f7; border-radius: 5px 5px 2px 2px; min-height: 3px; margin: 0 auto 3px; width: 72%; transform-origin: 50% 100% } .wk .td { color: var(--ink); font-weight: 600 } .wk .td i { background: #2f64ea } .wk .z i { background: var(--line) }
+h2 { font-size: 17px; margin-top: 26px } .days button, .seg button { transition: background .2s, color .2s } .days button { border-radius: 9px; padding: 4px 12px } .days button:hover { color: var(--ink) } .seg { border-radius: 9px } .seg button { padding: 5px 12px }
+.list { border-radius: 16px } .row { padding: 11px 16px; gap: 12px; transition: background .15s } .row:hover { background: #f5f7fc } .row .t { transition: transform .2s var(--ease) } .row:hover .t { transform: translateX(3px) } .item.isop .row .t { font-weight: 600; white-space: normal }
+.ic { position: relative; flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--cb); display: grid; place-items: center; font-size: 15px; transition: transform .25s var(--ease) } .row:hover .ic { transform: rotate(-7deg) scale(1.08) } .ic .dot { position: absolute; right: -3px; bottom: -3px; width: 11px; height: 11px; border: 2px solid #fff } .row .chip { background: var(--cb, #f3f4f6); color: var(--c, var(--sub)) } .row .chip.w { background: var(--red-bg); color: var(--red) } .row .chip.g { background: var(--green-bg); color: var(--green) }
+.open { background: #fafbfe; padding-left: 20px } .more { display: block; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; padding: 10px; color: #2f64ea } .more:hover { background: #f5f7fc }
+.md details { border: 1px solid var(--line); border-radius: 11px; background: #fff; padding: 0 14px; margin: 8px 0; transition: border-color .2s } .md details[open] { padding-bottom: 8px } .md details:hover { border-color: #b9c7ea } .md summary { padding: 9px 0 } .md h5 { color: var(--c, var(--sub)) }
+/* 翻卡 */
+.rving main { max-width: 760px } .rvh { margin-bottom: 20px } .rvh i { display: flex; gap: 3px; height: 8px; background: none; overflow: visible } .rvh s { flex: 1; border-radius: 3px; background: var(--c); opacity: .2; transition: opacity .3s, transform .3s var(--ease) } .rvh s.d { opacity: 1 } .rvh s.n { opacity: .55; transform: scaleY(1.6) } .rvh span { font-variant-numeric: tabular-nums }
+.rvw { position: relative; perspective: 1400px; margin: 0 0 22px } .rvw::before, .rvw::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: -8px; height: 60px; border-radius: 18px; background: #fff; border: 1px solid var(--line) } .rvw::after { left: 28px; right: 28px; bottom: -15px; z-index: -1; opacity: .75 } .rvw.l1::after, .rvw.l0::after, .rvw.l0::before { display: none }
+.rvk { position: relative; z-index: 1; margin: 0; padding: 0 0 20px; border-radius: 18px; min-height: 320px; overflow: hidden; box-shadow: 0 10px 28px rgba(27, 35, 64, .1); will-change: transform; touch-action: pan-y } .rvk > :not(.rvt) { margin-left: 26px; margin-right: 26px } .rvt { background: var(--c); color: #fff; padding: 11px 26px; margin-bottom: 18px; font-size: 13px; gap: 10px } .rvt b { font-size: 14px } .rvt em { font-style: normal; opacity: .85 } .rvt .nw { background: #ffd35c; color: #1b2340; border-radius: 6px; padding: 0 8px; font-weight: 600; font-size: 12px } .rvt a { color: #fff; text-decoration: underline; text-underline-offset: 3px } .rvt button { color: #1b2340 }
+.rvk h3 { font-size: 23px; line-height: 1.35; margin-top: 0; text-wrap: balance } .rvq { font-size: 18px; line-height: 1.65 } .rvk.f { cursor: pointer } #rvb { padding-top: 12px } .rvk .tip { color: var(--sub); font-size: 13px }
+.rvr { background: none; z-index: 3 } .rvr .btn { height: 52px; border-radius: 14px; font-weight: 600; line-height: 1.25; box-shadow: 0 3px 10px rgba(27, 35, 64, .1) } .rvr .btn small { display: block; font-weight: 400; font-size: 11.5px; opacity: .85 } .rvr [data-g='1'] { background: #ffe9e7; border-color: #ffc9c4; color: #a52218 } .rvr [data-g='2'] { background: #fff2d3; border-color: #f7dc9b; color: #7d5200 } .rvr [data-g='3'] { background: #dcf6e6; border-color: #a9e4c0; color: #0f6a37 } .rvr #rvn { flex: 0 0 96px }
+.rvend { text-align: center; padding: 40px 0 30px; min-height: 0 } .rvend h3 { font-size: 27px } .rvres { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 22px auto 10px !important; max-width: 380px; gap: 3px } .rvres i { transform-origin: 0 50% } .rvend p { color: var(--sub) }
+.cf { position: fixed; top: -14px; width: 9px; height: 15px; border-radius: 2px; z-index: 30; pointer-events: none }
+@media (max-width: 640px) { main { padding: 12px 12px 80px } .rvp { padding: 20px 18px; gap: 6px; align-items: flex-start } .rvl h1 { font-size: 23px } .rvs { width: 92px; height: 110px; margin-right: -6px } .rvs > i { left: 14px; top: 2px; width: 64px; height: 88px; border-top-width: 16px } .rvs > span { left: 14px; top: 18px; width: 64px; height: 72px; font-size: 10px } .rvs > span b { font-size: 25px } .rvgo { width: auto; height: 44px } .rvp .rvc { margin-right: -92px }
+  .stats { display: flex; flex-wrap: wrap; padding: 12px 14px } .wk { flex: 1 0 100%; margin-bottom: 8px } .stat { padding: 2px 0 } .row { padding: 10px 12px } .row .chip.c, .row .chip.p { display: none } .open { padding: 4px 12px 14px } .rvk > :not(.rvt) { margin-left: 16px; margin-right: 16px } .rvt { padding: 10px 16px } .rvk { padding: 0 0 16px; min-height: 300px } .rvk h3 { font-size: 20px } }
+.lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px } .lib button { display: grid; grid-template-columns: 32px 1fr; column-gap: 11px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; transition: transform .2s var(--ease), box-shadow .2s, border-color .2s; color: inherit } .lib button:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(27, 35, 64, .1); border-color: var(--c) } .lib button:active { transform: scale(.97) } .lib .ic { grid-row: 1 / 3 } .lib b { line-height: 1.3 } .lib em { font-style: normal; font-size: 12px; color: var(--sub) } .lib i { grid-column: 1 / 3; height: 4px; border-radius: 2px; background: var(--cb); margin-top: 9px; overflow: hidden } .lib u { display: block; height: 100%; background: var(--c) }
+h2 .lk { margin-left: auto; font-size: 13px; font-weight: 400 }
+.df span, .df del, .df ins { display: block; text-decoration: none; min-width: max-content; padding: 0 6px } .df { padding: 10px 6px } .df del { background: #ffe9e7; color: #96241b } .df ins { background: #dcf6e6; color: #0d5c30 } .df mark { background: rgba(255, 196, 0, .5); color: inherit; border-radius: 3px } .df .g { color: var(--faint) } .rvq pre.code { max-height: 420px; font-size: 13px } .md .mynote { font-size: 17px; line-height: 1.7; border-left: 0; border-radius: 12px; background: #fff0d3; padding: 12px 16px; color: #4a2c00 }
+.steps .ok { color: #0f6a37; font-weight: 700 } .steps .no { color: #b3261e; font-weight: 700 } .steps summary { cursor: pointer; font-size: 13px }
+@media (max-width: 640px) { .lib { grid-template-columns: 1fr 1fr; gap: 8px } .lib button { padding: 10px 11px; column-gap: 9px } }
+@media (prefers-reduced-motion: no-preference) {
+  .intro .rvs > i { animation: fan .7s var(--ease) backwards } .intro .rvl > * { animation: up .5s var(--ease) backwards } .intro .rvl > :nth-child(2) { animation-delay: .06s } .intro .rvl > :nth-child(3) { animation-delay: .12s } .intro .rvl > :nth-child(4) { animation-delay: .18s }
+  .intro .wk i { animation: grow .6s var(--ease) backwards; animation-delay: calc(var(--i) * 45ms + .15s) } .intro .item, .swap #list .item { animation: up .38s var(--ease) backwards; animation-delay: calc(min(var(--i), 10) * 28ms) }
+  .item.fresh .open { animation: open .28s var(--ease) } .md details[open] > :not(summary) { animation: open .25s var(--ease) }
+  .rvk.in { animation: cin .34s var(--ease) } .rvk.t1 { animation: t1 .16s ease-in forwards } .rvk.t2 { animation: t2 .26s var(--ease) } .rvk.o1 { animation: o1 .26s ease-in forwards } .rvk.o2 { animation: o2 .24s ease-in forwards } .rvk.o3 { animation: o3 .26s ease-in forwards } .rvr.pop .btn { animation: up .3s var(--ease) backwards } .rvr.pop .btn:nth-child(2) { animation-delay: .05s } .rvr.pop .btn:nth-child(3) { animation-delay: .1s } .rvres i { animation: wide .7s .15s var(--ease) backwards } .cf { animation: fall var(--t) linear forwards }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } .cf { display: none } }
+@keyframes fan { from { transform: rotate(0) translateY(26px); opacity: 0 } } @keyframes up { from { transform: translateY(12px); opacity: 0 } } @keyframes grow { from { transform: scaleY(0) } } @keyframes wide { from { transform: scaleX(0) } } @keyframes open { from { transform: translateY(-7px); opacity: 0 } }
+@keyframes cin { from { transform: translateY(14px) scale(.955); opacity: .4 } } @keyframes t1 { to { transform: rotateY(88deg) } } @keyframes t2 { from { transform: rotateY(-88deg) } } @keyframes o1 { to { transform: translate(-115%, 30px) rotate(-11deg); opacity: 0 } } @keyframes o2 { to { transform: translateY(-46px) scale(.94); opacity: 0 } } @keyframes o3 { to { transform: translate(115%, 30px) rotate(11deg); opacity: 0 } } @keyframes fall { to { transform: translate(var(--x), 106vh) rotate(var(--w)) } }
+/* 12-31 看截图后修的 */
+.rvt > b, .rvt > a { white-space: nowrap; flex: none } .rvt > em { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.rvq .kv { max-height: 15em; overflow: auto } .stats .wk { margin-right: 22px }
+@media (max-width: 640px) { .stats .wk { margin-right: 0 } .rvl p { padding-right: 34px } }
 </style>
 </head>
 <body>
 <div class="top">
   <a class="logo" id="logo" href="notebook.html">📒 复习本</a>
-  <nav><a class="keep" href="oj.html" data-zh="刷题站" data-en="Practice">刷题站</a><a href="flip.html" data-zh="翻页卡" data-en="Flip cards">翻页卡</a><a href="./" id="navrev" data-zh="卡库" data-en="All cards">卡库</a><a class="keep on" id="navnb" href="notebook.html" data-zh="复习本" data-en="Notebook">复习本</a><a class="keep" id="navwr" href="notebook.html#wrong">错题本</a></nav>
+  <nav><a class="keep" href="oj.html" data-zh="刷题站" data-en="Practice">刷题站</a><a href="flip.html" data-zh="翻页卡" data-en="Flip cards">翻页卡</a><a class="keep on" id="navnb" href="notebook.html" data-zh="复习本" data-en="Notebook">复习本</a><a class="keep" id="navwr" href="notebook.html#wrong">错题本</a></nav>
   <span class="sp"></span><span id="sync"></span><button class="btn" id="lang" title="中文 / English" style="margin-left:8px">EN</button>
 </div>
 <main>
@@ -98,9 +149,11 @@ nav a { white-space: nowrap }
   <div id="rvBox"></div>
   <div class="stats" id="stats"></div>
   <div id="dueBox"></div>
+  <div id="libBox"></div>
   <h2><span data-zh="学过的" data-en="Learned">学过的</span> <small data-zh="点一条展开笔记；😵 不会 / 🤔 模糊 / ✅ 会了 决定下次什么时候再出现" data-en="Tap an entry to open its note; 😵 Lost / 🤔 Fuzzy / ✅ Got it decides when it comes back">点一条展开笔记；😵 不会 / 🤔 模糊 / ✅ 会了 决定下次什么时候再出现</small></h2>
   <div class="days" id="days"></div>
   <div class="bar">
+    <button class="btn pri" id="flipday"></button>
     <button class="btn" id="cpday" data-zh="📋 复制这天全部 Markdown" data-en="📋 Copy the whole day as Markdown">📋 复制这天全部 Markdown</button>
     <button class="btn" id="addbtn" data-zh="＋ 记一条" data-en="＋ Add a note">＋ 记一条</button>
     <span class="sp"></span>
@@ -125,7 +178,6 @@ function applyStatic() {
   $('lang').textContent = NB_EN() ? '中' : 'EN';
 }
 let tt; function toast(m) { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 2200) }
-if (NB_STATIC) $('navrev').href = 'review.html';
 // 管理员看别人的错题本：notebook.html?u=账号#wrong。只读：不读写本机的复习本、不同步
 const VIEW = NB_STATIC ? '' : new URLSearchParams(location.search).get('u') || '';
 if (VIEW) { NB = {}; nbSave = () => {}; nbPushSoon = () => {}; nbSync = async () => 'view' }
@@ -156,9 +208,9 @@ function renderWrong() {
   const all = wrongs(), todo = all.filter(([, v]) => !v.ok), done = all.filter(([, v]) => v.ok);
   const rows = (WF === 'todo' ? todo : WF === 'done' ? done : all).sort((a, b) => (((b[1].fails || []).slice(-1)[0] || {}).t || b[1].last) - (((a[1].fails || []).slice(-1)[0] || {}).t || a[1].last));
   const F = [['todo', NBT('没掌握', 'To fix'), todo.length], ['done', NBT('已掌握', 'Mastered'), done.length], ['all', NBT('全部', 'All'), all.length]];
-  $('wrongBox').innerHTML = `<div class="bar"><span class="seg">${F.map(([k, n, c]) => `<button data-wf="${k}" class="${WF === k ? 'on' : ''}">${n} ${c}</button>`).join('')}</span><span class="tip">${NBT('提交没过的题会自动进来；已掌握的再错一次会自动回来', 'Failed submissions land here automatically; a mastered problem comes back if you fail it again')}${!VIEW && window.ME && !ME.noauth && ME.role !== 'admin' ? NBT('；管理员也看得到', '; admins can see this too') : ''}</span><span class="sp"></span>${VIEW ? '' : aiBar(todo)}<button class="btn" id="cpw">${NBT('📋 复制全部 Markdown', '📋 Copy all as Markdown')}</button></div>
+  $('wrongBox').innerHTML = `<div class="bar"><span class="seg">${F.map(([k, n, c]) => `<button data-wf="${k}" class="${WF === k ? 'on' : ''}">${n} ${c}</button>`).join('')}</span><span class="tip">${NBT('提交没过的题会自动进来；已掌握的再错一次会自动回来', 'Failed submissions land here automatically; a mastered problem comes back if you fail it again')}${!VIEW && window.ME && !ME.noauth && ME.role !== 'admin' ? NBT('；管理员也看得到', '; admins can see this too') : ''}</span><span class="sp"></span>${VIEW || !rows.length ? '' : `<button class="btn pri" id="flipw">${NBT(`翻这 ${rows.length} 题`, `Flip these ${rows.length}`)}</button>`}${VIEW ? '' : aiBar(todo)}<button class="btn" id="cpw">${NBT('📋 复制全部 Markdown', '📋 Copy all as Markdown')}</button></div>
     ${sumHTML()}<div class="list">${rows.length ? rows.map(([id, v]) => wrongHTML(id, v)).join('') : `<div class="empty">${WF === 'done' ? NBT('还没有标「已掌握」的', 'Nothing mastered yet') : NBT('没有错题', 'No mistakes here')}</div>`}</div>`;
-  aiBind(todo);
+  aiBind(todo); if ($('flipw')) $('flipw').onclick = () => rvStart('', rows.map(([id]) => ({ k: 'w', id })));
   $('wrongBox').querySelectorAll('[data-wf]').forEach(b => b.onclick = () => { WF = b.dataset.wf; OPEN = null; render() });
   $('cpw').onclick = async () => { if (!rows.length) return toast(NBT('没有可复制的', 'Nothing to copy')); toast(await nbCopy(NBT('## 错题本', '## Mistakes') + '\n\n' + rows.map(([, v]) => wrongMD(v).trim()).join('\n\n') + '\n') ? NBT(`已复制 ${rows.length} 题`, `Copied ${rows.length}`) : NBT('复制失败', 'Copy failed')) };
   $('wrongBox').querySelectorAll('.item').forEach(bindItem); if (OPEN) fillWrong(OPEN);
@@ -244,6 +296,7 @@ function fillWrong(id) {
     ${fails.length ? `<h5>${NBT('最近一次没过', 'Latest failure')}</h5>${one(fails[0])}` : ''}
     ${fails.length > 1 ? `<details><summary style="cursor:pointer;color:var(--sub);font-size:13px">${NBT('再往前 ' + (fails.length - 1) + ' 次', (fails.length - 1) + ' earlier')}</summary>${fails.slice(1).map(one).join('')}</details>` : ''}`;
   const ta = box.querySelector('.whybox'); ta.onchange = () => { NB[id].why = ta.value.trim(); NB[id].last = Date.now(); nbSave(); toast(NBT('已保存', 'Saved')) };
+  box.insertAdjacentHTML('beforeend', rvSteps(v.pid));
   const aib = box.querySelector('[data-a=ai]'); if (aib) aib.onclick = () => aiRun(id);
   box.querySelector('[data-a=ok]').onclick = () => { const y = !v.ok; nbMaster(id, y); OPEN = null; render(); toast(y ? NBT('✅ 移到「已掌握」', '✅ Moved to Mastered') : NBT('放回「没掌握」了', 'Moved back')) };
   box.querySelector('[data-a=cp]').onclick = async () => toast(await nbCopy(wrongMD(NB[id])) ? NBT('已复制', 'Copied') : NBT('复制失败', 'Copy failed'));
@@ -265,28 +318,31 @@ function render() {
   renderTabs(); if (TAB) return renderWrong(); if (RVQ) return; teLoad(); rvPanel();
   const cc = {}; live().forEach(([, v]) => { const c = rvCat(v); cc[c] = (cc[c] || 0) + 1 }); if (KIND && !cc[KIND]) KIND = '';
   $('kind').innerHTML = `<button data-k="" class="${KIND ? '' : 'on'}">${NBT('按天', 'By day')}</button>` + RV_CATS.filter(c => cc[c[0]]).map(c => `<button data-k="${c[0]}" class="${KIND === c[0] ? 'on' : ''}">${NBT(c[1], c[2])} ${cc[c[0]]}</button>`).join('');
-  $('kind').querySelectorAll('button').forEach(b => b.onclick = () => { KIND = b.dataset.k; OPEN = null; render() }); $('days').hidden = $('cpday').hidden = !!KIND;
+  $('kind').querySelectorAll('button').forEach(b => b.onclick = () => { KIND = b.dataset.k; OPEN = null; rvSwap(); render() }); $('days').hidden = $('cpday').hidden = !!KIND;
   const all = live(), today = nbToday();
   const due = all.filter(([, v]) => isDue(v)).sort((a, b) => a[1].due - b[1].due);
   const nToday = all.filter(([, v]) => v.day === today).length;
-  $('stats').innerHTML = `<div class="stat"><b>${nToday}</b><span>${NBT('今天学的', 'Learned today')}</span></div><div class="stat due"><b>${due.length}</b><span>${NBT('该复习了', 'Due')}</span></div><div class="stat"><b>${all.filter(([, v]) => v.m === 3).length}</b><span>${NBT('标了会了', 'Marked got it')}</span></div><div class="stat"><b>${all.length}</b><span>${NBT('复习本一共', 'Total entries')}</span></div>`;
-  $('dueBox').innerHTML = due.length ? `<h2>${NBT('该复习了', 'Due for review')} <small>${NBT('以前学过、到了该再看一眼的', 'learned before and due for another look')}</small></h2><div class="list">${due.map(([id, v]) => itemHTML(id, v, true)).join('')}</div>` : '';
+  $('stats').innerHTML = rvWeek() + `<div class="stat"><b>${nToday}</b><span>${NBT('今天学的', 'Learned today')}</span></div><div class="stat due"><b>${due.length}</b><span>${NBT('该复习了', 'Due')}</span></div><div class="stat"><b>${all.filter(([, v]) => v.m === 3).length}</b><span>${NBT('标了会了', 'Marked got it')}</span></div><div class="stat"><b>${all.length}</b><span>${NBT('复习本一共', 'Total entries')}</span></div>`;
+  const dueShow = DUEALL || OPEN && OPEN_DUE && due.findIndex(x => x[0] === OPEN) > 4 ? due : due.slice(0, 5);
+  $('dueBox').innerHTML = due.length ? `<h2>${NBT('该复习了', 'Due for review')} <small>${NBT('以前学过、到了该再看一眼的', 'learned before and due for another look')}</small></h2><div class="list">${dueShow.map(([id, v], i) => itemHTML(id, v, true, i)).join('')}${due.length > dueShow.length ? `<button class="more" id="dueAll">${NBT(`看全部 ${due.length} 条`, `Show all ${due.length}`)}</button>` : ''}</div>` : '';
+  if ($('dueAll')) $('dueAll').onclick = () => { DUEALL = true; render() };
   const days = [...new Set(all.map(([, v]) => v.day))].sort().reverse(); if (!days.includes(today)) days.unshift(today);
   if (!days.includes(DAY)) DAY = today;
   $('days').innerHTML = days.map(d => `<button data-d="${d}" class="${d === DAY ? 'on' : ''}">${fmtDay(d)} · ${all.filter(([, v]) => v.day === d).length}</button>`).join('');
-  $('days').querySelectorAll('button').forEach(b => b.onclick = () => { DAY = b.dataset.d; OPEN = null; render() });
+  $('days').querySelectorAll('button').forEach(b => b.onclick = () => { DAY = b.dataset.d; OPEN = null; rvSwap(); render() });
   const rows = all.filter(([, v]) => KIND ? rvCat(v) === KIND : v.day === DAY).sort((a, b) => (KIND ? b[1].day.localeCompare(a[1].day) : 0) || (a[1].seen || a[1].last || 0) - (b[1].seen || b[1].last || 0));
-  $('list').innerHTML = rows.length ? rows.map(([id, v]) => itemHTML(id, v, false)).join('') : `<div class="empty">${DAY === today ? NBT('今天还没记东西。去刷题站交一道题会自动记进来；也可以点「＋ 记一条」。', 'Nothing yet today. Submit a problem on the practice site and it is logged automatically; or tap "＋ Add a note".') : NBT('这天没有记录', 'No entries this day')}</div>`;
+  $('flipday').hidden = !rows.length; $('flipday').textContent = NBT(`翻这 ${rows.length} 条`, `Flip these ${rows.length}`); $('flipday').onclick = () => rvStart('', rows.map(([id]) => ({ k: 'nb', id })));
+  $('list').innerHTML = rows.length ? rows.map(([id, v], i) => itemHTML(id, v, false, i)).join('') : `<div class="empty">${DAY === today ? NBT('今天还没记东西。去刷题站交一道题会自动记进来；也可以点「＋ 记一条」。', 'Nothing yet today. Submit a problem on the practice site and it is logged automatically; or tap "＋ Add a note".') : NBT('这天没有记录', 'No entries this day')}</div>`;
   document.querySelectorAll('.item').forEach(bindItem);
-  if (OPEN) fillOpen(OPEN);
+  if (OPEN) fillOpen(OPEN); LASTOPEN = OPEN;
 }
-function itemHTML(id, v, inDue) {
-  const nl = nbNextLabel(v);
-  return `<div class="item" data-id="${esc(id)}" data-due="${inDue ? 1 : ''}"><div class="row"><span class="dot m${v.m || 0}"></span><span class="t">${esc(NB_EN() ? v.te || TE[v.pid] || v.t : v.t)}</span>
-    <span class="chip ${v.kind}">${rvCatName(rvCat(v))} · ${esc(v.src || '')}</span>${KIND && !inDue ? `<span class="chip">${fmtDay(v.day)}</span>` : ''}${inDue ? `<span class="chip">${NBT(fmtDay(v.day) + '学的', 'learned ' + fmtDay(v.day))}</span>` : ''}<span class="next ${isDue(v) ? 'due' : ''}">${esc(nl)}</span></div>
+function itemHTML(id, v, inDue, i) {
+  const nl = nbNextLabel(v), c = rvCat(v), op = OPEN === id && (!!inDue) === !!OPEN_DUE;
+  return `<div class="item${op ? ' isop' + (LASTOPEN !== id ? ' fresh' : '') : ''}" style="--i:${i || 0}" data-cat="${c}" data-id="${esc(id)}" data-due="${inDue ? 1 : ''}"><div class="row"><span class="ic">${RV_CATS.find(x => x[0] === c)[3]}<span class="dot m${v.m || 0}"></span></span><span class="t">${esc(NB_EN() ? v.te || TE[v.pid] || v.t : v.t)}</span>
+    <span class="chip ${v.kind}">${NBT(...RV_CATS.find(x => x[0] === c).slice(1, 3))}${v.src && v.src !== '刷题站' ? ' · ' + esc(v.src) : ''}</span>${KIND && !inDue ? `<span class="chip">${fmtDay(v.day)}</span>` : ''}${inDue ? `<span class="chip">${NBT(fmtDay(v.day) + '学的', 'learned ' + fmtDay(v.day))}</span>` : ''}<span class="next ${isDue(v) ? 'due' : ''}">${esc(nl)}</span></div>
     ${OPEN === id && (!!inDue) === !!OPEN_DUE ? '<div class="open"></div>' : ''}</div>`;
 }
-let OPEN_DUE = false, EDIT = null;   // EDIT：正在写哪一条的笔记
+let DUEALL = false, LASTOPEN = null, OPEN_DUE = false, EDIT = null;   // EDIT：正在写哪一条的笔记
 function bindItem(el) { el.querySelector('.row').onclick = () => { const id = el.dataset.id; EDIT = null; if (OPEN === id && OPEN_DUE === !!el.dataset.due) OPEN = null; else { OPEN = id; OPEN_DUE = !!el.dataset.due; history.replaceState(null, '', '#' + id) } render() } }
 async function fillOpen(id) {
   const box = document.querySelector(`.item[data-id="${CSS.escape(id)}"] .open`); if (!box) return;
@@ -294,8 +350,8 @@ async function fillOpen(id) {
   const base = v.md || (d ? noteMD(d) : `### ${v.t}\n`), code = v.own ? v.own.code : v.kind === 'p' ? v.md ? mdToOwn(v.md).code : d && (d.nc || d.ref) || '' : mdToOwn(v.md).code;
   const go = v.kind === 'p' && v.pid ? `<a class="btn" style="line-height:28px" href="oj.html#/p/${encodeURIComponent(v.pid)}">${NBT('💻 去刷这题', '💻 Solve it')}</a>` : '';
   const src = v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${v.kind === 'p' && /leetcode/.test(v.url) ? NBT('力扣原题 ↗', 'LeetCode ↗') : NBT('原文 ↗', 'Source ↗')}</a>` : '';
-  box.innerHTML = `<div class="acts"><button class="btn" data-a="cp">${NBT('📋 复制 Markdown', '📋 Copy Markdown')}</button><span class="lv">${NB_LEVELS.filter(Boolean).map(L => `<button data-m="${L.k}" class="${v.m === L.k ? 'on' : ''}">${L.icon} ${NBT(L.name, L.en)}</button>`).join(' ')}</span>${v.kind === 'c' ? `<select class="btn" data-a="cat" title="${NBT('归到哪一类', 'Category')}">${RV_CATS.map(c => `<option value="${c[0]}"${rvCat(v) === c[0] ? ' selected' : ''}>${rvCatName(c[0])}</option>`).join('')}</select>` : ''}${go}${src}${rvAu(v)}<button class="del" data-a="del">${NBT('删除', 'Delete')}</button></div><div class="nt"><div class="acts"><button class="btn" data-a="ed">${v.md ? NBT('✏️ 改笔记', '✏️ Edit note') : NBT('✏️ 写自己的笔记', '✏️ Write my own')}</button>${/^\s*(def|class|import|from)\b/m.test(code) ? `<button class="btn" data-a="run">${NBT('▶ 运行', '▶ Run')}</button>` : ''}${d && v.md ? `<button class="btn" data-a="re">${NBT('↺ 换回自动笔记', '↺ Back to the auto note')}</button>` : ''}</div><div class="md">${mdHTML(base)}</div></div><div class="fubox"></div>`;
-  bindNote(id, box, d, code);
+  box.innerHTML = `<div class="acts"><button class="btn" data-a="cp">${NBT('📋 复制 Markdown', '📋 Copy Markdown')}</button><span class="lv">${NB_LEVELS.filter(Boolean).map(L => `<button data-m="${L.k}" class="${v.m === L.k ? 'on' : ''}">${L.icon} ${NBT(L.name, L.en)}</button>`).join(' ')}</span>${v.kind === 'c' ? `<select class="btn" data-a="cat" title="${NBT('归到哪一类', 'Category')}">${RV_CATS.slice(2).map(c => `<option value="${c[0]}"${rvCat(v) === c[0] ? ' selected' : ''}>${rvCatName(c[0])}</option>`).join('')}</select>` : ''}${go}${src}${rvAu(v)}<button class="del" data-a="del">${NBT('删除', 'Delete')}</button></div><div class="nt"><div class="acts"><button class="btn" data-a="ed">${v.md ? NBT('✏️ 改笔记', '✏️ Edit note') : NBT('✏️ 写自己的笔记', '✏️ Write my own')}</button>${/^\s*(def|class|import|from)\b/m.test(code) ? `<button class="btn" data-a="run">${NBT('▶ 运行', '▶ Run')}</button>` : ''}${d && v.md ? `<button class="btn" data-a="re">${NBT('↺ 换回自动笔记', '↺ Back to the auto note')}</button>` : ''}</div><div class="md">${mdHTML(base)}</div></div><div class="fubox"></div>`;
+  bindNote(id, box, d, code); if (v.kind === 'p' && v.pid) box.insertAdjacentHTML('beforeend', rvSteps(v.pid));
   const cs = box.querySelector('[data-a=cat]'); if (cs) cs.onchange = () => { NB[id].cat = cs.value; NB[id].last = Date.now(); nbSave(); render() };
   box.querySelector('[data-a=cp]').onclick = async () => toast(await nbCopy(await mdOf(id)) ? NBT('已复制，贴进你的笔记本就行', 'Copied, paste it into your notes') : NBT('复制失败，手动选中复制吧', 'Copy failed, select and copy by hand'));
   box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { nbMark(id, +b.dataset.m); const L = NB_LEVELS[+b.dataset.m]; toast(L.icon + ' ' + NBT(L.name + '：', L.en + ': ') + nbNextLabel(NB[id])); render() });
@@ -365,14 +421,14 @@ async function fromHash() {
   const d = await probOf(m[1]); if (!d) return;
   nbTouchProblem(d, 'view'); DAY = nbToday(); OPEN = h; OPEN_DUE = false; render(); toast(NBT('这题还没记过，已记进今天的复习本', 'Not in the notebook yet; added to today'));
 }
-nbOnChange = render; rvInit();
+nbOnChange = () => { render(); rvMine() }; rvInit();
 addEventListener('hashchange', () => { if (VIEW) return; const w = /^#w(rong$|:|%3A)/i.test(location.hash); if (w !== (TAB === 'wrong')) { TAB = w ? 'wrong' : ''; OPEN = null; scrollTo(0, 0) } render(); fromHash() });
 $('navnb').onclick = e => { if (TAB && !VIEW) { e.preventDefault(); history.pushState(null, '', location.pathname + location.search); TAB = ''; OPEN = null; scrollTo(0, 0); render() } };
 addEventListener('popstate', () => { if (!location.hash && TAB && !VIEW) { TAB = ''; OPEN = null; render() } });
 render(); fromHash();
 applyStatic();
 $('lang').onclick = () => { localStorage.setItem('oj.lang', NB_EN() ? 'zh' : 'en'); applyStatic(); render() };
-(async () => { if (VIEW) return loadView(); if (window.ME_READY) ME_READY.then(() => render()); $('sync').textContent = NB_STATIC ? NBT('复习本存在这台设备的浏览器里', 'Stored in this browser') : NBT('同步中…', 'Syncing…'); const r = await nbSync(); if (!NB_STATIC) $('sync').textContent = r === 'ok' ? NBT('已同步 ', 'Synced ') + new Date().toTimeString().slice(0, 5) : NBT('本地保存（没连上同步）', 'Saved locally (sync unreachable)'); render(); fromHash(); backfill() })();
+(async () => { if (VIEW) return loadView(); if (window.ME_READY) ME_READY.then(() => render()); $('sync').textContent = NB_STATIC ? NBT('复习本存在这台设备的浏览器里', 'Stored in this browser') : NBT('同步中…', 'Syncing…'); const r = await nbSync().finally(() => setTimeout(rvMine)); if (!NB_STATIC) $('sync').textContent = r === 'ok' ? NBT('已同步 ', 'Synced ') + new Date().toTimeString().slice(0, 5) : NBT('本地保存（没连上同步）', 'Saved locally (sync unreachable)'); render(); fromHash(); backfill() })();
 </script>
 </body>
 </html>
