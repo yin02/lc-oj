@@ -6,7 +6,7 @@
   const CJ = /[\u4e00-\u9fff]/;
   const UI = {
     // 顶栏 / 列表
-    '刷题': 'Practice', '题库': 'Problems', '翻页卡': 'Flip cards', '复习卡': 'Review cards', '📒 复习本': '📒 Notebook', '❌ 错题本': '❌ Mistakes', '👥 一起 mock': '👥 Mock together', '👀 大家在刷': '👀 Everyone',
+    '刷题': 'Practice', '题库': 'Problems', '翻页卡': 'Flip cards', '复习卡': 'Review cards', '🧩 模版库': '🧩 Templates', '📒 复习本': '📒 Notebook', '❌ 错题本': '❌ Mistakes', '👥 一起 mock': '👥 Mock together', '👀 大家在刷': '👀 Everyone',
     '导出进度': 'Export progress', '导入进度': 'Import progress', '⌨️ 快捷键': '⌨️ Shortcuts', '快捷键': 'Shortcuts',
     '全部题目': 'All problems', '谷歌近期面经': 'Google (recent)', '灵茶山艾府': 'Lingcha', '灵': 'C', '题单补充': 'List extras', '补': 'X', '题单': 'Study lists',
     '全部状态': 'All statuses', '没做过': 'Not started', '尝试过': 'Attempted', '已通过': 'Solved', '★ 收藏': '★ Starred',

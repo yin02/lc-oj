@@ -10,7 +10,7 @@ function rvCat(v) {   // 没标类别的旧条目按来源和标题猜；点开�
   if (/agent|rag|llm|大模型|prompt|mcp/i.test(s)) return 'ai';
   return /cycl|dfs|bfs|heap|二分|环检测|递归|双指针|滑动窗口|动态规划/i.test(s) || /```python|leetcode/.test(v.md || '') || v.own ? 'code' : 'other';
 }
-const RV_KEY = 'lccards.v1', RV_NEW = { note: 4, diff: 4, code: 3, sd: 4, ai: 1 }, RV_ROUND = 20;   // 每天各类最多放几张没见过的
+const RV_KEY = 'lccards.v1', RV_NEW = { tpl: 6, note: 4, diff: 4, code: 3, sd: 4, ai: 1 }, RV_ROUND = 20;   // 每天各类最多放几张没见过的
 let RS = null, RV_DECK = [], RV_CARDS = [], RVQ = null, RVP = 0, RVF = false, RVN = 0, RVG = [0, 0, 0, 0], rvLock = false, rvT = null, rvBusy = false;
 function rvLoad() { try { RS = JSON.parse(localStorage.getItem(RV_KEY)) || {} } catch (e) { RS = {} } RS.cards = RS.cards || {}; RS.days = RS.days || {} }
 rvLoad();
@@ -33,7 +33,7 @@ async function rvInit() {
   let en = {}; if (NB_EN()) en = ((await rvJSON('cards_en.json').catch(() => null)) || {}).problems || {};
   RV_CARDS = []; for (const p of (a || {}).problems || []) { const e = en[p.id] || {}, add = (k, type, d) => RV_CARDS.push({ i: p.id + '-' + k, c: type === 'doubt' ? 'note' : 'code', type, d, p, t: p.no + '. ' + (e.title || p.title) });
     add('t', 'think', Object.assign({}, p.think, e.think)); for (const [k, f, ty] of [['q', 'quiz', 'quiz'], ['d', 'debug', 'debug'], ['m', 'doubts', 'doubt']]) ((e[f] && e[f].length ? e[f] : p[f]) || []).forEach((d, i) => add(k + (i + 1), ty, d)) }
-  rvPanel(); rvSync(); rvMine();
+  rvPanel(); rvSync(); rvMine(); rvTplLoad();
 }
 /* ---------- 今天要翻哪些 ---------- */
 function rvPool() {   // { 类别: { due: [], fresh: [] } }
@@ -45,7 +45,7 @@ function rvPool() {   // { 类别: { due: [], fresh: [] } }
     else if (v.due && v.due <= now && v.day < nbToday()) put(rvCat(v), 'due', { k: 'nb', id, due: v.due });
   }
   const used = {}; for (const c of Object.values(RS.cards)) if (c && c.first === day) used[c.rc] = (used[c.rc] || 0) + 1;
-  const seen = p => RS.cards[p + '-t'], all = RV_CARDS.slice().sort((a, b) => (a.type === 'doubt' ? 0 : a.type === 'think' ? 2 : 1) - (b.type === 'doubt' ? 0 : b.type === 'think' ? 2 : 1)); all.unshift(...RV_MINE); all.push(...RV_DECK);
+  const seen = p => RS.cards[p + '-t'], all = RV_CARDS.slice().sort((a, b) => (a.type === 'doubt' ? 0 : a.type === 'think' ? 2 : 1) - (b.type === 'doubt' ? 0 : b.type === 'think' ? 2 : 1)); all.unshift(...RV_TPL, ...RV_MINE); all.push(...RV_DECK);
   for (const c of all) { const s = RS.cards[c.i];
     if (s) { if (s.due <= end) put(c.c, 'due', { k: 'card', id: c.i, card: c, due: s.due }) }
     else if ((used[c.c] || 0) < (RV_NEW[c.c] || 0) && (!c.type || c.type === 'think' || c.type === 'doubt' || seen(c.p.id))) { used[c.c] = (used[c.c] || 0) + 1; put(c.c, 'fresh', { k: 'card', id: c.i, card: c, fresh: 1 }) } }
@@ -53,8 +53,8 @@ function rvPool() {   // { 类别: { due: [], fresh: [] } }
   return o;
 }
 function rvMix(o, only) {   // 刷题三张、系统设计一张、别的一张，轮着来
-  const L = k => o[k] && (!only || only === k) ? o[k].due.concat(o[k].fresh) : [], a = L('tpl').concat(L('code')), b = L('sd'), c = [L('ja'), L('ai'), L('other')].flat(), q = L('note'), r = L('diff'), me = [], out = []; while (q.length || r.length) me.push(...r.splice(0, 1), ...q.splice(0, 1));
-  out.push(...me.splice(0, 6));   // 自己的备注和提交对比先来
+  const L = k => o[k] && (!only || only === k) ? o[k].due.concat(o[k].fresh) : [], T = rvTplSort(L('tpl')), a = L('code'), b = L('sd'), c = [L('ja'), L('ai'), L('other')].flat(), q = L('note'), r = L('diff'), me = [], out = []; while (q.length || r.length) me.push(...r.splice(0, 1), ...q.splice(0, 1));
+  out.push(...T.splice(0, 8), ...me.splice(0, 6)); a.unshift(...T);   // 先过模板，再看自己的备注和提交对比
   while (a.length || b.length || c.length || me.length) out.push(...me.splice(0, 1), ...a.splice(0, 3), ...b.splice(0, 1), ...c.splice(0, 1)); return out;
 }
 /* ---------- 动效小工具 ---------- */
@@ -68,7 +68,7 @@ function rvWeek() {
   return `<div class="wk">${a.map((z, i) => `<div class="${i === 6 ? 'td' : ''}${z.n ? '' : ' z'}" title="${NBT(`学了和复习了 ${z.n} 条`, `${z.n} learned or reviewed`)}"><i style="--i:${i};height:${Math.round(z.n / m * 38)}px"></i>${i === 6 ? NBT('今天', 'Today') : NB_EN() ? 'SMTWTFS'[z.x.getUTCDay()] : '日一二三四五六'[z.x.getUTCDay()]}</div>`).join('')}</div>`;
 }
 function rvPanel() {
-  const box = $('rvBox'); if (!box || VIEW || RVQ) return; rvLib(); const o = rvPool(), n = k => o[k] ? o[k].due.length + o[k].fresh.length : 0, all = RV_CATS.reduce((s, c) => s + n(c[0]), 0), m = Math.min(all, RV_ROUND), done = rvActs(rvDay()), on = RV_CATS.filter(c => n(c[0])), fan = on.slice(0, 5).reverse();
+  const box = $('rvBox'); if (!box || VIEW || RVQ) return; rvLib(); rvMap(); const o = rvPool(), n = k => o[k] ? o[k].due.length + o[k].fresh.length : 0, all = RV_CATS.reduce((s, c) => s + n(c[0]), 0), m = Math.min(all, RV_ROUND), done = rvActs(rvDay()), on = RV_CATS.filter(c => n(c[0])), fan = on.slice(0, 5).reverse();
   const h = `<div class="rvp"><div class="rvl"><h1>${all ? done ? NBT('继续，今天还剩一点', 'Keep going, a few left') : NBT('今天先翻这一叠', 'Today’s stack is ready') : NBT('今天的都翻完了', 'All done for today')}</h1><p>${all ? NBT(`先来 ${m} 张，约 ${Math.max(1, Math.round(m * .7))} 分钟`, `First ${m} cards, about ${Math.max(1, Math.round(m * .7))} min`) : NBT('明天到期的会自己回来', 'Cards come back when they are due')}${done ? NBT(`，已经翻了 ${done} 张`, `, ${done} done so far`) : ''}</p>${all ? `<button class="btn rvgo">${NBT('开始复习', 'Start review')}</button>` : ''}
     <div class="rvc">${on.map(c => `<button data-cat="${c[0]}" data-rc="${c[0]}" title="${NBT('只翻这一类', 'Only this category')}">${NBT(c[1], c[2])} <b>${n(c[0])}</b></button>`).join('')}</div></div>
     <div class="rvs" aria-hidden="true">${(fan.length ? fan : [['sd']]).map((c, i, a) => `<i data-cat="${c[0]}" style="--r:${(i - (a.length - 1) / 2) * 9}deg;animation-delay:${i * 50}ms"></i>`).join('')}<span><b>${all || '✓'}</b>${all ? NBT('张待翻', 'to review') : ''}</span></div><div class="rvg"><u style="width:${done + all ? 100 * done / (done + all) : 0}%"></u></div></div>`;
@@ -92,9 +92,9 @@ function rvNotes(pid, p, d) {
   const ref = []; (function w(o) { if (typeof o === 'string') ref.push(rvSq(o)); else if (o && typeof o === 'object') Object.values(o).forEach(w) })(d); const R = ref.join('\n'), seen = new Set(), out = [];
   for (const [src, t] of [[p.code, p.last], ...(p.subs || []).slice().reverse().map(s => [s.code, s.t])]) { if (!src) continue; const L = src.split('\n'), C = L.map(rvCut);
     for (let i = 0; i < L.length; i++) { if (!C[i][1]) continue; let j = i; const solo = !C[i][0].trim(); if (solo) while (j + 1 < L.length && !C[j + 1][0].trim() && C[j + 1][1]) j++;
-      const ts = C.slice(i, j + 1).map(c => c[1]).filter(x => rvProse(x) && !R.includes(rvSq(x))), key = rvSq(ts.join('')).slice(0, 16), at = i; i = j; if (!ts.length || seen.has(key)) continue; seen.add(key);
-      const a = Math.max(0, at - (solo ? 1 : 3)), b = Math.min(L.length, j + (solo ? 8 : 4)), hole = NBT('# ✍️ 你在这里写过一句备注', '# ✍️ you left a note here'), ctx = L.slice(a, at).concat(solo ? [L[at].match(/^\s*/)[0] + hole] : [C[at][0] + '  ' + hole], L.slice(j + 1, b)).join('\n'); if (!rvBare(ctx).trim()) continue;
-      const s = ts.join(' '), sc = (/为什么|因为|所以|必须|不能|核心|注意|记住|精妙|保证|返回的是|关键|[!！]/.test(s) ? 4 : 0) + (/^\d+[.、]/.test(s) ? -2 : 0) + Math.min(s.length / 40, 2); out.push({ i: 'rn:' + pid + ':' + rvHash(key), c: 'note', mine: 'note', pid, t: t || 0, ts, ctx, sc: sc - (s.length < 12 ? 3 : 0) }) } }
+      const ts = C.slice(i, j + 1).map(c => c[1]).filter(x => rvProse(x) && !R.includes(rvSq(x))), key = rvSq(ts.join('')).slice(0, 16), at = i; i = j; if (!ts.length || seen.has(key)) continue;
+      const a = Math.max(0, at - (solo ? 1 : 3)), b = Math.min(L.length, j + (solo ? 8 : 4)), hole = NBT('# ✍️ 你在这里写过一句备注', '# ✍️ you left a note here'), ctx = L.slice(a, at).concat(solo ? [L[at].match(/^\s*/)[0] + hole] : [C[at][0] + '  ' + hole], L.slice(j + 1, b)).join('\n'); if (!rvBare(ctx).trim()) continue; seen.add(key);
+      const s = ts.join(' '), sc = (/为什么|因为|所以|必须|不能|核心|注意|记住|精妙|保证|返回的是|关键|[!！]/.test(s) ? 4 : 0) + (/^\d+[.、]/.test(s) ? -2 : 0) + Math.min(s.length / 40, 2); out.push({ i: 'rn:' + pid + ':' + rvHash(key), c: 'note', mine: 'note', pid, t: t || 0, ts, ctx, own: rvOwn(ts), sc: sc - (s.length < 12 ? 3 : 0) + (rvOwn(ts) ? 5 : 0) }) } }
   return out.filter(x => x.sc > -1).sort((a, b) => b.sc - a.sc).slice(0, 5);
 }
 function rvOps(a, b) {   // 按行比较，返回 [[' ' | '-' | '+', 行]]
@@ -120,12 +120,12 @@ function rvDiffs(pid, p) {
 async function rvMine() {
   if (VIEW) return; const pg = Object.entries(rvOJ()).filter(([, p]) => p && ((p.subs || []).length || p.code)), sig = NB_EN() + pg.map(([k, p]) => k + (p.last || 0)).join(); if (sig === rvMineSig) return; rvMineSig = sig; const out = [];
   await Promise.all(pg.map(async ([pid, p]) => { const d = await probOf(pid); if (!d) return; const t = NB_EN() && d.en && d.en.title || d.title; for (const c of rvNotes(pid, p, d).concat(rvDiffs(pid, p))) out.push(Object.assign(c, { title: t })) }));
-  if (sig !== rvMineSig) return; RV_MINE = out.sort((a, b) => b.t - a.t || (b.sc || 0) - (a.sc || 0)); rvPanel();
+  if (sig !== rvMineSig) return; RV_MINE = out.sort((a, b) => b.t - a.t || (b.sc || 0) - (a.sc || 0)); RV_MINE.sort((a, b) => (b.own ? 1 : 0) - (a.own ? 1 : 0)); rvPanel(); rvTplLoad();
 }
 const rvVer = (c, s) => NBT(s.ok ? '过了' : s.v, s.ok ? 'passed' : typeof VEN !== 'undefined' && VEN[s.v] || s.v) + (s.total ? ` ${s.pass}/${s.total}` : ''), rvPy = s => `<pre class="code">${typeof pyHL === 'function' ? pyHL(String(s).trim()).join('\n') : esc(s)}</pre>`;
 function rvMineFace(c) {
   const go = 'oj.html#/p/' + encodeURIComponent(c.pid), w = NB['w:' + c.pid];
-  if (c.mine === 'note') return { c: 'note', chip: NBT('你写在代码里的', 'From your code'), t: c.title, go, front: rvPy(c.ctx), ask: NBT('你在这里写了什么？为什么要这样写？', 'What did you write here, and why?'), back: async () => `<blockquote class="mynote">${c.ts.map(esc).join('<br>')}</blockquote>` };
+  if (c.mine === 'note') return { c: 'note', chip: c.own ? NBT('你自己的思考点', 'Your own thinking') : NBT('代码里的注释', 'Comment in your code'), t: c.title, go, front: rvPy(c.ctx), ask: NBT('你在这里写了什么？为什么要这样写？', 'What did you write here, and why?'), back: async () => rvSay(c) };
   const f = ((w || {}).fails || []).find(x => x.t === c.a.t) || {}, io = [[NBT('输入', 'Input'), f.input], [NBT('预期', 'Expected'), f.exp], [NBT('你的输出', 'Your output'), f.got], [NBT('原因', 'Reason'), /^答案不对/.test(f.why || '') ? '' : f.why]].filter(x => x[1]).map(([k, x]) => `<div class="kv"><b>${k}</b>${esc(x)}</div>`).join('');
   if (c.mine === 'fix') return { c: 'diff', chip: rvVer(c, c.a) + ' → ' + rvVer(c, c.b), t: c.title, go, front: io + rvPy(rvBare(c.a.code)), ask: NBT('这版没过，错在哪几行？怎么改？', 'This version failed. Which lines are wrong, and what is the fix?'), back: async () => rvSec(NBT(`你改了这些，就过了${c.tries > 1 ? `（前后试了 ${c.tries} 次）` : ''}`, `What you changed to pass${c.tries > 1 ? ` (${c.tries} failed tries)` : ''}`), rvDiff(c.a.code, c.b.code)) + (w && !w.del && w.md ? `<details><summary>${NBT('错题本里的分析', 'Analysis from your mistakes')}</summary>${rvRich(w.md.replace(/^#{1,4} .*\n+/, ''))}</details>` : '') };
   return { c: 'diff', chip: NBT('两次都过了', 'Both passed'), t: c.title, go, front: rvPy(rvBare(c.a.code)), ask: NBT('后来你又交了一版，写法变了。变在哪？哪版更好？', 'You later passed with a different version. What changed, and which is better?'), back: async () => c.sim < .4 ? rvSec(NBT('后来整段换了写法', 'You rewrote it'), rvPy(c.b.code)) : rvSec(NBT('后来改了这些', 'What changed'), rvDiff(c.a.code, c.b.code)) };
@@ -139,7 +139,7 @@ function rvSteps(pid) {
 /* ---------- 全部卡片：不等到期，哪类都能直接翻 ---------- */
 function rvEvery(cat) {
   const o = []; for (const [id, v] of Object.entries(NB)) { if (!v || v.del || v.sum) continue; const w = v.kind === 'w'; if ((w ? 'code' : rvCat(v)) === cat) o.push({ k: w ? 'w' : 'nb', id, due: v.due || 0, seen: v.marked || 0 }) }
-  for (const c of RV_MINE.concat(RV_CARDS, RV_DECK)) if (c.c === cat) { const s = RS.cards[c.i]; o.push({ k: 'card', id: c.i, card: c, due: s ? s.due : 0, seen: s ? s.last : 0, fresh: s ? 0 : 1 }) } return o;
+  for (const c of RV_TPL.concat(RV_MINE, RV_CARDS, RV_DECK)) if (c.c === cat) { const s = RS.cards[c.i]; o.push({ k: 'card', id: c.i, card: c, due: s ? s.due : 0, seen: s ? s.last : 0, fresh: s ? 0 : 1 }) } return o;
 }
 function rvDeal(cat) { const now = Date.now(), L = rvEvery(cat), a = L.filter(x => x.seen && x.due <= now).sort((p, q) => p.due - q.due), b = L.filter(x => !x.seen), c = L.filter(x => x.seen && x.due > now).sort((p, q) => p.seen - q.seen); rvStart('', a.concat(b, c)) }
 function rvLib() {
@@ -151,7 +151,7 @@ async function rvFace(x) {
   if (x.k === 'nb') { const v = NB[x.id], c = rvCat(v), ask = c === 'ja' ? NBT('用日语怎么说？先说出声', 'Say it in Japanese, out loud') : c === 'code' || c === 'tpl' ? NBT('先说思路，再在脑子里默写关键几行', 'Say the idea, then recall the key lines') : NBT('用自己的话讲一遍', 'Explain it in your own words');
     return { c, chip: v.src, t: v.front ? '' : NB_EN() && v.te || v.t, front: v.front ? rvRich(v.front) : '', ask, back: async () => rvAu(v) + rvRich(await mdOf(x.id)), go: v.pid ? 'oj.html#/p/' + encodeURIComponent(v.pid) : '' } }
   if (x.k === 'w') { const v = NB[x.id]; return { c: 'code', chip: NBT('错题', 'Mistake'), t: NB_EN() && v.te || v.t, front: '', ask: NBT('上次错在哪？这次怎么写才对？', 'What went wrong last time, and what is the fix?'), back: async () => rvRich(wrongMD(v)), go: 'oj.html#/p/' + encodeURIComponent(v.pid) } }
-  const c = x.card; if (c.mine) return rvMineFace(c); if (c.type) { const d = c.d, S = rvSec, R = rvRich, code = s => s ? `<pre class="code">${typeof pyHL === 'function' ? pyHL(s).join('\n') : esc(s)}</pre>` : '';
+  const c = x.card; if (c.tp) return rvTplFace(c); if (c.mine) return rvMineFace(c); if (c.type) { const d = c.d, S = rvSec, R = rvRich, code = s => s ? `<pre class="code">${typeof pyHL === 'function' ? pyHL(s).join('\n') : esc(s)}</pre>` : '';
     const F = { think: [d.front, NBT('骨架是什么？怎么想到？复杂度？', 'Skeleton? How would you get there? Complexity?')], quiz: [d.q, NBT('先答，再翻', 'Answer first')], debug: [d.symptom + '\n\n' + d.q, NBT('为什么会这样？先查什么？', 'Why, and what do you check first?')], doubt: [d.mine, NBT('你以前问过的，现在能讲清吗？', 'You asked this once. Can you explain it now?')] }[c.type];
     const B = { think: () => S(NBT('骨架', 'Skeleton'), R(d.pattern)) + S(NBT('怎么想到', 'How to get there'), rvUL(d.how)) + S(NBT('步骤', 'Steps'), rvUL(d.steps)) + S(NBT('复杂度', 'Complexity'), R(d.complexity)) + S(NBT('关键代码', 'Key code'), code(d.key_code)) + S(NBT('一句话记住', 'In one line'), R(d.remember)), quiz: () => R(d.a), debug: () => S(NBT('为什么', 'Why'), R(d.cause)) + S(NBT('怎么定位', 'Locate'), R(d.locate)) + S(NBT('怎么修', 'Fix'), R(d.fix)), doubt: () => R(d.a) }[c.type];
     return { c: c.c, chip: { think: NBT('思路', 'Approach'), quiz: 'Quiz', debug: 'Debug', doubt: NBT('我的疑惑', 'My doubt') }[c.type], t: c.t, front: R(F[0]), ask: F[1], back: async () => B() + (c.p.code ? `<details><summary style="cursor:pointer;color:var(--sub)">${NBT('完整代码', 'Full code')}</summary>${code(c.p.code)}</details>` : ''), go: '' } }
@@ -186,7 +186,7 @@ async function rvCard() {
   const k = box.querySelector('.rvk'); $('rvx').onclick = rvExit; $('rvn').onclick = async () => { if (rvLock) return; rvLock = true; k.className = 'rvk o2'; await rvWait(220); if (!RVQ) return; RVP++; rvCard() }; $('rvs').onclick = () => rvFlip(x, f);
   k.onclick = e => { if (!RVF && !e.target.closest('a,button,details,pre') && !String(getSelection())) rvFlip(x, f) };
   // 手机：翻开后左滑 = 不会，右滑 = 会了（在代码块里滑动不算）
-  let t0 = null; k.addEventListener('touchstart', e => { t0 = RVF && e.touches.length === 1 && !e.target.closest('pre,summary,a,button') ? [e.touches[0].clientX, e.touches[0].clientY] : null }, { passive: true });
+  let t0 = null; k.addEventListener('touchstart', e => { t0 = RVF && e.touches.length === 1 && !e.target.closest('pre,summary,a,button,.an,input,select') ? [e.touches[0].clientX, e.touches[0].clientY] : null }, { passive: true });
   k.addEventListener('touchmove', e => { if (!t0) return; const dx = e.touches[0].clientX - t0[0], dy = e.touches[0].clientY - t0[1]; k.style.transform = Math.abs(dx) > 14 && Math.abs(dx) > 2 * Math.abs(dy) ? `translateX(${dx}px) rotate(${dx / 40}deg)` : '' }, { passive: true });
   k.addEventListener('touchcancel', () => { t0 = null; k.style.transform = '' });
   k.addEventListener('touchend', e => { if (!t0) return; const dx = e.changedTouches[0].clientX - t0[0], dy = e.changedTouches[0].clientY - t0[1]; t0 = null; k.style.transform = ''; if (Math.abs(dx) > 100 && Math.abs(dx) > 2 * Math.abs(dy)) rvRate(x, dx > 0 ? 3 : 1) });
@@ -194,7 +194,7 @@ async function rvCard() {
 async function rvFlip(x, f) {
   if (RVF || rvLock) return; rvLock = true; const k = document.querySelector('.rvk'); let h; try { h = await f.back() } catch (e) { rvLock = false; return toast(NBT('答案没加载出来，再点一次', 'Could not load the answer; try again')) } if (!RVQ || RVQ[RVP] !== x) return;
   k.className = 'rvk t1'; await rvWait(160); if (!RVQ || RVQ[RVP] !== x) return;
-  $('rvb').innerHTML = h; $('rvb').hidden = false; $('rva').hidden = true; k.className = 'rvk t2'; RVF = true; rvLock = false;
+  $('rvb').innerHTML = h; $('rvb').hidden = false; if (f.after) f.after($('rvb')); $('rva').hidden = true; k.className = 'rvk t2'; RVF = true; rvLock = false;
   const r = document.querySelector('.rvr'); r.classList.add('pop'); r.innerHTML = NB_LEVELS.filter(Boolean).map(L => `<button class="btn" data-g="${L.k}">${L.icon} ${NBT(L.name, L.en)}<small>${rvLater(x, L.k)}</small></button>`).join(''); r.querySelectorAll('[data-g]').forEach(b => b.onclick = () => rvRate(x, +b.dataset.g));
   const y = $('rvb').getBoundingClientRect().top; if (y > innerHeight * .55) scrollTo({ top: scrollY + y - 110, behavior: rvStill() ? 'auto' : 'smooth' });   // 正面很长时，答案在屏幕外，滚过去
 }
@@ -216,3 +216,68 @@ async function rvSync() {
     localStorage.setItem(RV_KEY, JSON.stringify(RS)); rvPanel() } catch (e) { } finally { rvBusy = false }
 }
 document.addEventListener('keydown', e => { if (!RVQ || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey) return; if (e.key === ' ' && $('rvs')) { e.preventDefault(); $('rvs').click() } else if (RVF && /^[123]$/.test(e.key)) { const b = document.querySelector(`.rvr [data-g="${e.key}"]`); b && b.click() } else if (e.key === 'Escape') rvExit() });
+
+/* ---------- 复习视频（1-1 他要的：「把视频的链接也给我」）----------
+   数据是站长自己账号里的 __videos（~/daily-review/site_videos.py 每期发完写），别的账号没有这条，就不显示。 */
+function rvVideos() {
+  const b = $('vidBox'); if (!b || VIEW) return; const V = (nbCards || {}).__videos, L = V && V.list || []; if (!L.length) { b.innerHTML = ''; return }
+  const x = L[0], hm = s => { const m = Math.round(s / 60), h = Math.floor(m / 60); return NBT((h ? h + ' 小时 ' : '') + (m % 60 || !h ? m % 60 + ' 分钟' : ''), (h ? h + ' h ' : '') + (m % 60 || !h ? m % 60 + ' min' : '')) }, ck = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+  const go = (d, v, k, t) => d.local ? `${V.player}#d=${d.day}&v=${v}&k=${k}${t == null ? '' : '&t=' + t}` : d.notion[v + k], A = (u, c, h, t) => `<a href="${esc(u)}" target="_blank" rel="noopener" class="${c}"${t ? ` aria-label="${esc(t)}"` : ''}>${h}</a>`;
+  const dr = x.drama || [], ds = dr.reduce((s, e) => s + e.sec, 0), h = `<div class="vid">${A(go(x, 60, 'mp4'), 'vth', `<span>${ck(Math.round(x.v[60].sec))}</span>`, NBT('看 1 小时版视频', 'Watch the 1-hour video'))}<div class="vin"><small>${x.day === nbToday() ? NBT('今天的复习视频', 'Today’s review video') : NBT('最新一期复习视频', 'Latest review video') + ' · ' + fmtDay(x.day)}</small><h3>${esc(x.title)}</h3></div>
+    <div class="vbt">${A(go(x, 60, 'mp4'), 'btn pri', NBT('1 小时视频', '1-hour video'))}${A(go(x, 30, 'mp4'), 'btn', NBT('30 分钟视频', '30-min video'))}${A(go(x, 30, 'm4a'), 'btn', NBT('只听音频', 'Audio only'))}${A(x.notion['60mp4'], 'btn', NBT('在 Notion 看', 'Watch in Notion'))}</div></div>
+    <div class="vmore"><details><summary>${NBT(`这期讲什么（${x.v[60].ch.length} 段，点一段从那里开始）`, `Chapters (${x.v[60].ch.length}); tap one to start there`)}</summary><p>${NBT('播放页要你的设备开 Tailscale、Mac 开着。打不开就点「在 Notion 看」。', 'The player needs Tailscale on this device and the Mac on. Otherwise use “Watch in Notion”.')}</p>${x.v[60].ch.map(c => A(go(x, 60, 'mp4', c[0]), 'vr', `<b>${ck(c[0])}</b><span>${esc(c[1])}</span><em>${esc(c[2])}</em>`)).join('')}</details>
+    ${dr.length ? `<details><summary>${NBT(`配套漫剧（另外看，${dr.length} 集共 ${hm(ds)}）`, `Companion drama (separate, ${dr.length} episodes, ${hm(ds)})`)}</summary><p>${NBT(`不算在复习视频里。和 1 小时版一起看完约 ${hm(ds + x.v[60].sec)}。`, `Not part of the review video. With the 1-hour version, about ${hm(ds + x.v[60].sec)} in total.`)}</p>${dr.map(e => A(e.url, 'vr', `<span>${esc(e.t)}</span><em>${ck(Math.round(e.sec))}</em>`)).join('')}</details>` : ''}
+    ${L.length > 1 ? `<details><summary>${NBT(`以前的视频（${L.length - 1} 期）`, `Earlier videos (${L.length - 1})`)}</summary>${L.slice(1).map(d => `<div class="vr"><b>${fmtDay(d.day)}</b><span>${esc(d.title)}</span>${A(go(d, 60, 'mp4'), '', NBT('1 小时', '1 h'))}${A(go(d, 30, 'mp4'), '', NBT('30 分钟', '30 min'))}${A(d.notion['60mp4'], '', 'Notion')}</div>`).join('')}</details>` : ''}</div>`;
+  if (rvVideos.h === h && b.firstChild) return; rvVideos.h = h; b.innerHTML = h;
+}
+
+/* ---------- 模板卡（1-1 他要的）：先有模板 → 最简思路 → 只改哪几行 → 看图 ----------
+   数据就是刷题站「🧩 模版」那份：oj/tpl/lib.json（骨架）+ oj/tpl/q/<题>.json（从骨架改成这题的代码，🔴 是改动）。只做他交过的题。 */
+// 像不像他自己写的：口语、感叹号、中英连着写、小写开头的英文 = 他的思考；整句句号、分条、情况一二三 = 多半是 AI 的
+function rvOwn(ts) { return ts.some(t => { let n = 0; if (/[!！?？]{2}/.test(t)) n += 3; if (/我觉得|就是说|是吧|精妙|接着呢|这个思路呢|这个是重点/.test(t)) n += 3; if (/我们|[啊吧呢嘛]/.test(t)) n++; if (/[一-鿿][a-zA-Z]|[a-zA-Z\]][一-鿿]/.test(t)) n++; if (/[?？，,]$/.test(t)) n++; if (/^这个时候|两个两个|这边是/.test(t)) n += 2;
+  if (!/[一-鿿]/.test(t)) n += /^[a-z]/.test(t) && t.split(/\s+/).length >= 4 && !/[.]$/.test(t) ? 2 : -2; if (/。$/.test(t)) n--; if (/^\d+[.、]\s/.test(t)) n--; if (/情况[一二三四]|核心思路|🔴/.test(t)) n -= 4; return n >= 2 }) }
+const rvSay = c => `<div class="say${c.own ? ' own' : ''}"><b>${c.own ? NBT('你自己的思考点', 'Your own thinking') : NBT('代码里的注释', 'Comment in the code')}</b>${(k => c.ts.slice(0, k).map(esc).join('<br>') + (k < c.ts.length ? `<small>${c.ts.slice(k).map(esc).join('<br>')}</small>` : ''))((i => c.own && i > 0 ? i : c.ts.length)(c.ts.findIndex(x => /^\d+[.、]\s/.test(x))))}</div>`;
+let RV_TPL = [], rvTL = null, rvTplSig = '', rvTplQ = {};
+const rvTplKey = d => { const m = /leetcode\.(?:com|cn)\/problems\/([\w-]+)/.exec(d.url || ''); return d.deck !== 'google' && m ? m[1] : d.parent || d.id };   // 和 oj.html 的 relKey 一样
+const rvTplSort = L => { const at = {}; RV_TPL.forEach((c, i) => at[c.i] = i); const k = x => x.card && x.card.i in at ? at[x.card.i] : -1; return L.slice().sort((a, b) => k(a) - k(b)) };
+async function rvTplLoad() {
+  if (VIEW) return; const pg = Object.entries(rvOJ()).filter(([, p]) => p && (p.subs || []).length), sig = NB_EN() + pg.map(([k, p]) => k + (p.last || 0)).join() + RV_MINE.length; if (!pg.length || sig === rvTplSig) return; rvTplSig = sig;
+  try { rvTL = rvTL || await rvJSON('oj/tpl/lib.json') } catch (e) { rvTplSig = ''; return } const by = {};
+  await Promise.all(pg.map(async ([pid, p]) => { let d = await probOf(pid); if (!d) return; if (d.parent) d = await probOf(d.parent) || d; const k = rvTplKey(d), q = await (rvTplQ[k] = rvTplQ[k] || fetch('oj/tpl/q/' + k + '.json').then(r => r.ok ? r.json() : null).catch(() => null)); if (!q || !q.v || !q.v.length || !rvTL[q.v[0].t[0]]) return;
+    const o = by[k] = by[k] || { k, d, q, t: 0, pids: [] }; o.t = Math.max(o.t, p.last || 0); o.pids.push(pid) }));
+  if (sig !== rvTplSig) return; const g = {}; for (const o of Object.values(by)) { const t = o.q.v[0].t[0]; (g[t] = g[t] || []).push(o) }
+  const G = Object.entries(g).map(([t, L]) => [t, L.sort((a, b) => b.t - a.t)]).sort((a, b) => b[1][0].t - a[1][0].t), out = [];
+  for (const [t, L] of G) { const T = rvTL[t]; out.push({ i: 'rl:' + t, c: 'tpl', tp: 'lib', tid: t, T, L }); for (const o of L) out.push({ i: 'rt:' + o.k, c: 'tpl', tp: 'q', tid: t, T, o, mine: null }) }
+  RV_TPL = out; rvPanel(); rvMap();
+}
+const rvTitle = d => NB_EN() && d.en && d.en.title || d.title, rvFlow = a => `<ol class="flow">${a.map((x, i) => `<li><i>${i + 1}</i>${esc(x)}</li>`).join('')}</ol>`;
+const rvRed = (c, red) => { const R = new Set(red || []), L = c.split('\n'), H = pyHL(c); return `<pre class="code rd">${L.map((l, i) => `<span class="${R.has(i) ? /🔴/.test(l) ? 'r k' : 'r' : ''}">${H[i] || ' '}</span>`).join('')}</pre>` };
+function rvTplFace(c) {
+  const e = NB_EN() ? 1 : 0, T = c.T, fold = (h, b) => `<details><summary>${h}</summary>${b}</details>`, warn = rvSec(NBT('别忘', 'Do not forget'), rvUL(T.must[e]));
+  if (c.tp === 'lib') return { c: 'tpl', chip: NBT('先记骨架', 'The skeleton'), t: '', go: '', front: `<p class="sig">${NBT('看到这些信号', 'When you see')}</p>` + rvUL(T.when[e]), ask: NBT('该想到哪个模板？把它的几步说出来', 'Which template is it? Say its steps'),
+    back: async () => `<h3 class="tn">${esc(T.n[e])}</h3><p class="big">${esc(T.one[e])}</p>` + rvFlow(T.steps[e]) + warn + fold(NBT('模板代码', 'Template code'), rvPy(T.c[e])) + rvSec(NBT('你做过的题，都是它改出来的', 'Problems you did that come from it'), `<ul>${c.L.map(o => `<li><b>${esc(rvTitle(o.d))}</b>${NBT('：', ': ')}${esc((o.q.v[0].mem || o.q.v[0].how)[e])}</li>`).join('')}</ul>`) + `<p class="tip">⏱ ${esc(T.cx[e])}</p>` };
+  const o = c.o, d = o.d, v = o.q.v[0], code = v.c[e], ch = code.split('\n').filter(l => /🔴/.test(l)).map(l => l.replace(/^.*🔴\s*(改动|Change)\s*\d*\s*[:：]?\s*/, '')), own = RV_MINE.filter(m => m.mine === 'note' && o.pids.includes(m.pid)), mine = own.filter(m => m.own), rest = own.filter(m => !m.own);
+  const TS = v.t.map(t => rvTL[t]).filter(Boolean), P = [
+    [NBT('模板', 'Template'), () => TS.map(t => `<h3 class="tn">${esc(t.n[e])}</h3><p class="big">${esc(t.one[e])}</p>${rvFlow(t.steps[e])}${fold(NBT('模板代码', 'Template code'), rvPy(t.c[e]))}`).join('')],
+    [NBT('思路', 'Idea'), () => mine.map(rvSay).join('') + `<p class="big">${esc((v.mem || v.how)[e])}</p>` + (v.mem ? `<p>${esc(v.how[e])}</p>` : '') + (rest.length ? fold(NBT('代码里的其它注释', 'Other comments in your code'), rest.map(rvSay).join('')) : '')],
+    [NBT('改动', 'Changes'), () => (ch.length ? `<ol class="chg">${ch.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : `<p class="big">${NBT('骨架不用动，直接就是这题', 'No change: the skeleton already solves it')}</p>`) + (ch.length ? `<button class="btn" data-hide>${NBT('盖住红的，自己写', 'Hide the red lines')}</button>` : '') + rvRed(code, v.r) + o.q.v.slice(1).map(w => `<p class="tip">${NBT('也能用：', 'Also works: ')}${esc(w.t.map(t => (rvTL[t] || T).n[e]).join(' + ') || NBT('另一种写法', 'another way'))}${NBT('。', '. ')}${esc((w.mem || w.how)[e])}</p>`).join('')],
+    [NBT('看图', 'Picture'), () => `<div class="anb"><p class="tip">${NBT('正在准备动画…', 'Loading…')}</p></div>`]];
+  const ex = [[NBT('输入', 'Input'), d.ex_in], [NBT('输出', 'Output'), d.ex_out]].filter(x => x[1]).map(([k, x]) => `<div class="kv"><b>${k}</b>${esc(x)}</div>`).join('');
+  return { c: 'tpl', chip: NBT('模板改一改', 'Adapt a template'), t: rvTitle(d), go: 'oj.html#/p/' + encodeURIComponent(d.id), front: `<p class="qs">${esc(NB_EN() && d.en && d.en.q || d.q)}</p>` + ex, ask: NBT('用哪个模板？只要改哪几处？', 'Which template, and what needs to change?'),
+    back: async () => `<div class="stp">${P.map((x, i) => `<button data-st="${i}"><i>${i + 1}</i>${x[0]}</button>`).join('')}</div><div class="pane"></div><button class="btn nxt"></button>`,
+    after: b => { const pane = b.querySelector('.pane'), nx = b.querySelector('.nxt'), show = i => { b.querySelectorAll('[data-st]').forEach((x, j) => { x.classList.toggle('on', j === i); x.classList.toggle('dn', j < i) }); pane.className = 'pane'; void pane.offsetWidth; pane.className = 'pane go'; pane.innerHTML = P[i][1](); nx.hidden = i === 3; nx.textContent = [NBT('下一步：最简思路', 'Next: the idea'), NBT('下一步：改哪几处', 'Next: what changes'), NBT('下一步：看图走一遍', 'Next: watch it run')][i] || ''; nx.onclick = () => show(i + 1);
+      const h = pane.querySelector('[data-hide]'); if (h) h.onclick = () => { const on = pane.classList.toggle('hid'); pane.querySelectorAll('.rd .o').forEach(z => z.classList.remove('o')); h.textContent = on ? NBT('全部显示', 'Show all') : NBT('盖住红的，自己写', 'Hide the red lines') }; pane.querySelectorAll('.rd .r:not(.k)').forEach(z => z.onclick = () => z.classList.add('o'));
+      if (i === 3) rvAnim(pane.querySelector('.anb'), d, code) }; b.querySelectorAll('[data-st]').forEach((x, j) => x.onclick = () => show(j)); show(0) } };
+}
+async function rvAnim(el, d, code) {
+  try { if (!window.OjAnim) await (rvAnim.p = rvAnim.p || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'anim.js'; s.onload = ok; s.onerror = () => { rvAnim.p = null; s.remove(); no() }; document.head.append(s) }));
+    if (!el.isConnected) return; if (!d.mock && !(d.tests || []).length) throw 0; OjAnim.open(el, { prob: d.mock ? { mock: d.mock } : { tests: d.tests }, code, en: NB_EN(), judge: (...a) => PyRun.judge(...a) })
+  } catch (e) { if (el.isConnected) el.innerHTML = `<p class="tip">${NBT('动画没加载出来，点右上角「去做这题」也能看。', 'The animation did not load. You can also see it on the problem page.')}</p>` }
+}
+/* 思路模板地图：一个模板一格，下面挂着他做过的题；点一格 = 模板卡 + 这些题连着翻 */
+function rvMap() {
+  const b = $('mapBox'); if (!b || VIEW) return; const e = NB_EN() ? 1 : 0, G = RV_TPL.filter(c => c.tp === 'lib'); if (!G.length) { b.innerHTML = ''; return }
+  const h = `<h2>${NBT('思路模板', 'Templates')} <small>${NBT('你做过的题，其实就这几个骨架；点一个，连着它的题一起过', 'your problems come down to these skeletons; tap one to go through it')}</small></h2><div class="map">${G.map((c, i) => { const q = RV_TPL.filter(x => x.tid === c.tid), s = q.filter(x => RS.cards[x.i]).length; return `<button data-tp="${c.tid}"${i > 5 && !rvMap.all ? ' hidden' : ''}><b>${esc(c.T.n[e])}</b><span class="mf">${c.T.steps[e].map(x => `<i>${esc(x)}</i>`).join('')}</span><span class="mq">${c.L.map(o => `<em>${esc(rvTitle(o.d))}</em>`).join('')}</span><small>${s ? NBT(`过了 ${s} / ${q.length} 张`, `${s} of ${q.length} done`) : NBT(`${q.length} 张，还没过`, `${q.length} cards, new`)}</small></button>` }).join('')}</div>${G.length > 6 && !rvMap.all ? `<button class="btn mall">${NBT(`全部 ${G.length} 个模板`, `All ${G.length} templates`)}</button>` : ''}`;
+  if (rvMap.h === h && b.firstChild) return; rvMap.h = h; b.innerHTML = h; const m = b.querySelector('.mall'); if (m) m.onclick = () => { rvMap.all = 1; rvMap() };
+  b.querySelectorAll('[data-tp]').forEach(x => x.onclick = () => rvStart('', RV_TPL.filter(c => c.tid === x.dataset.tp).map(c => ({ k: 'card', id: c.i, card: c, fresh: RS.cards[c.i] ? 0 : 1 }))));
+}

@@ -133,6 +133,26 @@ h2 .lk { margin-left: auto; font-size: 13px; font-weight: 400 }
 .rvt > b, .rvt > a { white-space: nowrap; flex: none } .rvt > em { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .rvq .kv { max-height: 15em; overflow: auto } .stats .wk { margin-right: 22px }
 @media (max-width: 640px) { .stats .wk { margin-right: 0 } .rvl p { padding-right: 34px } }
+/* 复习视频 */
+.vid { display: flex; gap: 18px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-bottom: 12px }
+.vth { position: relative; flex: none; width: 168px; aspect-ratio: 16/9; border-radius: 11px; background: var(--night); color: #fff; display: grid; place-items: center; text-decoration: none; transition: transform .2s var(--ease) } .vth:hover { transform: translateY(-2px) }
+.vth::before { content: ''; border: solid transparent; border-width: 13px 0 13px 21px; border-left-color: #ffd35c; margin-left: 5px } .vth span { position: absolute; right: 8px; bottom: 6px; font-size: 12px; font-variant-numeric: tabular-nums; color: #dfe5f6 }
+.vin { flex: 1; min-width: 0 } .vin small { color: var(--sub); font-size: 12.5px } .vin h3 { margin: 1px 0 9px; font-size: 18px; line-height: 1.3 } .vbt { display: flex; flex-wrap: wrap; gap: 8px } .vbt .btn { text-decoration: none; display: inline-flex; align-items: center }
+.vmore { margin: -4px 0 20px; font-size: 13.5px } .vmore > details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; padding: 0 16px } .vmore summary { cursor: pointer; padding: 10px 0 } .vmore p { color: var(--sub); margin: 0 0 8px; font-size: 12.5px }
+.vmore .vr { display: flex; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none } .vmore .vr > b { font-weight: 400; color: var(--sub); min-width: 46px; font-variant-numeric: tabular-nums } .vmore .vr > span { flex: 1; min-width: 0 } .vmore .vr > em { font-style: normal; color: var(--sub); font-size: 12px } .vmore a.vr:hover > span, .vmore .vr > a { color: #2f64ea }
+@media (max-width: 640px) { .vid { padding: 14px; gap: 13px; align-items: flex-start; flex-wrap: wrap } .vth { width: 112px } .vin h3 { font-size: 16px } .vid .vbt { flex: 1 0 100% } .vbt .btn { flex: 1; justify-content: center; min-height: 42px; white-space: nowrap; padding: 0 8px } .vmore .vr { min-height: 44px } }
+/* 思路模板 */
+.map { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 12px } .map button { display: flex; flex-direction: column; gap: 9px; text-align: left; background: var(--panel); color: inherit; border: 1px solid var(--line); border-top: 4px solid #d9542b; border-radius: 14px; padding: 12px 15px; transition: transform .2s var(--ease), box-shadow .2s } .map button[hidden] { display: none } .map button:hover { transform: translateY(-3px); box-shadow: 0 9px 20px rgba(27, 35, 64, .1) }
+.map b { font-size: 15.5px; line-height: 1.35 } .map small { color: var(--sub); font-size: 12px; margin-top: auto } .mf { display: grid; gap: 3px; font-size: 12.5px; color: var(--sub) } .mf i { font-style: normal; padding-left: 15px; position: relative } .mf i::before { content: ''; position: absolute; left: 2px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: #f0a98f } .mf i:not(:last-child)::after { content: ''; position: absolute; left: 4.5px; top: 13px; bottom: -10px; width: 1px; background: #f0c3b3 }
+.mq { display: flex; flex-wrap: wrap; gap: 5px } .mq em { font-style: normal; font-size: 12px; background: #ffece4; color: #9c3413; border-radius: 6px; padding: 1px 7px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .mall { margin-bottom: 14px }
+.rvk .tn { font-size: 20px; margin: 4px 0 2px } .rvk .md .big { font-size: 17px; line-height: 1.6; margin: 6px 0 10px } .rvk .sig { color: var(--sub) !important; font-size: 14px } .rvk .qs { font-size: 15.5px; line-height: 1.7 }
+.flow { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 12px 0; padding: 0 } .flow li { position: relative; display: flex; align-items: center; gap: 8px; background: #ffece4; color: #7c2a10 !important; border-radius: 10px; padding: 7px 12px 7px 8px; font-size: 14px } .flow li i, .stp i { font-style: normal; flex: none; width: 20px; height: 20px; border-radius: 50%; background: #d9542b; color: #fff; display: grid; place-items: center; font-size: 12px } .flow li:not(:last-child)::after { content: '→'; position: absolute; right: -21px; color: #d9542b }
+.say { border-radius: 12px; padding: 10px 14px; margin: 10px 0; background: #f1f4f9; line-height: 1.7 } .say b { display: block; font-size: 12px; color: var(--sub) } .say.own { background: #fff0c9; font-size: 16.5px; box-shadow: inset 4px 0 #f0b429 } .say.own b { color: #8a5a00 }
+.stp { display: flex; gap: 6px; margin: 4px 0 14px } .stp button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; border: 1px solid var(--line); background: #fff; color: var(--sub); border-radius: 10px; padding: 4px 6px; white-space: nowrap } .stp i { background: #b9c1d3 } .stp .on { border-color: #d9542b; color: #9c3413; font-weight: 600; background: #fff5f0 } .stp .on i, .stp .dn i { background: #d9542b } .nxt { width: 100%; height: 44px; margin-top: 12px; background: #d9542b; border-color: #d9542b; color: #fff; font-weight: 600 }
+.chg { margin: 6px 0 12px; padding-left: 22px } .chg li { margin: 4px 0; font-size: 15.5px } .chg li::marker { color: #cf2d22; font-weight: 700 }
+.rd { padding: 10px 0; display: grid; grid-template-columns: minmax(100%, max-content) } .rd > span { display: block; padding: 0 14px; min-height: 1.55em } .say small { display: block; margin-top: 8px; font-size: 13px; color: var(--sub) } .rvw:has(.stp) + .rvr { position: static } .rd .r { background: #ffecea; box-shadow: inset 3px 0 #cf2d22 } .rd .r .cm { color: #b3261e; font-style: normal } .hid .rd .r:not(.k):not(.o) { color: transparent; cursor: pointer } .hid .rd .r:not(.k):not(.o) * { color: transparent }
+.anb { min-height: 220px } @media (prefers-reduced-motion: no-preference) { .pane.go { animation: up .3s var(--ease) } }
+@media (max-width: 640px) { .map { grid-template-columns: 1fr } .flow { flex-direction: column; gap: 20px } .flow li:not(:last-child)::after { content: '↓'; right: auto; left: 12px; bottom: -21px } .stp button { font-size: 13px; gap: 4px } }
 </style>
 </head>
 <body>
@@ -147,6 +167,8 @@ h2 .lk { margin-left: auto; font-size: 13px; font-weight: 400 }
   <div id="wrongBox" hidden></div>
   <div id="mainBox">
   <div id="rvBox"></div>
+  <div id="mapBox"></div>
+  <div id="vidBox"></div>
   <div class="stats" id="stats"></div>
   <div id="dueBox"></div>
   <div id="libBox"></div>
@@ -315,7 +337,7 @@ async function backfill() {
 function render() {
   if (document.activeElement && document.activeElement.classList.contains('whybox')) return renderTabs();   // 正在写「为什么错」，别把输入框刷掉
   if (!TAB && EDIT && EDIT === OPEN && document.querySelector('.item .nbed')) return renderTabs();   // 正在写笔记，同步回来也不刷掉
-  renderTabs(); if (TAB) return renderWrong(); if (RVQ) return; teLoad(); rvPanel();
+  renderTabs(); if (TAB) return renderWrong(); if (RVQ) return; teLoad(); rvPanel(); rvVideos();
   const cc = {}; live().forEach(([, v]) => { const c = rvCat(v); cc[c] = (cc[c] || 0) + 1 }); if (KIND && !cc[KIND]) KIND = '';
   $('kind').innerHTML = `<button data-k="" class="${KIND ? '' : 'on'}">${NBT('按天', 'By day')}</button>` + RV_CATS.filter(c => cc[c[0]]).map(c => `<button data-k="${c[0]}" class="${KIND === c[0] ? 'on' : ''}">${NBT(c[1], c[2])} ${cc[c[0]]}</button>`).join('');
   $('kind').querySelectorAll('button').forEach(b => b.onclick = () => { KIND = b.dataset.k; OPEN = null; rvSwap(); render() }); $('days').hidden = $('cpday').hidden = !!KIND;
@@ -428,7 +450,7 @@ addEventListener('popstate', () => { if (!location.hash && TAB && !VIEW) { TAB =
 render(); fromHash();
 applyStatic();
 $('lang').onclick = () => { localStorage.setItem('oj.lang', NB_EN() ? 'zh' : 'en'); applyStatic(); render() };
-(async () => { if (VIEW) return loadView(); if (window.ME_READY) ME_READY.then(() => render()); $('sync').textContent = NB_STATIC ? NBT('复习本存在这台设备的浏览器里', 'Stored in this browser') : NBT('同步中…', 'Syncing…'); const r = await nbSync().finally(() => setTimeout(rvMine)); if (!NB_STATIC) $('sync').textContent = r === 'ok' ? NBT('已同步 ', 'Synced ') + new Date().toTimeString().slice(0, 5) : NBT('本地保存（没连上同步）', 'Saved locally (sync unreachable)'); render(); fromHash(); backfill() })();
+(async () => { if (VIEW) return loadView(); if (window.ME_READY) ME_READY.then(() => render()); $('sync').textContent = NB_STATIC ? NBT('复习本存在这台设备的浏览器里', 'Stored in this browser') : NBT('同步中…', 'Syncing…'); const r = await nbSync().finally(() => setTimeout(() => { rvVideos(); rvMine() })); if (!NB_STATIC) $('sync').textContent = r === 'ok' ? NBT('已同步 ', 'Synced ') + new Date().toTimeString().slice(0, 5) : NBT('本地保存（没连上同步）', 'Saved locally (sync unreachable)'); render(); fromHash(); backfill() })();
 </script>
 </body>
 </html>

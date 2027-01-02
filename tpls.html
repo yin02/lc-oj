@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模版库</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<script src="auth.js"></script>
+<style>
+:root { --bg:#f5f6f8; --panel:#fff; --text:#1f2329; --sub:#646a73; --line:#dee0e3; --acc:#2f6fea; --soft:#f0f4ff; --code:#f7f8fa; --mono:"SF Mono",Menlo,Consolas,monospace }
+body.dark { --bg:#16181d; --panel:#1f232a; --text:#e6e6e6; --sub:#9aa0a6; --line:#343a46; --acc:#5b8cff; --soft:#242b3a; --code:#1a1d23; color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif }
+header { display:flex; align-items:center; gap:14px; min-height:48px; padding:6px 18px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap }
+header .logo { font-weight:600 } header a { color:var(--sub); text-decoration:none } header a:hover { color:var(--acc) } .sp { flex:1 }
+.btn { height:28px; padding:0 10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font-size:13px; cursor:pointer }
+.btn:hover,.btn.on { border-color:var(--acc); color:var(--acc) }
+.wrap { display:grid; grid-template-columns:300px minmax(0,1fr); gap:16px; max-width:1240px; margin:16px auto; padding:0 16px; align-items:start }
+#side,#main { background:var(--panel); border:1px solid var(--line); border-radius:10px }
+#side { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; padding:10px }
+#find { width:100%; height:32px; padding:0 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--text); font-size:14px }
+#side h4 { margin:12px 6px 2px; font-size:12px; color:var(--sub); font-weight:600 }
+#side a { display:flex; justify-content:space-between; gap:8px; padding:4px 8px; border-radius:6px; color:var(--text); text-decoration:none } #side a:hover { background:var(--soft) } #side a.on { background:var(--soft); color:var(--acc); font-weight:600 }
+#side a i { font-style:normal; color:var(--sub); font-size:12px; font-weight:400 }
+#main { padding:18px 20px } #main h2 { margin:0 0 4px; font-size:20px } #main h3 { margin:16px 0 4px; font-size:14px } #main ul,#main ol { margin:4px 0; padding-left:22px }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:0 24px } .tb { display:flex; gap:8px; margin:12px 0 8px }
+pre.code { background:var(--code); border:1px solid var(--line); border-radius:8px; padding:12px 14px; font:13px/1.6 var(--mono); overflow:auto; white-space:pre }
+pre.code .kw{color:#a626a4} pre.code .st{color:#50a14f} pre.code .cm{color:#8a8f98;font-style:italic} pre.code .nu{color:#986801} pre.code .fn{color:#4078f2} pre.code .bi{color:#c18401}
+body.dark pre.code .kw{color:#c792ea} body.dark pre.code .st{color:#c3e88d} body.dark pre.code .nu{color:#f78c6c} body.dark pre.code .fn{color:#82aaff} body.dark pre.code .bi{color:#ffcb6b}
+#mine { width:100%; min-height:260px; padding:12px 14px; border:1px solid var(--line); border-radius:8px; background:var(--code); color:var(--text); font:13px/1.6 var(--mono); tab-size:4; resize:vertical }
+.qs a { display:inline-block; margin:2px 12px 2px 0; color:var(--acc); text-decoration:none } .sub { color:var(--sub) }
+@media (max-width:800px) { .wrap { grid-template-columns:minmax(0,1fr) } #side { position:static; max-height:38vh } .two { grid-template-columns:1fr } }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">🧩 <span data-t="模版库|Templates"></span></span>
+  <a href="oj.html" id="home" data-t="题库|Problems"></a><a href="notebook.html" data-t="复习本|Notebook"></a>
+  <span class="sp"></span><button class="btn" id="theme">🌙</button><button class="btn" id="langL">EN</button>
+</header>
+<div class="wrap"><div id="side"><input id="find" type="search"><div id="nav"></div></div><div id="main"></div></div>
+<script src="pyhl.js"></script>
+<script src="copycode.js"></script>
+<script>
+const $ = i => document.getElementById(i), esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let en = localStorage.getItem('oj.lang') === 'en' ? 1 : 0, LIB, BY = {}, cur = '', hide = false; const T = (a, b) => en ? b : a;
+if (location.hostname.endsWith('github.io')) $('home').href = './';
+const OJ = $('home').getAttribute('href');
+if (localStorage.getItem('oj.theme') === 'dark' || (!localStorage.getItem('oj.theme') && matchMedia('(prefers-color-scheme: dark)').matches)) document.body.classList.add('dark');
+$('theme').onclick = () => localStorage.setItem('oj.theme', document.body.classList.toggle('dark') ? 'dark' : 'light');
+$('langL').onclick = () => { en = 1 - en; localStorage.setItem('oj.lang', en ? 'en' : 'zh'); draw() };
+// 分类：按模版 id 的前缀
+const CAT = [['two', '双指针', 'Two pointers'], ['win', '滑动窗口', 'Sliding window'], ['bs', '二分', 'Binary search'], ['pre', '前缀和 / 差分', 'Prefix sums'], ['hash', '哈希表', 'Hash map'], ['stack queue', '栈 / 队列', 'Stack and queue'], ['heap', '堆', 'Heap'], ['greedy', '贪心', 'Greedy'], ['intv', '区间', 'Intervals'], ['list', '链表', 'Linked list'], ['tree', '二叉树 / 树', 'Trees'], ['trie', '字典树', 'Trie'], ['bt', '回溯', 'Backtracking'], ['cyc', '判环', 'Cycle detection'], ['grid graph', '图 / 网格', 'Graph and grid'], ['dsu', '并查集', 'Union-Find'], ['dp', '动态规划', 'Dynamic programming'], ['ds', '数据结构', 'Data structures'], ['design conc', '设计 / 并发', 'Design and concurrency'], ['str parse', '字符串 / 解析', 'Strings and parsing'], ['sort', '排序', 'Sorting'], ['enum sim', '枚举 / 模拟', 'Enumeration and simulation'], ['mat', '矩阵', 'Matrix'], ['bit math', '位运算 / 数学', 'Bits and math']];
+const ids = () => { const k = $('find').value.trim().toLowerCase(); return Object.keys(LIB).filter(i => !k || (i + LIB[i].n.join(' ') + LIB[i].one.join(' ') + LIB[i].q.map(x => (BY[x] || {}).t + ' ' + (BY[x] || {}).te).join(' ')).toLowerCase().includes(k)) };
+function nav() {
+  const ok = ids(), done = new Set(); let h = '';
+  const sec = (t, a) => { if (a.length) h += `<h4>${t}</h4>` + a.map(i => `<a href="#${i}" class="${i === cur ? 'on' : ''}"><span>${esc(LIB[i].n[en])}</span><i>${LIB[i].q.length || ''}</i></a>`).join('') };
+  for (const [p, a, b] of CAT) { const P = p.split(' '), x = ok.filter(i => P.includes(i.split('-')[0])); x.forEach(i => done.add(i)); sec(T(a, b), x) }
+  sec(T('其他', 'Other'), ok.filter(i => !done.has(i)));
+  $('nav').innerHTML = h || `<p class="sub">${T('没找到', 'Nothing found')}</p>`;
+}
+function main() {
+  const t = LIB[cur], ul = (a, k) => `<${k}>` + a.map(x => `<li>${esc(x)}</li>`).join('') + `</${k}>`; if (!t) return;
+  const name = i => en ? BY[i].te || BY[i].t : BY[i].t, Q = t.q.filter(i => BY[i]);
+  $('main').innerHTML = `<h2>${esc(t.n[en])}</h2><div class="sub">${esc(t.one[en])}</div>
+  <div class="tb"><button class="btn${hide ? ' on' : ''}" id="hide">${hide ? T('👀 看答案', '👀 Show it') : T('🙈 盖住，自己默写', '🙈 Hide it and write from memory')}</button></div>
+  ${hide ? `<textarea id="mine" spellcheck="false" placeholder="${T('在这里默写，写完点「看答案」对照', 'Write it here, then click Show it')}"></textarea>` : ''}<div id="code"${hide ? ' hidden' : ''}><pre class="code">${pyHL(t.c[en]).join('\n')}</pre></div>
+  <div class="two"><div><h3>${T('什么时候想到它', 'When to think of it')}</h3>${ul(t.when[en], 'ul')}</div><div><h3>${T('步骤', 'Steps')}</h3>${ul(t.steps[en], 'ol')}</div></div>
+  <h3>${T('必须记住', 'Must know')}</h3>${ul(t.must[en], 'ul')}<div>⏱ ${esc(t.cx[en])}</div>
+  ${Q.length ? `<h3>${T(`用它的题（${Q.length}）`, `Problems (${Q.length})`)}</h3><div class="qs">${Q.map((i, j) => `<a href="${OJ}#/p/${encodeURIComponent(i)}"${j > 19 ? ' hidden' : ''}>${esc(name(i))}</a>`).join('')}${Q.length > 20 ? `<button class="btn" id="more">${T('全部显示', 'Show all')}</button>` : ''}</div>` : ''}`;
+  const m = $('mine');
+  $('hide').onclick = () => { if (!hide) { hide = true; main(); $('mine').focus(); return }
+    hide = false; $('code').hidden = false; $('hide').textContent = T('🙈 重新默写', '🙈 Try again') };   // 看答案时自己写的还在上面，方便对照
+  if (m) m.onkeydown = e => { if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); m.setRangeText('    ', m.selectionStart, m.selectionEnd, 'end') } };
+  if ($('more')) $('more').onclick = e => { document.querySelectorAll('.qs [hidden]').forEach(a => a.hidden = false); e.target.remove() };
+}
+function draw() {
+  document.querySelectorAll('[data-t]').forEach(e => e.textContent = e.dataset.t.split('|')[en]); document.title = T('模版库', 'Templates'); document.documentElement.lang = en ? 'en' : 'zh-CN';
+  $('langL').textContent = en ? '中文' : 'EN'; $('find').placeholder = T('搜模版或题名', 'Search templates or problems'); if (!LIB) return;
+  const h = decodeURIComponent(location.hash.slice(1)); if (LIB[h]) { if (h !== cur) hide = false; cur = h } else if (!cur) cur = LIB['cyc-visiting'] ? 'cyc-visiting' : Object.keys(LIB)[0];
+  nav(); main();
+}
+addEventListener('hashchange', () => { draw(); if (innerWidth <= 800) $('main').scrollIntoView() }); $('find').oninput = nav;
+draw();
+Promise.all(['oj/tpl/lib.json', 'oj/index.json'].map(u => fetch(u).then(r => { if (!r.ok) throw r.status; return r.json() }))).then(([l, x]) => { LIB = l; x.items.forEach(i => BY[i.id] = i); draw(); const a = $('nav').querySelector('.on'); if (a && location.hash) a.scrollIntoView({ block: 'center' }) }).catch(() => { $('main').textContent = T('没加载出来，刷新再试', 'Could not load. Refresh to try again.') });
+</script>
+</body>
+</html>
